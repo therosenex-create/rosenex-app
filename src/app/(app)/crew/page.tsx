@@ -46,6 +46,7 @@ export default async function Crew() {
               </li>); })}
           </ul>
           {weekH > 40 && <p className="mt-3 text-sm font-semibold text-acc">Over 40 hours this week. Overtime rules apply.</p>}
+          <div className="mt-4 flex flex-wrap gap-2"><Link href="/timesheets" className="btn">Review and submit timesheet</Link><Link href="/approvals" className="btn">Request time off</Link></div>
         </section>
       </div>
 

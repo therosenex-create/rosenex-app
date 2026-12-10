@@ -2,13 +2,13 @@ import Link from "next/link";
 import { ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 
 type Item = [href: string, label: string];
-const OFFICE_CORE: Item[] = [["/dashboard", "Dashboard"], ["/office/inquiries", "Inquiries"], ["/office/requests", "Portal requests"], ["/office/bids", "Bid Desk"], ["/office/projects", "Projects"], ["/tasks", "Tasks"], ["/office/time", "Crew time"]];
+const OFFICE_CORE: Item[] = [["/dashboard", "Dashboard"], ["/office/inquiries", "Inquiries"], ["/office/requests", "Portal requests"], ["/office/bids", "Bid Desk"], ["/office/projects", "Projects"], ["/tasks", "Tasks"], ["/office/time", "Crew time"], ["/office/timesheets", "Timesheets"], ["/approvals", "Approvals"]];
 const NAVS: Record<Role, Item[]> = {
-  admin: [...OFFICE_CORE, ["/office/people", "People"], ["/board", "Board"], ["/office/audit", "Audit log"], ["/crew", "My time clock"]],
-  executive: [...OFFICE_CORE, ["/office/people", "People"], ["/board", "Board"], ["/office/audit", "Audit log"], ["/crew", "My time clock"]],
-  project_manager: [...OFFICE_CORE, ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"]],
-  finance: [["/dashboard", "Dashboard"], ["/office/time", "Crew time"], ["/office/projects", "Projects"], ["/tasks", "Tasks"], ["/office/bids", "Bid Desk"], ["/office/requests", "Portal requests"], ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"]],
-  employee: [["/crew", "My work"], ["/tasks", "Tasks"], ["/board", "Board"], ["/office/people", "Directory"]],
+  admin: [...OFFICE_CORE, ["/office/people", "People"], ["/board", "Board"], ["/office/audit", "Audit log"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
+  executive: [...OFFICE_CORE, ["/office/people", "People"], ["/board", "Board"], ["/office/audit", "Audit log"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
+  project_manager: [...OFFICE_CORE, ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
+  finance: [["/dashboard", "Dashboard"], ["/office/timesheets", "Timesheets"], ["/office/time", "Crew time"], ["/approvals", "Approvals"], ["/office/projects", "Projects"], ["/tasks", "Tasks"], ["/office/bids", "Bid Desk"], ["/office/requests", "Portal requests"], ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
+  employee: [["/crew", "My work"], ["/timesheets", "My timesheets"], ["/tasks", "Tasks"], ["/approvals", "Requests"], ["/board", "Board"], ["/office/people", "Directory"]],
   customer: [["/portal", "My requests"], ["/portal/new", "New bid request"]],
 };
 

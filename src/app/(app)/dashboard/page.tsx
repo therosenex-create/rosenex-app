@@ -7,9 +7,10 @@ import { OPEN_LEAD, todayKey, type Lead } from "@/lib/leads";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import StatusPill from "@/components/StatusPill";
 import { Empty, Kpi, KpiRow, Panel } from "@/components/ui";
+import { approverRoles, PAYROLL_ROLES, TIME_APPROVERS, type Approval } from "@/lib/approvals";
 
 async function load(supabase: SupabaseClient) {
-  const [bids, leads, reqs, open, week, lastWeek, people, jobs, tasks] = await Promise.all([
+  const [bids, leads, reqs, open, week, lastWeek, people, jobs, tasks, sheets, approvals] = await Promise.all([
     supabase.from("bids").select("*"),
     supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(500),
     supabase.from("bid_requests").select("id,project_name,status,created_at,bid_due,quote_amount").order("created_at", { ascending: false }).limit(200),
@@ -19,11 +20,14 @@ async function load(supabase: SupabaseClient) {
     supabase.from("profiles").select("id,full_name,email,role,active"),
     supabase.from("jobs").select("id,name,active,status,pm_id,super_id,contract_value,end_date"),
     supabase.from("tasks").select("id,title,project_id,assignee_id,due_date,status").neq("status", "Done"),
+    supabase.from("timesheets").select("id,user_id,week_start,status").in("status", ["Submitted", "Approved"]),
+    supabase.from("approvals").select("id,kind,title,amount,requested_by,status").eq("status", "Pending"),
   ]);
   return {
     bids: (bids.data ?? []) as Bid[], leads: (leads.data ?? []) as Lead[], reqs: reqs.data ?? [],
     open: (open.data ?? []) as Entry[], week: (week.data ?? []) as Entry[], lastWeek: (lastWeek.data ?? []) as Entry[],
     people: people.data ?? [], jobs: jobs.data ?? [], tasks: tasks.data ?? [],
+    sheets: sheets.data ?? [], approvals: (approvals.data ?? []) as Pick<Approval, "id" | "kind" | "title" | "amount" | "requested_by" | "status">[],
   };
 }
 
@@ -72,10 +76,24 @@ export default async function Dashboard() {
     </Panel>
   );
 
+  const toApprove = TIME_APPROVERS.includes(profile.role) ? d.sheets.filter((t) => t.status === "Submitted" && t.user_id !== profile.id).length : 0;
+  const toLock = PAYROLL_ROLES.includes(profile.role) ? d.sheets.filter((t) => t.status === "Approved").length : 0;
+  const decisions = d.approvals.filter((a) => a.requested_by !== profile.id && approverRoles(a.kind, a.amount).includes(profile.role)).length;
+  const attention: [string, string][] = [
+    ...(toApprove ? [[`${toApprove} timesheet${toApprove === 1 ? "" : "s"} to approve`, "/office/timesheets"] as [string, string]] : []),
+    ...(decisions ? [[`${decisions} request${decisions === 1 ? "" : "s"} to decide`, "/approvals?view=waiting"] as [string, string]] : []),
+    ...(toLock ? [[`${toLock} approved timesheet${toLock === 1 ? "" : "s"} for payroll`, "/office/timesheets?week=" + (d.sheets.find((t) => t.status === "Approved")?.week_start ?? "")] as [string, string]] : []),
+  ];
   const header = (subtitle: string) => (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="h-page">{greeting(profile)}</h1><p className="text-mut">{ROLE_LABEL[profile.role]} dashboard · {subtitle}</p></div>
       <div className="flex flex-wrap gap-2"><Link href="/office/inquiries/new" className="btn">Log an inquiry</Link><Link href="/office/bids" className="btn-navy">Bid Desk</Link></div>
+      {attention.length > 0 && (
+        <div className="w-full rounded-lg border border-acc/40 bg-acc/5 px-4 py-3 text-[15px]">
+          <b className="text-acc">Waiting on you:</b>{" "}
+          {attention.map(([label, href], i) => <span key={href}>{i > 0 && " · "}<Link href={href} className="font-semibold text-steel underline">{label}</Link></span>)}
+        </div>
+      )}
     </div>
   );
 
