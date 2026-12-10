@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { requireRole } from "@/lib/auth";
+import { EVERYONE, requireRole } from "@/lib/auth";
 import { fmtDate, money } from "@/lib/format";
 import StatusPill from "@/components/StatusPill";
 
 export default async function Portal() {
-  const { supabase, profile } = await requireRole(["customer", "employee", "admin"]);
+  const { supabase, profile } = await requireRole(EVERYONE);
   const { data: reqs } = await supabase.from("bid_requests").select("*").eq("customer_id", profile.id).order("created_at", { ascending: false });
   const list = reqs ?? [];
   const quoted = list.filter((r) => r.status === "Quote sent").length;

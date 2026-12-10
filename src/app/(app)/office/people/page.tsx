@@ -1,0 +1,74 @@
+import Link from "next/link";
+import { isAdmin, requireRole, ROLE_LABEL, STAFF, type Profile, type Role } from "@/lib/auth";
+import { fmtDate } from "@/lib/format";
+import { inviteStaff, revokeInvite } from "../actions";
+
+const STAFF_ROLES: Role[] = ["employee", "project_manager", "finance", "executive", "admin"];
+
+export default async function People({ searchParams }: PageProps<"/office/people">) {
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q.toLowerCase() : "";
+  const tab = sp.tab === "customers" ? "customers" : "staff";
+  const { supabase, profile: me } = await requireRole(STAFF);
+  const admin = isAdmin(me.role);
+  const [{ data }, { data: invites }] = await Promise.all([
+    supabase.from("profiles").select("*").order("full_name"),
+    admin ? supabase.from("staff_invites").select("*").is("accepted_at", null).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+  ]);
+  const all = (data ?? []) as Profile[];
+  const list = all.filter((p) => (tab === "customers" ? p.role === "customer" : p.role !== "customer"))
+    .filter((p) => !q || [p.full_name, p.email, p.company, p.title, p.trade].join(" ").toLowerCase().includes(q));
+  const canSeeCustomers = me.role !== "employee";
+  return (
+    <div>
+      <h1 className="h-page">{admin ? "People" : "Directory"}</h1>
+      <p className="mt-1 text-mut">{all.filter((p) => p.role !== "customer" && p.active).length} active staff{canSeeCustomers ? ` · ${all.filter((p) => p.role === "customer").length} customer accounts` : ""}</p>
+
+      {admin && (
+        <section className="card mt-6">
+          <h2 className="h-sec">Invite a team member</h2>
+          <p className="mt-1 text-[15px] text-mut">They create their account at app.rosenex.co with this email and get the role automatically. If they already have an account, it is upgraded right away.</p>
+          <form action={inviteStaff} className="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_180px_auto]">
+            <label className="label">Email *<input name="email" type="email" required className="input" placeholder="name@rosenex.co" /></label>
+            <label className="label">Full name<input name="full_name" className="input" /></label>
+            <label className="label">Job title<input name="title" className="input" placeholder="Foreman, Estimator" /></label>
+            <label className="label">Role *<select name="role" className="input" defaultValue="employee">{STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>
+            <button className="btn-acc">Send invite</button>
+          </form>
+          {!!invites?.length && (
+            <div className="mt-5">
+              <h3 className="font-semibold text-navy">Waiting to sign up</h3>
+              <ul className="mt-2 divide-y divide-line">{invites.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                  <span><b>{i.full_name || i.email}</b> <span className="text-mut">· {i.email} · {ROLE_LABEL[i.role as Role]}{i.title ? ` · ${i.title}` : ""} · invited {fmtDate(i.created_at)}</span></span>
+                  <form action={revokeInvite}><input type="hidden" name="id" value={i.id} /><button className="text-sm text-mut underline hover:text-acc">Revoke</button></form>
+                </li>))}</ul>
+              <p className="mt-2 text-[13px] text-mut">Send them this link to sign up: https://app.rosenex.co/login?mode=signup</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      <div className="mt-6 flex flex-wrap items-end gap-3">
+        {canSeeCustomers && <div className="flex gap-1">
+          <Link href="/office/people" className={tab === "staff" ? "btn-navy" : "btn"}>Staff</Link>
+          <Link href="/office/people?tab=customers" className={tab === "customers" ? "btn-navy" : "btn"}>Customers</Link>
+        </div>}
+        <form className="flex items-end gap-2"><input type="hidden" name="tab" value={tab} /><label className="label w-64">Search<input name="q" defaultValue={q} className="input" placeholder="Name, email, title, company" /></label><button className="btn">Search</button></form>
+      </div>
+      <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[860px]">
+        <thead><tr><th>Name</th><th>{tab === "customers" ? "Company" : "Title / trade"}</th><th>Email</th><th>Phone</th><th>Access</th><th>Since</th></tr></thead>
+        <tbody>{list.map((p) => (
+          <tr key={p.id} className={p.active ? "" : "opacity-60"}>
+            <td className="font-semibold">{admin ? <Link href={`/office/people/${p.id}`} className="text-steel underline">{p.full_name || p.email}</Link> : p.full_name || p.email}{p.id === me.id && <span className="ml-2 text-[13px] text-mut">(you)</span>}</td>
+            <td>{tab === "customers" ? p.company || "—" : [p.title, p.trade].filter(Boolean).join(" · ") || "—"}</td>
+            <td><a href={`mailto:${p.email}`} className="underline">{p.email}</a></td>
+            <td>{p.phone ? <a href={`tel:${p.phone}`} className="underline">{p.phone}</a> : "—"}</td>
+            <td><span className="pill">{p.active ? ROLE_LABEL[p.role] : "Inactive"}</span></td>
+            <td className="whitespace-nowrap">{fmtDate(p.hire_date ?? p.created_at)}</td>
+          </tr>
+        ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">Nobody matches.</td></tr>}</tbody>
+      </table></div>
+    </div>
+  );
+}

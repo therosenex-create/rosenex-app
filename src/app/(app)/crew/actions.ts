@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { STAFF, requireRole } from "@/lib/auth";
 
 const coord = (v: FormDataEntryValue | null) => {
   const n = parseFloat(String(v ?? ""));
@@ -8,7 +8,7 @@ const coord = (v: FormDataEntryValue | null) => {
 };
 
 export async function clockIn(form: FormData) {
-  const { supabase, profile } = await requireRole(["employee", "admin"]);
+  const { supabase, profile } = await requireRole(STAFF);
   const jobId = String(form.get("job_id") ?? "") || null;
   let jobName: string | null = null;
   if (jobId) jobName = (await supabase.from("jobs").select("name").eq("id", jobId).single()).data?.name ?? null;
@@ -21,7 +21,7 @@ export async function clockIn(form: FormData) {
 }
 
 async function openShift() {
-  const ctx = await requireRole(["employee", "admin"]);
+  const ctx = await requireRole(STAFF);
   const { data } = await ctx.supabase.from("time_entries").select("*").eq("user_id", ctx.profile.id).is("clock_out", null).maybeSingle();
   return { ...ctx, shift: data };
 }

@@ -1,10 +1,10 @@
-import { requireRole } from "@/lib/auth";
+import { STAFF, requireRole } from "@/lib/auth";
 import { fmtDateTime, fmtTime, fmtDate } from "@/lib/format";
 import { serverNow, dayKey, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import TimeClock from "./TimeClock";
 
 export default async function Crew() {
-  const { supabase, profile } = await requireRole(["employee", "admin"]);
+  const { supabase, profile } = await requireRole(STAFF);
   const ws = weekStart(0);
   const since = weekStart(1);
   const [{ data: jobs }, { data: entries }, { data: posts }] = await Promise.all([

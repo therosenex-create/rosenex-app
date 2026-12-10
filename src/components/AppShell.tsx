@@ -1,13 +1,18 @@
 import Link from "next/link";
-import type { Profile } from "@/lib/auth";
+import { ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 
-const NAVS: Record<string, [string, string][]> = {
-  customer: [["/portal", "My requests"], ["/portal/new", "New bid request"], ["/account", "Account"]],
-  employee: [["/crew", "Time clock"], ["/account", "Account"]],
-  admin: [["/admin", "Dashboard"], ["/admin/bids", "Bid Desk"], ["/admin/requests", "Requests & leads"], ["/admin/time", "Crew time"], ["/admin/jobs", "Jobs"], ["/admin/team", "Team & customers"], ["/admin/board", "Board"], ["/crew", "My time clock"], ["/account", "Account"]],
+type Item = [href: string, label: string];
+const OFFICE_CORE: Item[] = [["/dashboard", "Dashboard"], ["/office/inquiries", "Inquiries"], ["/office/requests", "Portal requests"], ["/office/bids", "Bid Desk"], ["/office/jobs", "Jobs"], ["/office/time", "Crew time"]];
+const NAVS: Record<Role, Item[]> = {
+  admin: [...OFFICE_CORE, ["/office/people", "People"], ["/board", "Board"], ["/office/audit", "Audit log"], ["/crew", "My time clock"]],
+  executive: [...OFFICE_CORE, ["/office/people", "People"], ["/board", "Board"], ["/office/audit", "Audit log"], ["/crew", "My time clock"]],
+  project_manager: [...OFFICE_CORE, ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"]],
+  finance: [["/dashboard", "Dashboard"], ["/office/time", "Crew time"], ["/office/jobs", "Jobs"], ["/office/bids", "Bid Desk"], ["/office/requests", "Portal requests"], ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"]],
+  employee: [["/crew", "Time clock"], ["/board", "Board"], ["/office/people", "Directory"]],
+  customer: [["/portal", "My requests"], ["/portal/new", "New bid request"]],
 };
 
-export default function AppShell({ profile, children }: { profile: Profile; children: React.ReactNode }) {
+export default function AppShell({ profile, unread, children }: { profile: Profile; unread: number; children: React.ReactNode }) {
   const nav = NAVS[profile.role] ?? NAVS.customer;
   return (
     <div className="flex min-h-full flex-1 flex-col">
@@ -15,10 +20,13 @@ export default function AppShell({ profile, children }: { profile: Profile; chil
         <div className="wrap flex flex-wrap items-center justify-between gap-3 py-3">
           <Link href="/" className="flex items-baseline gap-3">
             <span className="font-display text-[26px] font-bold tracking-[0.06em]">ROSENEX</span>
-            <span className="text-sm text-slate-300">{profile.role === "admin" ? "Admin" : profile.role === "employee" ? "Crew" : "Bid portal"}</span>
+            <span className="text-sm text-slate-300">{profile.role === "customer" ? "Customer portal" : ROLE_LABEL[profile.role]}</span>
           </Link>
-          <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-slate-300 sm:inline">{profile.full_name || profile.email}</span>
+          <div className="flex items-center gap-2 text-sm">
+            <Link href="/notifications" className="relative rounded-md border border-white/30 px-3 py-1.5 hover:bg-white/10" aria-label={`Notifications, ${unread} unread`}>
+              Notifications{unread > 0 && <span className="ml-2 rounded-full bg-acc px-2 py-0.5 text-xs font-bold">{unread > 99 ? "99+" : unread}</span>}
+            </Link>
+            <Link href="/account" className="hidden rounded-md px-3 py-1.5 text-slate-200 hover:bg-white/10 sm:inline">{profile.full_name || profile.email}</Link>
             <form action="/auth/signout" method="post"><button className="rounded-md border border-white/30 px-3 py-1.5 hover:bg-white/10">Sign out</button></form>
           </div>
         </div>

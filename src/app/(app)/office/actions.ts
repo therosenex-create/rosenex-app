@@ -1,0 +1,223 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ADMIN, OFFICE, requireRole, type Role } from "@/lib/auth";
+import { itemsFromTemplate } from "@/lib/bid";
+import { pacificToIso } from "@/lib/time";
+
+const office = () => requireRole(OFFICE);
+const admin = () => requireRole(ADMIN);
+const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+// ---------- Bids ----------
+export async function createBid(form: FormData) {
+  const { supabase } = await office();
+  const tpl = s(form, "template") || "blank";
+  const { data, error } = await supabase.from("bids").insert({
+    name: tpl === "blank" ? "New bid" : s(form, "label") || "New bid", items: itemsFromTemplate(tpl),
+  }).select("id").single();
+  if (error) throw new Error(error.message);
+  redirect(`/office/bids/${data.id}`);
+}
+
+export async function duplicateBid(id: string) {
+  const { supabase } = await office();
+  const { data: b } = await supabase.from("bids").select("*").eq("id", id).single();
+  if (!b) return;
+  const { id: _id, created_at: _c, updated_at: _u, request_id: _r, ...rest } = b;
+  void _id; void _c; void _u; void _r;
+  const { data } = await supabase.from("bids").insert({ ...rest, name: `${b.name} (copy)`, status: "Pursuing", addenda: [], checklist: {} }).select("id").single();
+  if (data) redirect(`/office/bids/${data.id}`);
+}
+
+export async function deleteBid(id: string) {
+  const { supabase } = await office();
+  await supabase.from("bids").delete().eq("id", id);
+  revalidatePath("/office/bids");
+  redirect("/office/bids");
+}
+
+/** Awarded / in-progress bids become active jobs crews can clock into. */
+export async function syncJobForBid(id: string) {
+  const { supabase } = await office();
+  const { data: b } = await supabase.from("bids").select("id,name,location,status").eq("id", id).single();
+  if (!b) return;
+  const active = ["Awarded", "In progress"].includes(b.status);
+  const { data: job } = await supabase.from("jobs").select("id").eq("bid_id", id).maybeSingle();
+  if (job) await supabase.from("jobs").update({ name: b.name, location: b.location, active }).eq("id", job.id);
+  else if (active) await supabase.from("jobs").insert({ name: b.name, location: b.location, bid_id: id });
+  revalidatePath("/office/jobs");
+}
+
+// ---------- Requests & leads ----------
+export async function updateRequest(form: FormData) {
+  const { supabase } = await office();
+  const id = s(form, "id");
+  const amt = s(form, "quote_amount").replace(/[$,]/g, "");
+  await supabase.from("bid_requests").update({
+    status: s(form, "status"), quote_amount: amt ? Number(amt) : null, response: s(form, "response") || null,
+  }).eq("id", id);
+  revalidatePath(`/office/requests/${id}`);
+  revalidatePath("/office/requests");
+  revalidatePath("/dashboard");
+}
+
+export async function requestToBid(form: FormData) {
+  const { supabase } = await office();
+  const id = s(form, "id");
+  const { data: r } = await supabase.from("bid_requests").select("*").eq("id", id).single();
+  if (!r) return;
+  if (r.bid_id) redirect(`/office/bids/${r.bid_id}`);
+  const { data: b } = await supabase.from("bids").insert({
+    name: r.project_name, agency: r.agency, location: r.location, due_date: r.bid_due, request_id: r.id,
+    notes: [r.description, r.plans_url && `Plans: ${r.plans_url}`, r.bond_required && "Bond required", r.prevailing_wage && "Prevailing wage"].filter(Boolean).join("\n"),
+  }).select("id").single();
+  if (!b) return;
+  await supabase.from("bid_requests").update({ bid_id: b.id, status: r.status === "Received" ? "Reviewing" : r.status }).eq("id", id);
+  redirect(`/office/bids/${b.id}`);
+}
+
+// ---------- Jobs ----------
+export async function saveJob(form: FormData) {
+  const { supabase } = await office();
+  const id = s(form, "id");
+  const row = { name: s(form, "name"), location: s(form, "location") || null, active: form.get("active") === "on" };
+  if (!row.name) return;
+  if (id) await supabase.from("jobs").update(row).eq("id", id);
+  else await supabase.from("jobs").insert(row);
+  revalidatePath("/office/jobs");
+}
+
+// ---------- Time ----------
+export async function adminEditEntry(form: FormData) {
+  const { supabase } = await admin();
+  await supabase.from("time_entries").update({
+    clock_in: pacificToIso(s(form, "clock_in")) ?? undefined, clock_out: pacificToIso(s(form, "clock_out")), break_minutes: Number(s(form, "break_minutes")) || 0,
+  }).eq("id", s(form, "id"));
+  revalidatePath("/office/time");
+}
+
+// ---------- Inquiries ----------
+const LEAD_STATUSES = ["New", "Contacted", "Qualified", "Quoting", "Won", "Lost", "Closed"];
+const PRIORITIES = ["Low", "Normal", "High", "Urgent"];
+const SOURCES = ["Website", "rosenex.co", "App", "Phone", "Email", "Referral", "Plan room", "Other"];
+const numOrNull = (v: string) => { const n = Number(v.replace(/[$,\s]/g, "")); return v && Number.isFinite(n) ? n : null; };
+
+export async function createInquiry(form: FormData) {
+  const { supabase, profile } = await office();
+  const row = {
+    first_name: s(form, "first_name"), last_name: s(form, "last_name") || "-", email: s(form, "email").toLowerCase(),
+    phone: s(form, "phone") || null, organization: s(form, "organization") || null, project_type: s(form, "project_type") || null,
+    description: s(form, "description"), location: s(form, "location") || null, bid_due: s(form, "bid_due") || null,
+    estimated_value: numOrNull(s(form, "estimated_value")),
+    source: SOURCES.includes(s(form, "source")) ? s(form, "source") : "Phone",
+    assigned_to: s(form, "assigned_to") || profile.id,
+  };
+  if (!row.first_name || !row.email || !row.description) throw new Error("Name, email and description are required.");
+  const { data, error } = await supabase.from("leads").insert(row).select("id").single();
+  if (error) throw new Error(error.message);
+  redirect(`/office/inquiries/${data.id}`);
+}
+
+export async function updateInquiry(form: FormData) {
+  const { supabase } = await office();
+  const id = s(form, "id");
+  const patch: Record<string, unknown> = {};
+  if (LEAD_STATUSES.includes(s(form, "status"))) patch.status = s(form, "status");
+  if (PRIORITIES.includes(s(form, "priority"))) patch.priority = s(form, "priority");
+  if (form.has("assigned_to")) patch.assigned_to = s(form, "assigned_to") || null;
+  if (form.has("follow_up")) patch.follow_up = s(form, "follow_up") || null;
+  if (form.has("bid_due")) patch.bid_due = s(form, "bid_due") || null;
+  if (form.has("estimated_value")) patch.estimated_value = numOrNull(s(form, "estimated_value"));
+  if (form.has("location")) patch.location = s(form, "location") || null;
+  const { error } = await supabase.from("leads").update(patch).eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/office/inquiries/${id}`);
+  revalidatePath("/office/inquiries");
+  revalidatePath("/dashboard");
+}
+
+export async function addInquiryNote(form: FormData) {
+  const { supabase, profile } = await office();
+  const id = s(form, "id");
+  const body = s(form, "body");
+  const kind = ["note", "call", "email", "meeting"].includes(s(form, "kind")) ? s(form, "kind") : "note";
+  if (!body) return;
+  const { error } = await supabase.from("lead_activity").insert({ lead_id: id, author_id: profile.id, kind, body });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/office/inquiries/${id}`);
+}
+
+export async function inquiryToBid(form: FormData) {
+  const { supabase, profile } = await office();
+  const id = s(form, "id");
+  const { data: l } = await supabase.from("leads").select("*").eq("id", id).single();
+  if (!l) return;
+  if (l.bid_id) redirect(`/office/bids/${l.bid_id}`);
+  const { data: b, error } = await supabase.from("bids").insert({
+    name: l.organization ? `${l.organization}: ${l.project_type ?? "Project"}` : `${l.first_name} ${l.last_name}: ${l.project_type ?? "Project"}`,
+    agency: l.organization, location: l.location, due_date: l.bid_due, estimator: profile.full_name,
+    notes: [l.description, `Contact: ${l.first_name} ${l.last_name}, ${l.email}${l.phone ? `, ${l.phone}` : ""}`].join("\n"),
+  }).select("id").single();
+  if (error || !b) throw new Error(error?.message ?? "Couldn't create the bid.");
+  await supabase.from("leads").update({ bid_id: b.id, status: ["New", "Contacted", "Qualified"].includes(l.status) ? "Quoting" : l.status }).eq("id", id);
+  await supabase.from("lead_activity").insert({ lead_id: id, author_id: profile.id, kind: "note", body: "Bid Desk estimate started." });
+  redirect(`/office/bids/${b.id}`);
+}
+
+export async function deleteInquiry(form: FormData) {
+  const { supabase } = await admin();
+  await supabase.from("leads").delete().eq("id", s(form, "id"));
+  revalidatePath("/office/inquiries");
+  redirect("/office/inquiries");
+}
+
+// ---------- People ----------
+const STAFF_ROLES: Role[] = ["employee", "project_manager", "finance", "executive", "admin"];
+
+export async function inviteStaff(form: FormData) {
+  const { supabase } = await admin();
+  const email = s(form, "email").toLowerCase();
+  const role = s(form, "role") as Role;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !STAFF_ROLES.includes(role)) throw new Error("Enter a valid email and role.");
+  const { error } = await supabase.from("staff_invites").insert({ email, role, full_name: s(form, "full_name") || null, title: s(form, "title") || null });
+  if (error) throw new Error(error.code === "23505" ? "That email already has an open invitation." : error.message);
+  revalidatePath("/office/people");
+}
+
+export async function revokeInvite(form: FormData) {
+  const { supabase } = await admin();
+  await supabase.from("staff_invites").delete().eq("id", s(form, "id")).is("accepted_at", null);
+  revalidatePath("/office/people");
+}
+
+export async function saveStaffProfile(form: FormData) {
+  const { supabase } = await admin();
+  const id = s(form, "id");
+  const role = s(form, "role") as Role;
+  const patch: Record<string, unknown> = {
+    full_name: s(form, "full_name") || null, title: s(form, "title") || null, trade: s(form, "trade") || null,
+    phone: s(form, "phone") || null, hire_date: s(form, "hire_date") || null, staff_notes: s(form, "staff_notes") || null,
+    emergency_contact: s(form, "emergency_contact") || null, emergency_phone: s(form, "emergency_phone") || null,
+    active: form.get("active") === "on",
+  };
+  if ([...STAFF_ROLES, "customer"].includes(role)) patch.role = role;
+  const { error } = await supabase.from("profiles").update(patch).eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/office/people");
+  revalidatePath(`/office/people/${id}`);
+}
+
+// ---------- Board ----------
+export async function postAnnouncement(form: FormData) {
+  const { supabase } = await admin();
+  const title = s(form, "title");
+  if (!title) return;
+  await supabase.from("announcements").insert({ title, body: s(form, "body") || null, pinned: form.get("pinned") === "on" });
+  revalidatePath("/board");
+}
+export async function deleteAnnouncement(form: FormData) {
+  const { supabase } = await admin();
+  await supabase.from("announcements").delete().eq("id", s(form, "id"));
+  revalidatePath("/board");
+}
