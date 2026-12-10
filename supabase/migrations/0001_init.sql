@@ -215,3 +215,9 @@ create policy "read own folder or admin" on storage.objects for select to authen
   using (bucket_id = 'plans' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
 create policy "admin delete files" on storage.objects for delete to authenticated
   using (bucket_id = 'plans' and public.is_admin());
+
+-- ============ API access (explicit, in case "auto-grant new tables" is off) ============
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant insert on public.leads to anon;
+grant execute on function public.my_role(), public.is_admin(), public.is_staff() to anon, authenticated;
