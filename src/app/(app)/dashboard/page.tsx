@@ -9,7 +9,7 @@ import StatusPill from "@/components/StatusPill";
 import { Empty, Kpi, KpiRow, Panel } from "@/components/ui";
 
 async function load(supabase: SupabaseClient) {
-  const [bids, leads, reqs, open, week, lastWeek, people, jobs] = await Promise.all([
+  const [bids, leads, reqs, open, week, lastWeek, people, jobs, tasks] = await Promise.all([
     supabase.from("bids").select("*"),
     supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(500),
     supabase.from("bid_requests").select("id,project_name,status,created_at,bid_due,quote_amount").order("created_at", { ascending: false }).limit(200),
@@ -17,12 +17,13 @@ async function load(supabase: SupabaseClient) {
     supabase.from("time_entries").select("*").gte("clock_in", weekStart(0).toISOString()),
     supabase.from("time_entries").select("*").gte("clock_in", weekStart(1).toISOString()).lt("clock_in", weekStart(0).toISOString()),
     supabase.from("profiles").select("id,full_name,email,role,active"),
-    supabase.from("jobs").select("id,name,active"),
+    supabase.from("jobs").select("id,name,active,status,pm_id,super_id,contract_value,end_date"),
+    supabase.from("tasks").select("id,title,project_id,assignee_id,due_date,status").neq("status", "Done"),
   ]);
   return {
     bids: (bids.data ?? []) as Bid[], leads: (leads.data ?? []) as Lead[], reqs: reqs.data ?? [],
     open: (open.data ?? []) as Entry[], week: (week.data ?? []) as Entry[], lastWeek: (lastWeek.data ?? []) as Entry[],
-    people: people.data ?? [], jobs: jobs.data ?? [],
+    people: people.data ?? [], jobs: jobs.data ?? [], tasks: tasks.data ?? [],
   };
 }
 
@@ -93,7 +94,7 @@ export default async function Dashboard() {
           <Kpi label="People over 40 h" value={String([...byPerson.values()].filter((h) => h > 40).length)} tone="acc" />
           <Kpi label="Awarded contract value" value={money(sum(wonBids), 0)} />
           <Kpi label="Accepted portal quotes" value={money(accepted.reduce((t, r) => t + Number(r.quote_amount ?? 0), 0), 0)} href="/office/requests" />
-          <Kpi label="Active jobs" value={String(d.jobs.filter((j) => j.active).length)} href="/office/jobs" />
+          <Kpi label="Active projects" value={String(d.jobs.filter((j) => j.active).length)} href="/office/projects" />
         </KpiRow>
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
           <Panel title="Hours by job, this week" href="/office/time" linkLabel="Export CSV">
@@ -121,11 +122,20 @@ export default async function Dashboard() {
           <Kpi label="My follow-ups due" value={String(mine.filter((l) => l.follow_up && l.follow_up <= today).length)} tone="acc" href="/office/inquiries?owner=me&view=action" />
           <Kpi label="Unassigned inquiries" value={String(unassigned.length)} href="/office/inquiries?owner=none" />
           <Kpi label="Open bids" value={String(openBids.length)} href="/office/bids" />
-          <Kpi label="Active jobs" value={String(d.jobs.filter((j) => j.active).length)} href="/office/jobs" />
+          <Kpi label="Active projects" value={String(d.jobs.filter((j) => j.active).length)} href="/office/projects" />
           <Kpi label="Crew on the clock" value={String(d.open.length)} href="/office/time" />
         </KpiRow>
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
           <Panel title="My inquiries" href="/office/inquiries?owner=me">{mine.slice(0, 8).map(leadRow)}{!mine.length && <Empty>No open inquiries assigned to you.</Empty>}</Panel>
+          <Panel title="My projects" href="/office/projects">
+            {d.jobs.filter((j) => j.active && (j.pm_id === profile.id || j.super_id === profile.id)).map((j) => { const late = d.tasks.filter((t) => t.project_id === j.id && t.due_date && t.due_date < today).length; return (
+              <li key={j.id} className="flex justify-between gap-3 py-2"><Link href={`/projects/${j.id}`} className="font-semibold text-steel underline">{j.name}</Link><span className="text-[13px] text-mut">{d.tasks.filter((t) => t.project_id === j.id).length} open tasks{late ? `, ${late} late` : ""}</span></li>); })}
+            {!d.jobs.some((j) => j.active && (j.pm_id === profile.id || j.super_id === profile.id)) && <Empty>No active projects where you are PM or superintendent.</Empty>}
+          </Panel>
+          <Panel title="My tasks" href="/tasks">
+            {d.tasks.filter((t) => t.assignee_id === profile.id).slice(0, 6).map((t) => <li key={t.id} className="flex justify-between gap-3 py-2"><Link href={`/tasks/${t.id}`} className="text-steel underline">{t.title}</Link><span className={`text-[13px] ${t.due_date && t.due_date < today ? "font-semibold text-acc" : "text-mut"}`}>{t.due_date ? fmtDate(t.due_date) : ""}</span></li>)}
+            {!d.tasks.some((t) => t.assignee_id === profile.id) && <Empty>No open tasks assigned to you.</Empty>}
+          </Panel>
           {bidsDue}
           {onClock}
           <Panel title="Unassigned inquiries" href="/office/inquiries?owner=none">{unassigned.slice(0, 6).map(leadRow)}{!unassigned.length && <Empty>Everything has an owner.</Empty>}</Panel>
@@ -145,7 +155,7 @@ export default async function Dashboard() {
         <Kpi label="Open pipeline value" value={money(pipeline, 0)} href="/office/inquiries" />
         <Kpi label="Open bids" value={String(openBids.length)} href="/office/bids" />
         <Kpi label="Awarded value" value={money(sum(wonBids), 0)} />
-        <Kpi label="Win rate" value={decided.length ? `${Math.round((wonBids.length / decided.length) * 100)}%` : "—"} />
+        <Kpi label="Active projects" value={String(d.jobs.filter((j) => j.active).length)} href="/office/projects" />
         <Kpi label="Crew hours this week" value={hrs(d.week).toFixed(1)} href="/office/time" />
       </KpiRow>
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
@@ -156,6 +166,12 @@ export default async function Dashboard() {
         <Panel title="Pipeline by stage" href="/office/inquiries">
           {OPEN_LEAD.map((s) => { const list = openLeads.filter((l) => l.status === s); return (
             <li key={s} className="flex justify-between py-2"><Link href={`/office/inquiries?status=${s}`} className="text-steel underline">{s}</Link><span className="num">{list.length} · {money(list.reduce((t, l) => t + Number(l.estimated_value ?? 0), 0), 0)}</span></li>); })}
+          <li className="flex justify-between py-2 font-semibold"><span>Bid win rate</span><span className="num">{decided.length ? `${Math.round((wonBids.length / decided.length) * 100)}% of ${decided.length} decided` : "—"}</span></li>
+        </Panel>
+        <Panel title="Active projects" href="/office/projects">
+          {d.jobs.filter((j) => j.active).slice(0, 8).map((j) => { const late = d.tasks.filter((t) => t.project_id === j.id && t.due_date && t.due_date < today).length; return (
+            <li key={j.id} className="flex justify-between gap-3 py-2"><Link href={`/projects/${j.id}`} className="font-semibold text-steel underline">{j.name}</Link><span className={`whitespace-nowrap text-[13px] ${late ? "font-semibold text-acc" : "text-mut"}`}>{j.contract_value != null ? money(Number(j.contract_value), 0) : ""}{late ? ` · ${late} late tasks` : ""}</span></li>); })}
+          {!d.jobs.some((j) => j.active) && <Empty>No active projects.</Empty>}
         </Panel>
         <Panel title="Team" href="/office/people">
           {(["executive", "project_manager", "finance", "employee"] as const).map((r) => (

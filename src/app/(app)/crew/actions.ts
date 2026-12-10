@@ -11,7 +11,12 @@ export async function clockIn(form: FormData) {
   const { supabase, profile } = await requireRole(STAFF);
   const jobId = String(form.get("job_id") ?? "") || null;
   let jobName: string | null = null;
-  if (jobId) jobName = (await supabase.from("jobs").select("name").eq("id", jobId).single()).data?.name ?? null;
+  if (jobId) {
+    const { data: open } = await supabase.rpc("clock_jobs");
+    const job = (open ?? []).find((j: { id: string }) => j.id === jobId);
+    if (!job) throw new Error("That project is not open for time entry.");
+    jobName = job.name;
+  }
   const { error } = await supabase.from("time_entries").insert({
     user_id: profile.id, job_id: jobId, job_name: jobName, note: String(form.get("note") ?? "") || null,
     in_lat: coord(form.get("lat")), in_lng: coord(form.get("lng")),

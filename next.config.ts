@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
       { source: "/admin/requests/:id", destination: "/office/requests/:id", permanent: false },
       { source: "/admin/:path*", destination: "/office/:path*", permanent: false },
       { source: "/office", destination: "/dashboard", permanent: false },
+      { source: "/office/jobs", destination: "/office/projects", permanent: false },
+      { source: "/admin/jobs", destination: "/office/projects", permanent: false },
     ];
   },
 };

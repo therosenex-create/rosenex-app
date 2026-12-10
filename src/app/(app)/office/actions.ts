@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ADMIN, OFFICE, requireRole, type Role } from "@/lib/auth";
-import { itemsFromTemplate } from "@/lib/bid";
+import { calc, itemsFromTemplate, type Bid } from "@/lib/bid";
 import { pacificToIso } from "@/lib/time";
 
 const office = () => requireRole(OFFICE);
@@ -37,16 +37,23 @@ export async function deleteBid(id: string) {
   redirect("/office/bids");
 }
 
-/** Awarded / in-progress bids become active jobs crews can clock into. */
+/** Awarded / in-progress bids become projects crews can clock into. */
 export async function syncJobForBid(id: string) {
-  const { supabase } = await office();
-  const { data: b } = await supabase.from("bids").select("id,name,location,status").eq("id", id).single();
+  const { supabase, profile } = await office();
+  const { data: b } = await supabase.from("bids").select("*").eq("id", id).single();
   if (!b) return;
-  const active = ["Awarded", "In progress"].includes(b.status);
+  const won = ["Awarded", "In progress"].includes(b.status);
+  const status = b.status === "Complete" ? "Complete" : won ? "Active" : null;
   const { data: job } = await supabase.from("jobs").select("id").eq("bid_id", id).maybeSingle();
-  if (job) await supabase.from("jobs").update({ name: b.name, location: b.location, active }).eq("id", job.id);
-  else if (active) await supabase.from("jobs").insert({ name: b.name, location: b.location, bid_id: id });
-  revalidatePath("/office/jobs");
+  if (job) {
+    await supabase.from("jobs").update({ name: b.name, location: b.location, ...(status ? { status } : { status: "On hold" }) }).eq("id", job.id);
+  } else if (won) {
+    await supabase.from("jobs").insert({
+      name: b.name, location: b.location, bid_id: id, client: b.agency, job_no: b.bid_no, status: "Active",
+      contract_value: Math.round(calc(b as Bid).total * 100) / 100, pm_id: profile.role === "project_manager" ? profile.id : null,
+    });
+  }
+  revalidatePath("/office/projects");
 }
 
 // ---------- Requests & leads ----------
@@ -75,17 +82,6 @@ export async function requestToBid(form: FormData) {
   if (!b) return;
   await supabase.from("bid_requests").update({ bid_id: b.id, status: r.status === "Received" ? "Reviewing" : r.status }).eq("id", id);
   redirect(`/office/bids/${b.id}`);
-}
-
-// ---------- Jobs ----------
-export async function saveJob(form: FormData) {
-  const { supabase } = await office();
-  const id = s(form, "id");
-  const row = { name: s(form, "name"), location: s(form, "location") || null, active: form.get("active") === "on" };
-  if (!row.name) return;
-  if (id) await supabase.from("jobs").update(row).eq("id", id);
-  else await supabase.from("jobs").insert(row);
-  revalidatePath("/office/jobs");
 }
 
 // ---------- Time ----------
