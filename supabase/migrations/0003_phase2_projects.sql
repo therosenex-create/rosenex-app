@@ -267,14 +267,20 @@ create policy "team upload" on public.project_files for insert
 create policy "uploader or office delete" on public.project_files for delete
   using (public.is_office() or uploaded_by = auth.uid());
 
--- Storage paths: <project_id>/<anything>
+-- Storage paths: <project_id>/<anything>. path_project returns null (never errors) for other path shapes,
+-- so these policies can't break uploads to other buckets.
+create or replace function public.path_project(p text) returns uuid
+language sql immutable set search_path = public as $$
+  select case when split_part(p, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then split_part(p, '/', 1)::uuid end
+$$;
 drop policy if exists "project files read" on storage.objects;
 drop policy if exists "project files upload" on storage.objects;
 drop policy if exists "project files delete" on storage.objects;
 create policy "project files read" on storage.objects for select to authenticated
-  using (bucket_id = 'project-files' and public.can_see_project(((storage.foldername(name))[1])::uuid));
+  using (bucket_id = 'project-files' and public.can_see_project(public.path_project(name)));
 create policy "project files upload" on storage.objects for insert to authenticated
-  with check (bucket_id = 'project-files' and public.can_see_project(((storage.foldername(name))[1])::uuid));
+  with check (bucket_id = 'project-files' and public.can_see_project(public.path_project(name)));
 create policy "project files delete" on storage.objects for delete to authenticated
   using (bucket_id = 'project-files' and (public.is_office() or owner = auth.uid()));
 
