@@ -1,8 +1,19 @@
 "use server";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string; message?: string };
+
+const KNOWN_HOSTS = ["app.rosenex.co", "rosenex-app.vercel.app", "localhost:3000"];
+
+// Build auth email links on the domain the visitor is using, when it is one of ours.
+async function siteUrl() {
+  const h = await headers();
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").toLowerCase();
+  if (KNOWN_HOSTS.includes(host)) return `${host.startsWith("localhost") ? "http" : "https"}://${host}`;
+  return process.env.NEXT_PUBLIC_SITE_URL || "https://app.rosenex.co";
+}
 
 const safeNext = (n: FormDataEntryValue | null) => {
   const s = String(n ?? "");
@@ -24,7 +35,7 @@ export async function signUp(_p: AuthState, form: FormData): Promise<AuthState> 
   const supabase = await createClient();
   const password = String(form.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters for the password." };
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = await siteUrl();
   const { data, error } = await supabase.auth.signUp({
     email: String(form.get("email") ?? ""), password,
     options: {
@@ -39,7 +50,7 @@ export async function signUp(_p: AuthState, form: FormData): Promise<AuthState> 
 
 export async function resetPassword(_p: AuthState, form: FormData): Promise<AuthState> {
   const supabase = await createClient();
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = await siteUrl();
   await supabase.auth.resetPasswordForEmail(String(form.get("email") ?? ""), { redirectTo: `${site}/auth/confirm?next=/account` });
   return { message: "If that email has an account, a reset link is on its way." };
 }
