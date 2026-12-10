@@ -1,0 +1,45 @@
+"use server";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type AuthState = { error?: string; message?: string };
+
+const safeNext = (n: FormDataEntryValue | null) => {
+  const s = String(n ?? "");
+  return s.startsWith("/") && !s.startsWith("//") ? s : "";
+};
+
+export async function signIn(_p: AuthState, form: FormData): Promise<AuthState> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: String(form.get("email") ?? ""), password: String(form.get("password") ?? ""),
+  });
+  if (error || !data.user) return { error: "Email or password is incorrect." };
+  const { data: p } = await supabase.from("profiles").select("role").eq("id", data.user.id).single();
+  const home = p?.role === "admin" ? "/admin" : p?.role === "employee" ? "/crew" : "/portal";
+  redirect(safeNext(form.get("next")) || home);
+}
+
+export async function signUp(_p: AuthState, form: FormData): Promise<AuthState> {
+  const supabase = await createClient();
+  const password = String(form.get("password") ?? "");
+  if (password.length < 8) return { error: "Use at least 8 characters for the password." };
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const { data, error } = await supabase.auth.signUp({
+    email: String(form.get("email") ?? ""), password,
+    options: {
+      emailRedirectTo: `${site}/auth/confirm`,
+      data: { full_name: String(form.get("full_name") ?? ""), company: String(form.get("company") ?? ""), phone: String(form.get("phone") ?? "") },
+    },
+  });
+  if (error) return { error: error.message };
+  if (data.session) redirect(safeNext(form.get("next")) || "/portal");
+  return { message: "Check your email to confirm your account, then sign in." };
+}
+
+export async function resetPassword(_p: AuthState, form: FormData): Promise<AuthState> {
+  const supabase = await createClient();
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  await supabase.auth.resetPasswordForEmail(String(form.get("email") ?? ""), { redirectTo: `${site}/auth/confirm?next=/account` });
+  return { message: "If that email has an account, a reset link is on its way." };
+}

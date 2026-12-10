@@ -1,0 +1,65 @@
+import Link from "next/link";
+import { requireRole } from "@/lib/auth";
+import { fmtDate, fmtTime } from "@/lib/format";
+import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
+import { adminEditEntry } from "../actions";
+
+export default async function CrewTime({ searchParams }: PageProps<"/admin/time">) {
+  const sp = await searchParams;
+  const back = Math.max(0, Number(sp.w ?? 0) || 0);
+  const { supabase } = await requireRole(["admin"]);
+  const ws = weekStart(back);
+  const we = new Date(ws.getTime() + 7 * 864e5);
+  const [{ data: entries }, { data: people }] = await Promise.all([
+    supabase.from("time_entries").select("*").gte("clock_in", ws.toISOString()).lt("clock_in", we.toISOString()).order("clock_in"),
+    supabase.from("profiles").select("id,full_name,email,role").in("role", ["employee", "admin"]),
+  ]);
+  const list = (entries ?? []) as Entry[];
+  const days = weekDays(ws);
+  const now = serverNow();
+  const staff = (people ?? []).filter((p) => p.role === "employee" || list.some((e) => e.user_id === p.id));
+  const name = (id: string) => { const p = people?.find((x) => x.id === id); return p?.full_name || p?.email || "Unknown"; };
+  const grid = staff.map((p) => {
+    const mine = list.filter((e) => e.user_id === p.id);
+    const perDay = days.map((d) => mine.filter((e) => dayKey(e.clock_in) === d).reduce((t, e) => t + workedMs(e, now), 0) / 36e5);
+    return { p, perDay, total: perDay.reduce((a, b) => a + b, 0) };
+  });
+  const csv = ["Employee,Date,Job,Clock in,Clock out,Break min,Hours,Note,In lat,In lng",
+    ...list.map((e) => [name(e.user_id), dayKey(e.clock_in), e.job_name ?? "", fmtTime(e.clock_in), e.clock_out ? fmtTime(e.clock_out) : "open", e.break_minutes, (workedMs(e, now) / 36e5).toFixed(2), (e.note ?? "").replace(/[\r\n]+/g, " "), e.in_lat ?? "", e.in_lng ?? ""]
+      .map((v) => (/[",]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(","))].join("\n");
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="h-page">Crew time</h1><p className="text-mut">Week of {fmtDate(days[0])} to {fmtDate(days[6])} (Pacific time)</p></div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/admin/time?w=${back + 1}`} className="btn">← Previous week</Link>
+          {back > 0 && <Link href={`/admin/time?w=${back - 1}`} className="btn">Next week →</Link>}
+          <a className="btn-navy" download={`rosenex_time_${days[0]}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Export CSV</a>
+        </div>
+      </div>
+      <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[760px]">
+        <thead><tr><th>Employee</th>{days.map((d) => <th key={d} className="num">{fmtDate(d).replace(/, \d{4}$/, "")}</th>)}<th className="num">Total</th></tr></thead>
+        <tbody>{grid.map(({ p, perDay, total }) => (
+          <tr key={p.id}><td className="font-semibold">{p.full_name || p.email}</td>{perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-acc" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}<td className={`num font-bold ${total > 40 ? "text-acc" : ""}`}>{total.toFixed(2)}</td></tr>
+        ))}{!grid.length && <tr><td colSpan={9} className="py-6 text-center text-mut">No employees yet. Switch people to Employee in Team &amp; customers.</td></tr>}</tbody>
+      </table></div>
+      <p className="mt-2 text-[13px] text-mut">Orange marks days over 8 hours and weeks over 40 hours (California daily and weekly overtime).</p>
+
+      <h2 className="h-sec mt-10">Punches</h2>
+      <div className="mt-3 space-y-2">{list.map((e) => (
+        <form key={e.id} action={adminEditEntry} className="card grid items-end gap-3 p-3 md:grid-cols-[1.2fr_1fr_1fr_1fr_90px_80px_auto]">
+          <input type="hidden" name="id" value={e.id} />
+          <div><b>{name(e.user_id)}</b><div className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.note ? ` · ${e.note}` : ""}</div>
+            {e.in_lat != null && e.in_lng != null && <a className="text-[13px] text-steel underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${e.in_lat},${e.in_lng}`}>Clock-in location</a>}</div>
+          <label className="label">In<input type="datetime-local" name="clock_in" defaultValue={isoToPacificInput(e.clock_in)} className="input" /></label>
+          <label className="label">Out<input type="datetime-local" name="clock_out" defaultValue={isoToPacificInput(e.clock_out)} className="input" /></label>
+          <div className="text-[15px]">{e.clock_out ? "" : <span className="pill text-ok">On the clock</span>}</div>
+          <label className="label">Break min<input name="break_minutes" defaultValue={e.break_minutes} inputMode="numeric" className="input" /></label>
+          <div className="num pb-3 font-semibold">{(workedMs(e, now) / 36e5).toFixed(2)} h</div>
+          <button className="btn">Save</button>
+        </form>
+      ))}{!list.length && <p className="text-mut">No punches this week.</p>}</div>
+    </div>
+  );
+}

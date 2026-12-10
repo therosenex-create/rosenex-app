@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Pages here are per-user (auth cookies), so Cache Components stays off for simplicity.
   turbopack: {
     rules: {
       "*.css": {
