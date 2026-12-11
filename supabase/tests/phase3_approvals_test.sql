@@ -14,16 +14,14 @@ begin
   select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.em, '', now(), '{}'::jsonb, now(), now()
   from (values (ex,'zz-ex@test.invalid'),(pm,'zz-pm@test.invalid'),(em,'zz-em@test.invalid'),(fi,'zz-fi@test.invalid'),(cu,'zz-cu@test.invalid')) as u(id, em);
 
-  -- Last week's punches for the crew member, entered by the executive: 10, 13, 9, 9, 9 hours.
+  -- Last week's punches for the crew member, entered with the executive's identity (admin path of the punch guard): 10, 13, 9, 9, 9 hours.
   perform set_config('request.jwt.claims', json_build_object('sub',ex,'role','authenticated')::text, true);
-  execute 'set local role authenticated';
   for i in 0..4 loop
     insert into public.time_entries (user_id, job_name, clock_in, clock_out, break_minutes)
     values (em, 'ZZ Job', ((lw + i)::timestamp + interval '6 hours') at time zone 'America/Los_Angeles',
             ((lw + i)::timestamp + interval '6 hours' + make_interval(hours => (array[10,13,9,9,9])[i+1])) at time zone 'America/Los_Angeles', 0)
     returning id into ent;
   end loop;
-  execute 'reset role';
 
   -- Crew submits.
   perform set_config('request.jwt.claims', json_build_object('sub',em,'role','authenticated')::text, true);

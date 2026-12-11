@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ADMIN, OFFICE, requireRole, type Role } from "@/lib/auth";
 import { calc, itemsFromTemplate, type Bid } from "@/lib/bid";
 import { pacificToIso } from "@/lib/time";
+import { back } from "@/lib/flash";
 
 const office = () => requireRole(OFFICE);
 const admin = () => requireRole(ADMIN);
@@ -87,10 +88,29 @@ export async function requestToBid(form: FormData) {
 // ---------- Time ----------
 export async function adminEditEntry(form: FormData) {
   const { supabase } = await admin();
-  await supabase.from("time_entries").update({
+  const { error } = await supabase.from("time_entries").update({
     clock_in: pacificToIso(s(form, "clock_in")) ?? undefined, clock_out: pacificToIso(s(form, "clock_out")), break_minutes: Number(s(form, "break_minutes")) || 0,
   }).eq("id", s(form, "id"));
+  if (error) back(`/office/time?w=${s(form, "w")}`, "error", error.message);
   revalidatePath("/office/time");
+  back(`/office/time?w=${s(form, "w")}`, "ok", "Punch corrected.");
+}
+
+export async function addPunch(form: FormData) {
+  const { supabase } = await admin();
+  const w = s(form, "w");
+  const clockIn = pacificToIso(s(form, "clock_in")), clockOut = pacificToIso(s(form, "clock_out"));
+  if (!s(form, "user_id") || !clockIn || !clockOut) back(`/office/time?w=${w}`, "error", "Pick the employee and enter both clock-in and clock-out.");
+  if (clockOut! <= clockIn!) back(`/office/time?w=${w}`, "error", "Clock-out must be after clock-in.");
+  const jobId = s(form, "job_id") || null;
+  const { data: job } = jobId ? await supabase.from("jobs").select("name").eq("id", jobId).maybeSingle() : { data: null };
+  const { error } = await supabase.from("time_entries").insert({
+    user_id: s(form, "user_id"), job_id: jobId, job_name: job?.name ?? null, clock_in: clockIn, clock_out: clockOut,
+    break_minutes: Number(s(form, "break_minutes")) || 0, note: s(form, "note") || "Added by office",
+  });
+  if (error) back(`/office/time?w=${w}`, "error", error.message);
+  revalidatePath("/office/time");
+  back(`/office/time?w=${w}`, "ok", "Missing punch added.");
 }
 
 // ---------- Inquiries ----------

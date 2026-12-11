@@ -2,6 +2,10 @@
 -- progress pay applications with retention, payments, job costs. Run once in Supabase after 0004.
 begin;
 
+-- ============ Time: admins/executives can add a missing punch for someone ============
+drop policy if exists "admin add punch" on public.time_entries;
+create policy "admin add punch" on public.time_entries for insert with check (public.is_admin());
+
 create or replace function public.is_finance() returns boolean
 language sql stable security definer set search_path = public as $$ select public.has_role(array['finance','executive','admin']) $$;
 grant execute on function public.is_finance() to authenticated;

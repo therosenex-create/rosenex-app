@@ -2,7 +2,8 @@ import Link from "next/link";
 import { isAdmin, OFFICE, requireRole } from "@/lib/auth";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
-import { adminEditEntry } from "../actions";
+import { addPunch, adminEditEntry } from "../actions";
+import Flash from "@/components/Flash";
 
 export default async function CrewTime({ searchParams }: PageProps<"/office/time">) {
   const sp = await searchParams;
@@ -11,9 +12,10 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
   const canEdit = isAdmin(profile.role);
   const ws = weekStart(back);
   const we = new Date(ws.getTime() + 7 * 864e5);
-  const [{ data: entries }, { data: people }] = await Promise.all([
+  const [{ data: entries }, { data: people }, { data: jobs }] = await Promise.all([
     supabase.from("time_entries").select("*").gte("clock_in", ws.toISOString()).lt("clock_in", we.toISOString()).order("clock_in"),
     supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer"),
+    supabase.rpc("clock_jobs"),
   ]);
   const list = (entries ?? []) as Entry[];
   const days = weekDays(ws);
@@ -39,6 +41,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           <a className="btn-navy" download={`rosenex_time_${days[0]}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Export CSV</a>
         </div>
       </div>
+      <Flash sp={sp} />
       <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[760px]">
         <thead><tr><th>Employee</th>{days.map((d) => <th key={d} className="num">{fmtDate(d).replace(/, \d{4}$/, "")}</th>)}<th className="num">Total</th></tr></thead>
         <tbody>{grid.map(({ p, perDay, total }) => (
@@ -49,9 +52,24 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
 
       <h2 className="h-sec mt-10">Punches</h2>
       {!canEdit && <p className="mt-1 text-[13px] text-mut">Only an administrator or executive can correct punches.</p>}
+      {canEdit && (
+        <details className="card mt-3">
+          <summary className="cursor-pointer font-semibold text-navy">Add a missing punch</summary>
+          <form action={addPunch} className="mt-3 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr_1fr_90px_1fr_auto]">
+            <input type="hidden" name="w" value={back} />
+            <label className="label">Employee<select name="user_id" className="input" required defaultValue=""><option value="" disabled>Choose</option>{(people ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
+            <label className="label">Job<select name="job_id" className="input" defaultValue=""><option value="">No job</option>{(jobs ?? []).map((j: { id: string; name: string }) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>
+            <label className="label">In<input type="datetime-local" name="clock_in" className="input" required /></label>
+            <label className="label">Out<input type="datetime-local" name="clock_out" className="input" required /></label>
+            <label className="label">Break min<input name="break_minutes" inputMode="numeric" className="input" defaultValue="30" /></label>
+            <label className="label">Reason<input name="note" maxLength={300} className="input" placeholder="Forgot to clock in" /></label>
+            <button className="btn-navy">Add</button>
+          </form>
+        </details>
+      )}
       <div className="mt-3 space-y-2">{list.map((e) => (
         <form key={e.id} action={adminEditEntry} className="card grid items-end gap-3 p-3 md:grid-cols-[1.2fr_1fr_1fr_1fr_90px_80px_auto]">
-          <input type="hidden" name="id" value={e.id} />
+          <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
           <div><b>{name(e.user_id)}</b><div className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.note ? ` · ${e.note}` : ""}</div>
             {e.in_lat != null && e.in_lng != null && <a className="text-[13px] text-steel underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${e.in_lat},${e.in_lng}`}>Clock-in location</a>}</div>
           <label className="label">In<input type="datetime-local" name="clock_in" defaultValue={isoToPacificInput(e.clock_in)} className="input" disabled={!canEdit} /></label>
