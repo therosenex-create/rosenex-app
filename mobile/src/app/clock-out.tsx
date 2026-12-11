@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Choice, s } from '@/components/ui';
 import { clockOut, getOpenShift, type Shift } from '@/lib/clock';
@@ -73,7 +73,8 @@ export default function ClockOut() {
         note: note.trim() || undefined,
       });
       if (!r.mealSaved) {
-        Alert.alert('Clocked out', 'Your punch is saved. Meal answers start saving after the next system update, so this shift is paid in full for now.');
+        const msg = 'Your punch is saved, but your meal answer was not. This shift is paid in full for now.';
+        if (Platform.OS === 'web') globalThis.alert?.(msg); else Alert.alert('Clocked out', msg);
       }
       router.back();
     } catch (e) {

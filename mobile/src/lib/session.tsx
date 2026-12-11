@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
@@ -19,7 +19,9 @@ const RELOCK_MS = 5 * 60_000;
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
-  const [locked, setLocked] = useState(true);
+  // Face ID exists only in the iPhone app; the web preview never locks.
+  const canLock = Platform.OS !== 'web';
+  const [locked, setLocked] = useState(canLock);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -37,10 +39,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let leftAt = 0;
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') leftAt = Date.now();
-      if (state === 'active' && leftAt && Date.now() - leftAt > RELOCK_MS) setLocked(true);
+      if (canLock && state === 'active' && leftAt && Date.now() - leftAt > RELOCK_MS) setLocked(true);
     });
     return () => sub.remove();
-  }, []);
+  }, [canLock]);
 
   async function unlock() {
     const hasBio = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
@@ -59,7 +61,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     await supabase.auth.signOut();
-    setLocked(true);
+    setLocked(canLock);
   }
 
   return (

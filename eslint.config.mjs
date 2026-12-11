@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The iPhone app has its own Expo lint config.
     "mobile/**",
+    "public/mobile/**",
   ]),
 ]);
 

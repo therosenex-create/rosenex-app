@@ -26,9 +26,30 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      ["expo-local-authentication", { "faceIDPermission": "Rosenex Crew uses Face ID to unlock your time and pay documents." }],
-      ["expo-location", { "locationWhenInUsePermission": "Rosenex Crew records your location only at the moment you clock in or out, so the office can confirm the job site." }]
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Rosenex Crew uses Face ID to unlock your time and pay documents."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Rosenex Crew records your location only at the moment you clock in or out, so the office can confirm the job site."
+        }
+      ]
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true,
+      "baseUrl": "/mobile"
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "name": "Rosenex Crew",
+      "shortName": "Crew",
+      "themeColor": "#001233",
+      "backgroundColor": "#001233"
+    }
   }
 }
