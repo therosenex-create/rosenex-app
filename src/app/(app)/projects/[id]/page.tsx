@@ -41,7 +41,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   return (
     <div>
       {office ? <Link href="/office/projects" className="text-sm font-semibold text-steel">← Projects</Link> : <Link href="/crew" className="text-sm font-semibold text-steel">← My work</Link>}
-      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{office && <Link href={`/projects/${p.id}/finance`} className="btn-navy ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
       <p className="text-mut">{[p.job_no, p.client, p.location].filter(Boolean).join(" · ") || "No details yet"}</p>
       <nav className="mt-5 flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map(([k, label]) => (
