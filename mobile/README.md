@@ -16,10 +16,9 @@ npx expo start     # dev server (needs a development build for Face ID)
 
 ## Database
 
-Clocking in and out works on today's live database. Meal answers save once
-`supabase/drafts/0007_crew_foundation.sql` is applied to production (needs the
-owner's OK). Until then the app still saves the punch and pays the full shift,
-and tells the employee the meal answer was not saved.
+Uses migration `supabase/migrations/0007_crew_foundation.sql` (live since
+Dec 11 2026). If `clock_out_shift` is ever missing, the app still saves the
+punch, pays the full shift, and tells the employee the meal answer was not saved.
 
 ## Builds (EAS)
 

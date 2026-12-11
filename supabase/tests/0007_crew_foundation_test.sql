@@ -1,6 +1,8 @@
--- Role and permission tests for 0007_crew_foundation.sql (DRAFT).
--- Runs inside one transaction and rolls everything back. Run on a local
--- replica or staging only. Every check raises an exception if it fails.
+-- Role and permission tests for 0007_crew_foundation.sql.
+-- Runs inside one transaction and rolls everything back. Every check raises
+-- an exception if it fails. In the Supabase SQL editor (live DB), drop the
+-- begin/rollback lines and change the final notice to a raise exception, so
+-- the whole run rolls back and the result is visible.
 begin;
 
 create or replace function pg_temp.as_user(uid uuid, aal text default 'aal1') returns void language plpgsql as $$
@@ -30,6 +32,8 @@ declare
 begin
   -- People and a project (e1 on the project, e2 not).
   insert into auth.users (id, email) values (adm, 'adm@test'), (fin, 'fin@test'), (pm, 'pm@test'), (e1, 'e1@test'), (e2, 'e2@test'), (e3, 'e3@test'), (e4, 'e4@test');
+  -- On a live DB an existing admin must promote the test admin.
+  perform set_config('request.jwt.claims', json_build_object('sub', (select id from public.profiles where role = 'admin' and active order by created_at limit 1))::text, true);
   update public.profiles set role = 'admin' where id = adm;
   perform set_config('request.jwt.claims', json_build_object('sub', adm)::text, true);  -- role changes need an admin
   update public.profiles set role = 'finance' where id = fin;

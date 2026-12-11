@@ -1,9 +1,12 @@
 -- =====================================================================
--- Rosenex Crew: database foundation (DRAFT, NOT APPLIED TO PRODUCTION)
+-- Rosenex Crew: database foundation
 -- =====================================================================
--- Status: proposal for Rosenex approval, Dec 2026. Do not run against the
--- live Supabase project until Rosenex approves it in writing. It lives in
--- supabase/drafts/ (not supabase/migrations/) so nothing applies it by accident.
+-- Applied to production Dec 11 2026 (Supabase SQL editor) with Rosenex's
+-- approval, after Rosenex approved the four rule changes: PMs see only their
+-- projects' people, punches are never deleted, California 7th-day overtime,
+-- and meals are deducted only after the employee confirms them.
+-- Verified live with supabase/tests/0007_crew_foundation_test.sql (45 checks,
+-- rolled back). The file is re-runnable.
 --
 -- Builds on migrations 0001-0006, which are live. Rules this file follows:
 --   * Nothing existing is dropped, renamed or rewritten. Existing tables gain
@@ -20,7 +23,7 @@
 --   * Every table has row-level security. Privileged payroll actions also
 --     require a two-factor (aal2) session.
 -- Validated: applied on a local PostgreSQL 16 replica after 0001-0006, with
--- the role tests in supabase/drafts/0007_crew_foundation_test.sql.
+-- the role tests in supabase/tests/0007_crew_foundation_test.sql.
 -- =====================================================================
 
 -- ---------- Helpers ----------
