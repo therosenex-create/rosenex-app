@@ -123,9 +123,16 @@ alter table public.time_entries
   add column if not exists device_clock_in timestamptz,          -- phone time, recorded for offline punches
   add column if not exists device_clock_out timestamptz,
   add column if not exists in_accuracy_m numeric, add column if not exists out_accuracy_m numeric,
-  add column if not exists breaks_attested boolean,              -- clock-out confirmation of meal/rest breaks
-  add column if not exists missed_meal boolean not null default false,
-  add column if not exists attestation_note text,
+  -- Meal period, confirmed by the employee at clock-out (default 12:00-12:30)
+  add column if not exists meal_status text not null default 'Unconfirmed'
+    check (meal_status in ('Unconfirmed','Taken as scheduled','Taken at another time','Not taken','Not required')),
+  add column if not exists meal_start timestamptz,
+  add column if not exists meal_end timestamptz,
+  add column if not exists meal_minutes integer not null default 0,   -- unpaid minutes deducted
+  add column if not exists meal_premium boolean not null default false, -- Labor Code 226.7: one extra hour of pay owed
+  add column if not exists meal_premium_reason text,
+  add column if not exists rest_breaks_confirmed boolean,
+  add column if not exists meal_note text,
   add column if not exists replaces_entry_id uuid references public.time_entries on delete restrict,
   add column if not exists voided_at timestamptz,
   add column if not exists voided_by uuid references public.profiles on delete set null,
@@ -178,6 +185,8 @@ begin
     if new.break_started is not null and old.break_started is null then new.break_started := now(); end if;
     new.voided_at := old.voided_at; new.voided_by := old.voided_by; new.void_reason := old.void_reason;
     new.replaces_entry_id := old.replaces_entry_id; new.source := old.source;
+    new.meal_status := old.meal_status; new.meal_start := old.meal_start; new.meal_end := old.meal_end;
+    new.meal_minutes := old.meal_minutes; new.meal_premium := old.meal_premium; new.meal_premium_reason := old.meal_premium_reason;
   end if;
   return new;
 end $$;
@@ -193,6 +202,94 @@ create policy "read own or reviewer" on public.time_entries for select
 drop trigger if exists audit_time_entries on public.time_entries;
 create trigger audit_time_entries after update or delete on public.time_entries
   for each row execute function public.audit_row();
+
+-- ---------- Default meal period ----------
+-- Company default: a 30-minute unpaid meal at 12:00 noon. Employees only
+-- clock in and out; at clock-out they confirm the meal with one tap, or say
+-- they took it at another time or could not take it. Nothing is deducted
+-- without that confirmation, and a missed, short or late meal is flagged for
+-- a meal premium (one extra hour at the regular rate) for finance to pay in QuickBooks.
+create table if not exists public.crew_settings (
+  id boolean primary key default true check (id),
+  default_meal_start time not null default '12:00',
+  default_meal_minutes integer not null default 30 check (default_meal_minutes >= 30),
+  updated_at timestamptz not null default now()
+);
+insert into public.crew_settings (id) values (true) on conflict do nothing;
+alter table public.crew_settings enable row level security;
+drop policy if exists "staff read" on public.crew_settings;
+create policy "staff read" on public.crew_settings for select using (public.is_staff());
+drop policy if exists "admin edit" on public.crew_settings;
+create policy "admin edit" on public.crew_settings for update using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.confirm_meal(p_entry uuid, p_status text,
+  p_meal_start timestamptz default null, p_meal_end timestamptz default null,
+  p_rest_ok boolean default true, p_note text default null)
+returns public.time_entries
+language plpgsql security definer set search_path = public as $$
+declare e public.time_entries; cfg public.crew_settings; d date; worked numeric; ms timestamptz; me timestamptz; why text;
+begin
+  select * into e from public.time_entries where id = p_entry for update;
+  if not found or (e.user_id <> auth.uid() and not public.can_review_user(e.user_id)) then raise exception 'Not allowed'; end if;
+  if e.clock_out is null then raise exception 'Clock out first'; end if;
+  if e.voided_at is not null then raise exception 'This punch was replaced by a correction'; end if;
+  if e.user_id = auth.uid() and e.clock_out < now() - interval '72 hours' then
+    raise exception 'Older shifts are changed through a correction request';
+  end if;
+  select * into cfg from public.crew_settings where id;
+  worked := extract(epoch from (e.clock_out - e.clock_in)) / 3600;
+  if worked <= 5 then
+    p_status := 'Not required';
+  elsif p_status = 'Taken as scheduled' then
+    d := (e.clock_in at time zone 'America/Los_Angeles')::date;
+    ms := (d + cfg.default_meal_start) at time zone 'America/Los_Angeles';
+    me := ms + make_interval(mins => cfg.default_meal_minutes);
+    if ms < e.clock_in or me > e.clock_out then
+      raise exception 'The 12:00 meal is outside this shift. Choose "Taken at another time" and enter the times.';
+    end if;
+  elsif p_status = 'Taken at another time' then
+    if p_meal_start is null or p_meal_end is null or p_meal_end <= p_meal_start
+       or p_meal_start < e.clock_in or p_meal_end > e.clock_out then
+      raise exception 'Enter a meal start and end inside the shift';
+    end if;
+    ms := p_meal_start; me := p_meal_end;
+  elsif p_status <> 'Not taken' then
+    raise exception 'Unknown meal answer';
+  end if;
+  -- Premium checks (simplified; counsel to confirm waiver rules for 5-6 hour shifts and second meals over 10 hours)
+  if p_status = 'Not taken' then why := 'Meal not taken';
+  elsif ms is not null and extract(epoch from (me - ms)) / 60 < 30 then why := 'Meal shorter than 30 minutes';
+  elsif ms is not null and ms > e.clock_in + interval '5 hours' then why := 'Meal started after the 5th hour';
+  end if;
+  perform set_config('crew.trusted_punch', 'on', true);
+  update public.time_entries set meal_status = p_status, meal_start = ms, meal_end = me,
+         meal_minutes = coalesce(round(extract(epoch from (me - ms)) / 60)::int, 0),
+         meal_premium = why is not null, meal_premium_reason = why,
+         rest_breaks_confirmed = p_rest_ok, meal_note = left(p_note, 1000)
+   where id = p_entry returning * into e;
+  perform set_config('crew.trusted_punch', 'off', true);
+  if why is not null then
+    perform public.notify_roles(array['finance','admin'], 'time', 'Meal premium to review',
+      (select full_name from public.profiles where id = e.user_id) || ': ' || why, '/office/timesheets');
+  end if;
+  return e;
+end $$;
+
+-- One tap at the end of the day: clock out and confirm the meal together.
+create or replace function public.clock_out_shift(p_meal_status text,
+  p_meal_start timestamptz default null, p_meal_end timestamptz default null,
+  p_rest_ok boolean default true, p_note text default null)
+returns public.time_entries
+language plpgsql security definer set search_path = public as $$
+declare e public.time_entries;
+begin
+  select * into e from public.time_entries where user_id = auth.uid() and clock_out is null and voided_at is null for update;
+  if not found then raise exception 'You are not clocked in'; end if;
+  perform set_config('crew.trusted_punch', 'on', true);
+  update public.time_entries set clock_out = now() where id = e.id;
+  perform set_config('crew.trusted_punch', 'off', true);
+  return public.confirm_meal(e.id, p_meal_status, p_meal_start, p_meal_end, p_rest_ok, p_note);
+end $$;
 
 -- ---------- break_entries ----------
 create table if not exists public.break_entries (
@@ -306,8 +403,8 @@ end $$;
 create or replace view public.time_entries_effective with (security_invoker = true) as
   select * from public.time_entries where voided_at is null;
 
--- Hours engine update: voided punches no longer count, unpaid meal breaks
--- from break_entries are deducted, and the California 7th-consecutive-day
+-- Hours engine update: voided punches no longer count, confirmed unpaid meal
+-- periods (default 12:00-12:30, or break_entries) are deducted, and the California 7th-consecutive-day
 -- rule is added (first 8 hours at 1.5x, beyond 8 at 2x when all 7 days of
 -- the workweek are worked). Same signature as the live 0004 function.
 create or replace function public.week_hours(uid uuid, ws date)
@@ -321,7 +418,7 @@ language sql stable security definer set search_path = public as $$
   ), d as (
     select (clock_in at time zone 'America/Los_Angeles')::date as day,
            sum(greatest(0, extract(epoch from (coalesce(clock_out, now()) - clock_in)) / 3600
-                           - greatest(break_minutes, meal_min) / 60.0)) as h,
+                           - greatest(break_minutes, meal_min, meal_minutes) / 60.0)) as h,
            count(*) filter (where clock_out is null) as open_n
     from e group by 1
   ), k as (
@@ -616,4 +713,7 @@ grant execute on function public.is_aal2(), public.is_payroll_officer(), public.
   public.record_offline_punch(uuid, uuid, timestamptz, timestamptz, double precision, double precision, double precision, double precision),
   public.review_time_correction(uuid, boolean, text), public.finance_approve_batch(uuid), public.publish_payroll_batch(uuid),
   public.withdraw_payroll_document(uuid, text), public.log_document_event(uuid, text, text),
-  public.deactivate_employee(uuid, date) to authenticated;
+  public.deactivate_employee(uuid, date),
+  public.confirm_meal(uuid, text, timestamptz, timestamptz, boolean, text),
+  public.clock_out_shift(text, timestamptz, timestamptz, boolean, text) to authenticated;
+grant select, update on public.crew_settings to authenticated;

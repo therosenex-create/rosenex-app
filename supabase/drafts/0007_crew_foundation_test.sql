@@ -23,17 +23,18 @@ end $$;
 do $$
 declare
   adm uuid := gen_random_uuid(); fin uuid := gen_random_uuid(); pm uuid := gen_random_uuid();
-  e1 uuid := gen_random_uuid(); e2 uuid := gen_random_uuid();
+  e1 uuid := gen_random_uuid(); e2 uuid := gen_random_uuid(); e3 uuid := gen_random_uuid(); e4 uuid := gen_random_uuid();
+  yd date := (now() at time zone 'America/Los_Angeles')::date - 1; m1 uuid; m2 uuid; m3 uuid; m4 uuid; m5 uuid;
   job uuid; te public.time_entries; te2 public.time_entries; c public.time_corrections;
   b uuid; d uuid; n int; failed boolean; h record; ws date := '2026-11-30';
 begin
   -- People and a project (e1 on the project, e2 not).
-  insert into auth.users (id, email) values (adm, 'adm@test'), (fin, 'fin@test'), (pm, 'pm@test'), (e1, 'e1@test'), (e2, 'e2@test');
+  insert into auth.users (id, email) values (adm, 'adm@test'), (fin, 'fin@test'), (pm, 'pm@test'), (e1, 'e1@test'), (e2, 'e2@test'), (e3, 'e3@test'), (e4, 'e4@test');
   update public.profiles set role = 'admin' where id = adm;
   perform set_config('request.jwt.claims', json_build_object('sub', adm)::text, true);  -- role changes need an admin
   update public.profiles set role = 'finance' where id = fin;
   update public.profiles set role = 'project_manager' where id = pm;
-  update public.profiles set role = 'employee' where id in (e1, e2);
+  update public.profiles set role = 'employee' where id in (e1, e2, e3, e4);
   insert into public.jobs (name, pm_id) values ('Test school lot', pm) returning id into job;
   insert into public.project_members (project_id, user_id) values (job, e1);
   perform pg_temp.as_owner();
@@ -117,6 +118,54 @@ begin
   select * into h from public.week_hours(e2, ws);
   -- Days 1-6: 8 regular + 1 OT each = 48 reg capped at 40 (8 more OT), 6 OT. Day 7: 8 OT + 1 DT.
   perform pg_temp.check(h.regular_hours = 40 and h.overtime_hours = 22 and h.double_hours = 1, format('7th-day overtime (got %s / %s / %s)', h.regular_hours, h.overtime_hours, h.double_hours));
+
+  -- Default meal period 12:00-12:30, confirmed at clock-out.
+  perform pg_temp.as_owner();
+  perform set_config('crew.trusted_punch', 'on', true);
+  insert into public.time_entries (user_id, clock_in, clock_out, source) values
+    (e4, (yd + time '07:00') at time zone 'America/Los_Angeles', (yd + time '15:30') at time zone 'America/Los_Angeles', 'Admin') returning id into m1;
+  insert into public.time_entries (user_id, clock_in, clock_out, source) values
+    (e3, (yd - 1 + time '06:00') at time zone 'America/Los_Angeles', (yd - 1 + time '14:30') at time zone 'America/Los_Angeles', 'Admin') returning id into m2;
+  insert into public.time_entries (user_id, clock_in, clock_out, source) values
+    (e3, (yd + time '07:00') at time zone 'America/Los_Angeles', (yd + time '15:30') at time zone 'America/Los_Angeles', 'Admin') returning id into m3;
+  insert into public.time_entries (user_id, clock_in, clock_out, source) values
+    (e3, (yd + time '16:00') at time zone 'America/Los_Angeles', (yd + time '20:00') at time zone 'America/Los_Angeles', 'Admin') returning id into m4;
+  perform set_config('crew.trusted_punch', 'off', true);
+  select * into h from public.week_hours(e4, public.pacific_week((yd + time '07:00') at time zone 'America/Los_Angeles'));
+  perform pg_temp.check(h.regular_hours = 8 and h.overtime_hours = 0.5, 'unconfirmed meal is not deducted (8.5 hours paid)');
+  perform pg_temp.as_user(e4);
+  update public.time_entries set meal_minutes = 60, meal_status = 'Taken as scheduled' where id = m1;
+  select * into te from public.time_entries where id = m1;
+  perform pg_temp.check(te.meal_minutes = 0 and te.meal_status = 'Unconfirmed', 'employee cannot set meal minutes directly');
+  perform pg_temp.as_user(e3);
+  failed := false;
+  begin perform public.confirm_meal(m1, 'Taken as scheduled'); exception when others then failed := true; end;
+  perform pg_temp.check(failed, 'another employee cannot confirm someone else''s meal');
+  perform pg_temp.as_user(e4);
+  te := public.confirm_meal(m1, 'Taken as scheduled');
+  perform pg_temp.check(te.meal_minutes = 30 and not te.meal_premium
+    and (te.meal_start at time zone 'America/Los_Angeles')::time = '12:00', 'one tap confirms the 12:00 to 12:30 meal');
+  perform pg_temp.as_owner();
+  select * into h from public.week_hours(e4, public.pacific_week((yd + time '07:00') at time zone 'America/Los_Angeles'));
+  perform pg_temp.check(h.regular_hours = 8 and h.overtime_hours = 0, '7:00 to 3:30 with confirmed meal = 8.0 hours');
+  perform pg_temp.as_user(e3);
+  te := public.confirm_meal(m2, 'Taken as scheduled');
+  perform pg_temp.check(te.meal_premium and te.meal_premium_reason like '%5th hour%', '6:00 AM start with 12:00 meal is flagged for a meal premium');
+  te := public.confirm_meal(m3, 'Not taken', null, null, true, 'Paving crew could not stop');
+  perform pg_temp.check(te.meal_premium and te.meal_minutes = 0, 'missed meal: nothing deducted, premium flagged');
+  te := public.confirm_meal(m4, 'Taken as scheduled');
+  perform pg_temp.check(te.meal_status = 'Not required' and te.meal_minutes = 0, 'shift of 5 hours or less needs no meal');
+  failed := false;
+  begin perform public.confirm_meal(m3, 'Taken at another time', (yd + time '10:00') at time zone 'America/Los_Angeles', (yd + time '10:15') at time zone 'America/Los_Angeles');
+    select meal_premium into failed from public.time_entries where id = m3; exception when others then failed := false; end;
+  perform pg_temp.check(failed, 'a 15-minute meal is flagged for a premium');
+  perform pg_temp.as_user(fin);
+  select count(*) into n from public.notifications where user_id = fin and title = 'Meal premium to review';
+  perform pg_temp.check(n >= 2, 'finance is told about meal premiums to pay');
+  perform pg_temp.as_user(e4);
+  insert into public.time_entries (user_id) values (e4);
+  te := public.clock_out_shift('Taken as scheduled');
+  perform pg_temp.check(te.clock_out is not null and te.meal_status = 'Not required', 'clock out and confirm in one step');
 
   -- Payroll documents: 2FA, two-person publish, privacy.
   perform pg_temp.as_user(fin, 'aal1');
