@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Rosenex Crew",
+    "slug": "rosenex-crew",
+    "scheme": "rosenexcrew",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "co.rosenex.crew",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "co.rosenex.crew",
+      "adaptiveIcon": {
+        "backgroundColor": "#001233",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-local-authentication", { "faceIDPermission": "Rosenex Crew uses Face ID to unlock your time and pay documents." }],
+      ["expo-location", { "locationWhenInUsePermission": "Rosenex Crew records your location only at the moment you clock in or out, so the office can confirm the job site." }]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}
