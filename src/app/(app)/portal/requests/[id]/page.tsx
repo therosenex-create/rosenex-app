@@ -4,6 +4,8 @@ import { EVERYONE, requireRole } from "@/lib/auth";
 import { fmtDate, fmtDateTime, money } from "@/lib/format";
 import { listRequestFiles } from "@/lib/files";
 import StatusPill from "@/components/StatusPill";
+import RequestThread from "@/components/RequestThread";
+import Flash from "@/components/Flash";
 import { setMyRequestStatus } from "../../actions";
 
 const STEPS = ["Received", "Reviewing", "Quote sent", "Accepted"];
@@ -19,6 +21,7 @@ export default async function RequestDetail({ params, searchParams }: PageProps<
   return (
     <div className="max-w-4xl">
       <Link href="/portal" className="text-sm font-semibold text-steel">← My requests</Link>
+      <Flash sp={sp} />
       {sp.sent && <div className="mt-4 rounded-lg border-l-4 border-ok bg-paper p-4">Request sent. Rosenex will respond within one business day.</div>}
       <div className="mt-3 flex flex-wrap items-center gap-3"><h1 className="h-page">{r.project_name}</h1><StatusPill status={r.status} /></div>
       <p className="mt-1 text-mut">Submitted {fmtDateTime(r.created_at)} · Last update {fmtDateTime(r.updated_at)}</p>
@@ -63,6 +66,8 @@ export default async function RequestDetail({ params, searchParams }: PageProps<
           ))}</ul>
         ) : <p className="mt-2 text-mut">No files attached.</p>}
       </section>
+
+      <RequestThread supabase={supabase} requestId={r.id} meId={profile.id} customerId={r.customer_id} />
 
       {["Received", "Reviewing", "Quote sent"].includes(r.status) && (
         <form action={setMyRequestStatus} className="mt-6"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="Withdrawn" /><button className="btn text-mut">Withdraw request</button></form>

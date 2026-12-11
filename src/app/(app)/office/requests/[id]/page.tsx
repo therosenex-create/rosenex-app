@@ -4,13 +4,16 @@ import { OFFICE, requireRole } from "@/lib/auth";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { listRequestFiles } from "@/lib/files";
 import StatusPill from "@/components/StatusPill";
+import RequestThread from "@/components/RequestThread";
+import Flash from "@/components/Flash";
 import { requestToBid, updateRequest } from "../../actions";
 
 const STATUSES = ["Received", "Reviewing", "Quote sent", "Bid submitted", "Accepted", "Awarded", "Not selected", "Declined", "Withdrawn"];
 
-export default async function AdminRequest({ params }: PageProps<"/office/requests/[id]">) {
+export default async function AdminRequest({ params, searchParams }: PageProps<"/office/requests/[id]">) {
+  const sp = await searchParams;
   const { id } = await params;
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
   const { data: r } = await supabase.from("bid_requests").select("*").eq("id", id).single();
   if (!r) notFound();
   const [{ data: c }, files] = await Promise.all([
@@ -64,6 +67,8 @@ export default async function AdminRequest({ params }: PageProps<"/office/reques
           </form>
         </aside>
       </div>
+      <Flash sp={sp} />
+      <RequestThread supabase={supabase} requestId={r.id} meId={profile.id} customerId={r.customer_id} />
     </div>
   );
 }
