@@ -1,17 +1,25 @@
-import { requireRole } from "@/lib/auth";
+import { STAFF, requireRole } from "@/lib/auth";
 import { fmtDateTime, fmtTime, fmtDate } from "@/lib/format";
 import { serverNow, dayKey, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
+import Link from "next/link";
+import type { Task } from "@/lib/projects";
+import StatusPill from "@/components/StatusPill";
 import TimeClock from "./TimeClock";
 
 export default async function Crew() {
-  const { supabase, profile } = await requireRole(["employee", "admin"]);
+  const { supabase, profile } = await requireRole(STAFF);
   const ws = weekStart(0);
   const since = weekStart(1);
-  const [{ data: jobs }, { data: entries }, { data: posts }] = await Promise.all([
-    supabase.from("jobs").select("id,name,location").eq("active", true).order("name"),
+  const [{ data: jobs }, { data: entries }, { data: posts }, { data: myTasks }, { data: myMemberships }] = await Promise.all([
+    supabase.rpc("clock_jobs"),
     supabase.from("time_entries").select("*").eq("user_id", profile.id).gte("clock_in", since.toISOString()).order("clock_in", { ascending: false }),
     supabase.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(6),
+    supabase.from("tasks").select("*").eq("assignee_id", profile.id).neq("status", "Done").order("due_date", { ascending: true, nullsFirst: false }).limit(20),
+    supabase.from("jobs").select("id,name,location,status,pm_id,super_id").eq("active", true).order("name"),
   ]);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+  const tasks = (myTasks ?? []) as Task[];
+  const projects = myMemberships ?? [];
   const list = (entries ?? []) as Entry[];
   const shift = list.find((e) => !e.clock_out) ?? null;
   const now = serverNow();
@@ -23,7 +31,7 @@ export default async function Crew() {
 
   return (
     <div>
-      <h1 className="h-page">Time clock</h1>
+      <h1 className="h-page">My work</h1>
       <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Clock in at the job, take breaks, clock out when you leave.</p>
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <TimeClock shift={shift} jobs={jobs ?? []} />
@@ -38,6 +46,24 @@ export default async function Crew() {
               </li>); })}
           </ul>
           {weekH > 40 && <p className="mt-3 text-sm font-semibold text-acc">Over 40 hours this week. Overtime rules apply.</p>}
+          <div className="mt-4 flex flex-wrap gap-2"><Link href="/timesheets" className="btn">Review and submit timesheet</Link><Link href="/approvals" className="btn">Request time off</Link></div>
+        </section>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        <section className="card">
+          <div className="flex items-baseline justify-between"><h2 className="h-sec">My tasks</h2><Link href="/tasks" className="text-sm font-semibold text-steel underline">All tasks</Link></div>
+          <ul className="mt-3 divide-y divide-line">{tasks.map((t) => (
+            <li key={t.id} className="flex justify-between gap-3 py-2"><span><Link href={`/tasks/${t.id}`} className="font-semibold text-steel underline">{t.title}</Link>
+              <span className={`block text-[13px] ${t.due_date && t.due_date < today ? "font-semibold text-acc" : "text-mut"}`}>{t.due_date ? `due ${fmtDate(t.due_date)}` : "no due date"}</span></span><StatusPill status={t.status} /></li>))}
+            {!tasks.length && <li className="py-2 text-mut">Nothing assigned to you.</li>}</ul>
+        </section>
+        <section className="card">
+          <h2 className="h-sec">My projects</h2>
+          <ul className="mt-3 divide-y divide-line">{projects.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2"><span><Link href={`/projects/${p.id}`} className="font-semibold text-steel underline">{p.name}</Link><span className="block text-[13px] text-mut">{p.location ?? ""}</span></span>
+              <Link href={`/projects/${p.id}/reports/new`} className="btn min-h-9">Daily report</Link></li>))}
+            {!projects.length && <li className="py-2 text-mut">You haven&apos;t been added to a project team yet.</li>}</ul>
         </section>
       </div>
 

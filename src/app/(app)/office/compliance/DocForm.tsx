@@ -1,0 +1,58 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { DOC_CATEGORIES, type CompanyDoc } from "@/lib/compliance";
+import { safeFileName } from "@/lib/projects";
+
+type Person = { id: string; label: string };
+
+/** Adds or updates a compliance document, uploading the file straight to storage. */
+export default function DocForm({ people, doc }: { people: Person[]; doc?: CompanyDoc }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    const s = (k: string) => String(f.get(k) ?? "").trim();
+    const file = f.get("file") as File | null;
+    if (!s("name")) return setError("Enter the document name.");
+    if (file && file.size > 25 * 1048576) return setError("The file is over 25 MB.");
+    setBusy(true); setError("");
+    const supabase = createClient();
+    const row = { name: s("name"), category: s("category"), holder_id: s("holder_id") || null, issuer: s("issuer") || null, number: s("number") || null,
+      issued_on: s("issued_on") || null, expires_on: s("expires_on") || null, notes: s("notes") || null };
+    const res = doc ? await supabase.from("company_documents").update(row).eq("id", doc.id).select("id,path").single()
+                    : await supabase.from("company_documents").insert(row).select("id,path").single();
+    if (res.error) { setBusy(false); return setError(res.error.message); }
+    if (file && file.size) {
+      const path = `${res.data.id}/${Date.now()}-${safeFileName(file.name)}`;
+      const up = await supabase.storage.from("company-docs").upload(path, file, { contentType: file.type || undefined });
+      if (up.error) { setBusy(false); return setError(`Saved, but the file didn't upload: ${up.error.message}`); }
+      await supabase.from("company_documents").update({ path, file_name: file.name }).eq("id", res.data.id);
+      if (res.data.path) await supabase.storage.from("company-docs").remove([res.data.path]);
+    }
+    setBusy(false);
+    if (!doc) form.reset();
+    router.refresh();
+  }
+  return (
+    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <label className="label lg:col-span-2">Document<input name="name" defaultValue={doc?.name} required maxLength={200} className="input" placeholder="e.g. General liability certificate, CSLB license, OSHA 30 card" /></label>
+      <label className="label">Type<select name="category" defaultValue={doc?.category ?? "Insurance"} className="input">{DOC_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+      <label className="label">Belongs to<select name="holder_id" defaultValue={doc?.holder_id ?? ""} className="input"><option value="">Company</option>{people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
+      <label className="label">Issuer / carrier<input name="issuer" defaultValue={doc?.issuer ?? ""} maxLength={200} className="input" /></label>
+      <label className="label">Number / policy #<input name="number" defaultValue={doc?.number ?? ""} maxLength={100} className="input" /></label>
+      <label className="label">Issued<input type="date" name="issued_on" defaultValue={doc?.issued_on ?? ""} className="input" /></label>
+      <label className="label">Expires<input type="date" name="expires_on" defaultValue={doc?.expires_on ?? ""} className="input" /></label>
+      <label className="label lg:col-span-2">Notes<input name="notes" defaultValue={doc?.notes ?? ""} maxLength={1000} className="input" /></label>
+      <label className="label lg:col-span-2">{doc?.file_name ? `Replace file (now: ${doc.file_name})` : "File (PDF or photo)"}<input type="file" name="file" accept=".pdf,image/*,.doc,.docx" className="input" /></label>
+      <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
+        <button disabled={busy} className="btn-navy">{busy ? "Saving..." : doc ? "Save changes" : "Add document"}</button>
+        {error && <span role="alert" className="font-semibold text-acc">{error}</span>}
+      </div>
+    </form>
+  );
+}

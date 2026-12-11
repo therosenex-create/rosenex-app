@@ -1,0 +1,12 @@
+import { notFound } from "next/navigation";
+import { OFFICE, requireRole } from "@/lib/auth";
+import type { Bid } from "@/lib/bid";
+import BidEditor from "./BidEditor";
+
+export default async function BidPage({ params }: PageProps<"/office/bids/[id]">) {
+  const { id } = await params;
+  const { supabase } = await requireRole(OFFICE);
+  const { data } = await supabase.from("bids").select("*").eq("id", id).single<Bid>();
+  if (!data) notFound();
+  return <BidEditor key={data.id} initial={{ ...data, items: data.items ?? [], addenda: data.addenda ?? [], checklist: data.checklist ?? {} }} />;
+}

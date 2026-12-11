@@ -3,7 +3,9 @@ import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/auth";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { profile } = await getSession();
-  if (!profile) redirect("/login");
-  return <AppShell profile={profile}>{children}</AppShell>;
+  const { supabase, profile } = await getSession();
+  if (!supabase || !profile) redirect("/login");
+  if (!profile.active) redirect("/inactive");
+  const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", profile.id).is("read_at", null);
+  return <AppShell profile={profile} unread={count ?? 0}>{children}</AppShell>;
 }
