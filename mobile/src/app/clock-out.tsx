@@ -3,6 +3,8 @@ import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'r
 import { router } from 'expo-router';
 import { Button, Card, Choice, s } from '@/components/ui';
 import { clockOut, getOpenShift, type Shift } from '@/lib/clock';
+import { isNetworkError, upsertQueue } from '@/lib/offline';
+import { loadQueue, saveQueue } from '@/lib/queueStore';
 import {
   defaultFitsShift, defaultMealWindow, formatTime, hoursBetween, mealRequired, paidHours, premiumReason, type MealStatus,
 } from '@/lib/meal';
@@ -28,6 +30,7 @@ export default function ClockOut() {
   const [otherStart, setOtherStart] = useState<Date | null>(null);
   const [otherMinutes, setOtherMinutes] = useState(30);
   const [note, setNote] = useState('');
+  const [restOk, setRestOk] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => new Date());
@@ -66,12 +69,25 @@ export default function ClockOut() {
     setBusy(true);
     setError(null);
     try {
-      const r = await clockOut(shift, {
-        status,
-        mealStart: status === 'Taken at another time' ? meal?.start : undefined,
-        mealEnd: status === 'Taken at another time' ? meal?.end : undefined,
-        note: note.trim() || undefined,
-      });
+      let r: { mealSaved: boolean };
+      try {
+        r = await clockOut(shift, {
+          status,
+          mealStart: status === 'Taken at another time' ? meal?.start : undefined,
+          mealEnd: status === 'Taken at another time' ? meal?.end : undefined,
+          note: note.trim() || undefined,
+          restOk,
+        });
+      } catch (e) {
+        if (!isNetworkError(e) || !status) throw e;
+        const q = await loadQueue();
+        await saveQueue({ ...q, punches: upsertQueue(q.punches, {
+          kind: 'close', entryId: shift.id, clockOut: new Date().toISOString(), outLat: null, outLng: null,
+          meal: { status, mealStart: meal ? meal.start.toISOString() : null, mealEnd: meal ? meal.end.toISOString() : null, note: note.trim() || null },
+        }) });
+        router.back();
+        return;
+      }
       if (!r.mealSaved) {
         const msg = 'Your punch is saved, but your meal answer was not. This shift is paid in full for now.';
         if (Platform.OS === 'web') globalThis.alert?.(msg); else Alert.alert('Clocked out', msg);
@@ -120,6 +136,9 @@ export default function ClockOut() {
           <Text style={s.muted}>You’ll be paid one extra hour for this day, and the office will review it. Please answer honestly; you won’t be penalized for a missed meal.</Text>
         </Card>
       ) : null}
+
+      <Choice label="I got my rest breaks" selected={restOk} onPress={() => setRestOk(true)} />
+      <Choice label="I missed a rest break" selected={!restOk} onPress={() => setRestOk(false)} />
 
       {status === 'Not taken' || status === 'Taken at another time' ? (
         <TextInput style={[s.input, { height: 80, paddingTop: 12 }]} multiline placeholder="Note for the office (optional)"

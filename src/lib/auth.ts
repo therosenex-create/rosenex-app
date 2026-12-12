@@ -7,6 +7,9 @@ export type Profile = {
   id: string; role: Role; active: boolean; full_name: string | null; company: string | null; phone: string | null; email: string | null;
   title: string | null; trade: string | null; hire_date: string | null; emergency_contact: string | null; emergency_phone: string | null;
   staff_notes: string | null; created_at: string;
+  /** Set by migration 0008. Missing until that file is applied. */
+  access_state?: "staff" | "former" | "disabled";
+  worker_class?: "w2" | "contractor";
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -34,7 +37,8 @@ export async function getSession() {
 export async function requireRole(roles: Role[]) {
   const { supabase, user, profile } = await getSession();
   if (!supabase || !user || !profile) redirect("/login");
-  if (!profile.active) redirect("/inactive");
+  if (!profile.active || profile.access_state === "disabled") redirect("/inactive");
+  if (profile.access_state === "former") redirect("/documents");
   if (!roles.includes(profile.role)) redirect(homeFor(profile.role));
   return { supabase, user, profile };
 }

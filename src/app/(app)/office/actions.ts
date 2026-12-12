@@ -237,3 +237,62 @@ export async function deleteAnnouncement(form: FormData) {
   await supabase.from("announcements").delete().eq("id", s(form, "id"));
   revalidatePath("/board");
 }
+
+export async function publishShift(form: FormData) {
+  const { supabase } = await office();
+  const row = {
+    user_id: s(form, "user_id"), project_id: s(form, "project_id"), work_date: s(form, "work_date"),
+    start_time: s(form, "start_time"), end_time: s(form, "end_time"), notes: s(form, "notes") || null,
+    published_at: form.get("published") === "on" ? new Date().toISOString() : null,
+  };
+  const withReport = { ...row, report_time: s(form, "report_time") || row.start_time };
+  let { error } = await supabase.from("schedules").insert(withReport);
+  if (error && /report_time/.test(error.message)) ({ error } = await supabase.from("schedules").insert(row));
+  if (error) back("/office/schedule", "error", error.message);
+  revalidatePath("/office/schedule");
+  back("/office/schedule", "ok", "Shift saved.");
+}
+
+export async function setWorkerClass(form: FormData) {
+  const { supabase } = await admin();
+  const { error } = await supabase.from("profiles").update({ worker_class: s(form, "worker_class") }).eq("id", s(form, "id"));
+  if (error) back(`/office/people/${s(form, "id")}`, "error", error.message);
+  revalidatePath(`/office/people/${s(form, "id")}`);
+  back(`/office/people/${s(form, "id")}`, "ok", "Tax status saved. W-2 employees see pay statements, W-2s and their W-4. Contractors see W-9 and 1099.");
+}
+
+export async function releaseEmployee(form: FormData) {
+  const { supabase } = await admin();
+  const { error } = await supabase.rpc("deactivate_employee", { p_user: s(form, "id"), p_last_day: s(form, "last_day") });
+  if (error) back(`/office/people/${s(form, "id")}`, "error", error.message);
+  revalidatePath("/office/people");
+  back(`/office/people/${s(form, "id")}`, "ok", "They can still sign in, but only for their own pay and tax documents.");
+}
+
+export async function disableEmployee(form: FormData) {
+  const { supabase } = await admin();
+  const { error } = await supabase.rpc("disable_account", { p_user: s(form, "id") });
+  if (error) back(`/office/people/${s(form, "id")}`, "error", error.message);
+  revalidatePath("/office/people");
+  back(`/office/people/${s(form, "id")}`, "ok", "Sign-in is fully locked, including documents.");
+}
+
+export async function decideCorrection(form: FormData) {
+  const { supabase } = await office();
+  const { error } = await supabase.rpc("review_time_correction", {
+    p_id: s(form, "id"), p_approve: form.get("approve") === "yes", p_note: s(form, "note") || null,
+  });
+  if (error) back("/office/time", "error", error.message);
+  revalidatePath("/office/time");
+  back("/office/time", "ok", "Correction decided. The original punch is unchanged.");
+}
+
+export async function reviewReport(form: FormData) {
+  const id = s(form, "project_id");
+  const rid = s(form, "id");
+  const { supabase } = await office();
+  const { error } = await supabase.rpc("review_daily_report", { p_id: rid, p_status: s(form, "status"), p_note: s(form, "note") || null });
+  if (error) back(`/projects/${id}/reports/${rid}`, "error", error.message);
+  revalidatePath(`/projects/${id}/reports/${rid}`);
+  back(`/projects/${id}/reports/${rid}`, "ok", "Report updated.");
+}

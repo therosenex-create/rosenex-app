@@ -7,13 +7,15 @@ begin;
 
 create or replace function pg_temp.as_user(uid uuid, aal text default 'aal1') returns void language plpgsql as $$
 begin
-  perform set_config('role', 'postgres', true);
+  -- SET ROLE persists for the rest of the transaction. set_config('role')
+  -- inside a function does not, on stock PostgreSQL.
+  execute 'set local role postgres';
   perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', aal)::text, true);
-  perform set_config('role', 'authenticated', true);
+  execute 'set local role authenticated';
 end $$;
 create or replace function pg_temp.as_owner() returns void language plpgsql as $$
 begin
-  perform set_config('role', 'postgres', true);
+  execute 'set local role postgres';
   perform set_config('request.jwt.claims', '', true);
 end $$;
 create or replace function pg_temp.check(ok boolean, what text) returns void language plpgsql as $$

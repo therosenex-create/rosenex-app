@@ -2,7 +2,7 @@ import Link from "next/link";
 import { isAdmin, OFFICE, requireRole } from "@/lib/auth";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
-import { addPunch, adminEditEntry } from "../actions";
+import { addPunch, adminEditEntry, decideCorrection } from "../actions";
 import Flash from "@/components/Flash";
 
 export default async function CrewTime({ searchParams }: PageProps<"/office/time">) {
@@ -12,10 +12,11 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
   const canEdit = isAdmin(profile.role);
   const ws = weekStart(back);
   const we = new Date(ws.getTime() + 7 * 864e5);
-  const [{ data: entries }, { data: people }, { data: jobs }] = await Promise.all([
+  const [{ data: entries }, { data: people }, { data: jobs }, { data: corrections }] = await Promise.all([
     supabase.from("time_entries").select("*").gte("clock_in", ws.toISOString()).lt("clock_in", we.toISOString()).order("clock_in"),
     supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer"),
     supabase.rpc("clock_jobs"),
+    supabase.from("time_corrections").select("id, user_id, kind, reason, status, created_at").eq("status", "Pending").order("created_at"),
   ]);
   const list = (entries ?? []) as Entry[];
   const days = weekDays(ws);
@@ -49,6 +50,18 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
         ))}{!grid.length && <tr><td colSpan={9} className="py-6 text-center text-mut">No field employees yet. Invite them from People.</td></tr>}</tbody>
       </table></div>
       <p className="mt-2 text-[13px] text-mut">Orange marks days over 8 hours and weeks over 40 hours (California daily and weekly overtime).</p>
+
+      <h2 className="h-sec mt-10">Punch corrections waiting</h2>
+      <div className="mt-3 space-y-2">{(corrections ?? []).map((c) => (
+        <form key={c.id} action={decideCorrection} className="card flex flex-wrap items-end gap-3">
+          <input type="hidden" name="id" value={c.id} />
+          <div className="min-w-[220px]"><b>{name(c.user_id)}</b><div className="text-[13px] text-mut">{c.kind} · {c.reason}</div></div>
+          <input name="note" placeholder="Note" className="input min-w-[180px]" />
+          <button name="approve" value="yes" className="btn-navy">Approve</button>
+          <button name="approve" value="no" className="btn">Decline</button>
+        </form>
+      ))}{!corrections?.length && <p className="text-mut">No correction requests.</p>}</div>
+      <p className="mt-2 text-[13px] text-mut">Approving adds a replacement punch. The original stays in the audit history and is marked void.</p>
 
       <h2 className="h-sec mt-10">Punches</h2>
       {!canEdit && <p className="mt-1 text-[13px] text-mut">Only an administrator or executive can correct punches.</p>}

@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import StatusPill from "@/components/StatusPill";
 import { Empty, Kpi, KpiRow, Panel } from "@/components/ui";
 import { approverRoles, PAYROLL_ROLES, TIME_APPROVERS, type Approval } from "@/lib/approvals";
+import { FieldDesk } from "@/components/FieldDesk";
 
 async function load(supabase: SupabaseClient) {
   const [bids, leads, reqs, open, week, lastWeek, people, jobs, tasks, sheets, approvals] = await Promise.all([
@@ -114,6 +115,7 @@ export default async function Dashboard() {
           <Kpi label="Accepted portal quotes" value={money(accepted.reduce((t, r) => t + Number(r.quote_amount ?? 0), 0), 0)} href="/office/requests" />
           <Kpi label="Active projects" value={String(d.jobs.filter((j) => j.active).length)} href="/office/projects" />
         </KpiRow>
+        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} />
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
           <Panel title="Hours by job, this week" href="/office/time" linkLabel="Export CSV">
             {[...byJob.entries()].sort((a, b) => b[1] - a[1]).map(([job, h]) => <li key={job} className="flex justify-between py-2"><span>{job}</span><span className="num">{h.toFixed(2)} h</span></li>)}
@@ -143,6 +145,7 @@ export default async function Dashboard() {
           <Kpi label="Active projects" value={String(d.jobs.filter((j) => j.active).length)} href="/office/projects" />
           <Kpi label="Crew on the clock" value={String(d.open.length)} href="/office/time" />
         </KpiRow>
+        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} />
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
           <Panel title="My inquiries" href="/office/inquiries?owner=me">{mine.slice(0, 8).map(leadRow)}{!mine.length && <Empty>No open inquiries assigned to you.</Empty>}</Panel>
           <Panel title="My projects" href="/office/projects">
@@ -176,6 +179,7 @@ export default async function Dashboard() {
         <Kpi label="Active projects" value={String(d.jobs.filter((j) => j.active).length)} href="/office/projects" />
         <Kpi label="Crew hours this week" value={hrs(d.week).toFixed(1)} href="/office/time" />
       </KpiRow>
+      <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} />
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         <Panel title="Inquiries needing action" href="/office/inquiries?view=action">{needAction.slice(0, 8).map(leadRow)}{!needAction.length && <Empty>Nothing new or overdue.</Empty>}</Panel>
         {bidsDue}
