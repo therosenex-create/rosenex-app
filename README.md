@@ -32,3 +32,39 @@ Company text, services, projects and licenses are in `src/lib/site.ts`. The Bid 
 ## Bid math
 
 Direct cost → contingency → overhead → profit → bond & insurance, each compounding on the line before. The resulting markup factor is spread into each bid unit price; allowances carry at face value. Every step is shown beside the bid schedule.
+
+## Cloudflare Workers
+
+The app can run on Cloudflare Workers (free plan) with [`@opennextjs/cloudflare`](https://opennext.js.org/cloudflare) 1.21.0. That adapter builds with the same `next build` Vercel uses, then packages the output for the Workers runtime. `npm run build` is still `next build`, so the current Vercel project is unchanged. `npm run preview` and `npm run deploy` are the Workers commands.
+
+vinext (Cloudflare's Vite reimplementation of Next.js) is the other option. It is still in beta, and it does not reproduce Next.js font optimization. This app loads Barlow through `next/font/google`, and it has to keep matching the Vercel deploy until cutover, so the OpenNext adapter is the one wired up here. It runs Next.js 16.5, including `src/proxy.ts` (Node middleware).
+
+Workers free plan limit: the Worker script must be **3 MiB (3072 KiB) or smaller after gzip**. Static files, including `public/mobile` once that export is on the branch you deploy, are assets and are not part of that script limit. `npx wrangler deploy --dry-run` prints the gzip size. A dry run of this branch is **1586 KiB gzipped** (7798 KiB uncompressed).
+
+### Daily reminders
+
+`vercel.json` on the operations branches schedules `GET /api/cron/reminders` at `0 15 * * *` (15:00 UTC). `wrangler.jsonc` uses the same schedule as a Workers Cron Trigger. The trigger calls that same route. Leave the Vercel cron in place until the Vercel project is deleted. The database function `send_expiry_reminders()` is idempotent, so both running on the same day does not send a second reminder.
+
+No secret is required. The route uses the publishable key, and the function is granted to the anonymous role. If you want the same lock Vercel Cron uses when `CRON_SECRET` is set, run `npx wrangler secret put CRON_SECRET` and enter a long random value (do not commit it). The Worker then sends `Authorization: Bearer <CRON_SECRET>` on the cron call and rejects other requests to `/api/cron/reminders`. The route itself does not read that header. Unset, the route stays publicly callable, which is how it behaves on Vercel today.
+
+The route file arrives with the open operations pull requests. Until that file is on the branch you deploy, the cron runs and records a 404.
+
+### Cut over from Vercel
+
+Do this in the Cloudflare account **therosenex@gmail.com**. The live site stays on Vercel until the last step.
+
+1. **Create the Worker.** In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Workers & Pages** and connect **Workers Builds** to this GitHub repository (`therosenex-create/rosenex-app`), production branch `main` (or whichever branch you are deploying). Build command: `npx opennextjs-cloudflare build`. Deploy command: `npx opennextjs-cloudflare deploy`. The Worker name in `wrangler.jsonc` is `rosenex-app`.
+   Alternatively, from a checkout with the three public variables in the environment: `npm install` then `npm run deploy`. That uses Wrangler on your machine instead of Workers Builds.
+2. **Set the public variables** on the Worker (Workers Builds → Settings → Environment variables, or `wrangler` vars) before the build. Next.js inlines `NEXT_PUBLIC_*` at build time.
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `NEXT_PUBLIC_SITE_URL` = `https://app.rosenex.co`
+   These are the same three values as Vercel. Do not add a Supabase service-role key.
+3. **Test the workers.dev URL** Cloudflare assigns (Workers & Pages → rosenex-app → the `*.workers.dev` link). Sign-in, a signed-out visit to `/portal` (it should redirect to `/login`), and `/auth/confirm` should respond. The workers.dev URL is public.
+4. **Attach `app.rosenex.co`.** DNS for `rosenex.co` is **not** on Cloudflare. Nameservers are GoDaddy (`ns29.domaincontrol.com`, `ns30.domaincontrol.com`). `app.rosenex.co` is a CNAME to Vercel (`0966928dae0c6a31.vercel-dns-017.com`). A Worker Custom Domain only works when the zone is on the same Cloudflare account.
+   - In Cloudflare, **Add a site** for `rosenex.co` on the account above. On the free plan, import or copy every existing GoDaddy record before changing nameservers. The public website is the apex `A` record (`rosenex.co` → `160.153.0.90`, `www` CNAME to the apex). Email is the three `mx*-usg2.ppe-hosted.com` MX records and the SPF TXT record. Re-copy from GoDaddy on the day you switch; do not rely on this list alone.
+   - At GoDaddy, change the nameservers to the pair Cloudflare shows. Wait until Cloudflare says the zone is active.
+   - Then Worker → **Settings → Domains & Routes → Add → Custom Domain** → `app.rosenex.co`. Cloudflare replaces the `app` record. Remove the old Vercel CNAME if it is still there.
+   - Do not change nameservers until the copied records match GoDaddy, or rosenex.co and company email stop resolving.
+5. **Supabase Auth.** In the Supabase project, **Authentication → URL Configuration**, add the workers.dev origin and `https://<worker>.workers.dev/auth/confirm` to Redirect URLs while you are testing. `https://app.rosenex.co/auth/confirm` should already be there. Site URL stays `https://app.rosenex.co`.
+6. **Remove the Vercel project** after `https://app.rosenex.co` serves the Worker and sign-in works. That also stops the Vercel cron. The Workers cron keeps the 15:00 UTC reminder.
