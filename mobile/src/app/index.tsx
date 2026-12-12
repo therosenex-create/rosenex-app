@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, Card, Choice, s } from '@/components/ui';
-import { clockIn, getJobs, getOpenShift, getProfile, getRecentShifts, type Job, type Profile, type Shift } from '@/lib/clock';
+import { clockIn, getJobs, getOpenShift, getRecentShifts, type Job, type Shift } from '@/lib/clock';
+import { loadProfile, syncQueued, toggleRest, type CrewProfile } from '@/lib/field';
+import { supabase } from '@/lib/supabase';
+import { isNetworkError, upsertQueue, type ShiftItem } from '@/lib/offline';
+import { loadQueue, saveQueue } from '@/lib/queueStore';
 import { formatTime, hoursBetween, paidHours, pacificWeekStart } from '@/lib/meal';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
@@ -11,7 +15,9 @@ const fmtH = (h: number) => `${Math.floor(h)}h ${String(Math.round((h % 1) * 60)
 
 export default function Home() {
   const { signOut } = useSession();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<CrewProfile | null>(null);
+  const [queued, setQueued] = useState(0);
+  const [restNote, setRestNote] = useState<string | null>(null);
   const [open, setOpen] = useState<Shift | null>(null);
   const [week, setWeek] = useState<Shift[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -26,8 +32,19 @@ export default function Home() {
     setLoading(true);
     setError(null);
     try {
-      const [p, o, w, j] = await Promise.all([getProfile(), getOpenShift(), getRecentShifts(pacificWeekStart(new Date())), getJobs()]);
+      const { data: user } = await supabase.auth.getUser();
+      const [p, o, w, j, q] = await Promise.all([
+        user.user ? loadProfile(user.user.id) : Promise.resolve(null),
+        getOpenShift(), getRecentShifts(pacificWeekStart(new Date())), getJobs(), loadQueue(),
+      ]);
       setProfile(p); setOpen(o); setWeek(w); setJobs(j);
+      setQueued(q.punches.length + q.photos.length + q.reports.length);
+      if (q.punches.length || q.photos.length || q.reports.length) {
+        const notes = await syncQueued();
+        const again = await loadQueue();
+        setQueued(again.punches.length + again.photos.length + again.reports.length);
+        if (notes.length) setError(notes[0]);
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -42,7 +59,23 @@ export default function Home() {
     setBusy(true);
     setError(null);
     try {
-      await clockIn(job);
+      try {
+        await clockIn(job);
+      } catch (e) {
+        if (!isNetworkError(e)) throw e;
+        const { data: user } = await supabase.auth.getUser();
+        if (!user.user) throw e;
+        const item: ShiftItem = {
+          kind: 'shift', clientId: crypto.randomUUID(), jobId: job?.id ?? null, jobName: job?.name ?? null,
+          clockIn: new Date().toISOString(), clockOut: null, inLat: null, inLng: null, outLat: null, outLng: null, meal: null,
+        };
+        const q = await loadQueue();
+        await saveQueue({ ...q, punches: upsertQueue(q.punches, item) });
+        setQueued((n) => n + 1);
+        setError('No signal. The clock-in is saved on this phone and will sync when you are back online.');
+        setPicking(false);
+        return;
+      }
       setPicking(false);
       await load();
     } catch (e) {
@@ -56,8 +89,18 @@ export default function Home() {
     ? paidHours(new Date(sh.clock_in), new Date(sh.clock_out), sh.meal_minutes ?? 0)
     : hoursBetween(new Date(sh.clock_in), new Date(now))), 0);
 
-  if (profile && !profile.active) {
+  if (profile?.access_state === 'disabled' || (profile && !profile.active && profile.access_state !== 'former')) {
     return <View style={{ padding: 24 }}><Text style={s.body}>Your account is not active. Please contact the office.</Text></View>;
+  }
+  if (profile?.access_state === 'former') {
+    return (
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
+        <Text style={s.h1}>Hi{profile.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}</Text>
+        <Card><Text style={s.body}>Your employment has ended. You can still open your own pay statements and tax documents.</Text></Card>
+        <Button title="Pay and tax documents" kind="primary" onPress={() => router.push('/pay')} />
+        <Button title="Sign out" kind="ghost" onPress={signOut} />
+      </ScrollView>
+    );
   }
 
   return (
@@ -72,6 +115,12 @@ export default function Home() {
             <Text style={[s.h1, { fontSize: 34 }]}>{fmtH(hoursBetween(new Date(open.clock_in), new Date(now)))}</Text>
             <Text style={s.muted}>Since {formatTime(new Date(open.clock_in))}. Meal 12:00 to 12:30 is confirmed when you clock out.</Text>
             <Button title="Clock out" kind="clock" onPress={() => router.push('/clock-out')} />
+            <Button title="Rest break" kind="ghost" onPress={async () => {
+              setRestNote(null);
+              try { setRestNote((await toggleRest(open.id)) === 'started' ? 'Rest break started.' : 'Rest break ended.'); }
+              catch (e) { setError((e as Error).message); }
+            }} />
+            {restNote ? <Text style={s.muted}>{restNote}</Text> : null}
           </>
         ) : picking ? (
           <>
@@ -116,6 +165,20 @@ export default function Home() {
         <Text style={s.muted}>Hours shown are a preview. Your approved timesheet is final.</Text>
       </Card>
 
+      {queued > 0 ? <Text style={s.muted}>{queued} item{queued === 1 ? '' : 's'} saved on this phone, waiting for signal.</Text> : null}
+      <Card style={{ gap: 0, paddingVertical: 4 }}>
+        {([
+          ['/schedule', 'Schedule', 'Where to be, and who to call'],
+          ['/timesheet', 'Timesheet', 'Week hours and submit'],
+          ['/reports', 'Daily reports', 'Work, delays, materials'],
+          ['/correction', 'Fix a punch', 'Ask for a missing or wrong punch'],
+          ['/pay', 'Pay and tax documents', 'Your files only'],
+        ] as const).map(([href, title, detail]) => (
+          <Text key={href} onPress={() => router.push(href)} style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line }}>
+            <Text style={s.body}>{title}</Text>{'\n'}<Text style={s.muted}>{detail}</Text>
+          </Text>
+        ))}
+      </Card>
       <Button title="Sign out" kind="ghost" onPress={signOut} />
     </ScrollView>
   );

@@ -2,18 +2,20 @@ import Link from "next/link";
 import { ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 
 type Item = [href: string, label: string];
-const OFFICE_CORE: Item[] = [["/dashboard", "Dashboard"], ["/office/inquiries", "Inquiries"], ["/office/requests", "Portal requests"], ["/office/bids", "Bid Desk"], ["/office/projects", "Projects"], ["/tasks", "Tasks"], ["/office/time", "Crew time"], ["/office/timesheets", "Timesheets"], ["/approvals", "Approvals"], ["/office/finance", "Finance"]];
+const OFFICE_CORE: Item[] = [["/dashboard", "Dashboard"], ["/office/inquiries", "Inquiries"], ["/office/requests", "Portal requests"], ["/office/bids", "Bid Desk"], ["/office/projects", "Projects"], ["/tasks", "Tasks"], ["/office/time", "Crew time"], ["/office/schedule", "Crew schedule"], ["/office/timesheets", "Timesheets"], ["/approvals", "Approvals"], ["/office/finance", "Finance"]];
 const NAVS: Record<Role, Item[]> = {
   admin: [...OFFICE_CORE, ["/office/people", "People"], ["/board", "Board"], ["/office/compliance", "Compliance"], ["/office/audit", "Audit log"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
   executive: [...OFFICE_CORE, ["/office/people", "People"], ["/board", "Board"], ["/office/compliance", "Compliance"], ["/office/audit", "Audit log"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
   project_manager: [...OFFICE_CORE, ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
-  finance: [["/dashboard", "Dashboard"], ["/office/finance", "Finance"], ["/office/timesheets", "Timesheets"], ["/office/time", "Crew time"], ["/approvals", "Approvals"], ["/office/projects", "Projects"], ["/tasks", "Tasks"], ["/office/bids", "Bid Desk"], ["/office/requests", "Portal requests"], ["/office/compliance", "Compliance"], ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
+  finance: [["/dashboard", "Dashboard"], ["/office/finance", "Finance"], ["/office/timesheets", "Timesheets"], ["/office/time", "Crew time"], ["/office/schedule", "Crew schedule"], ["/approvals", "Approvals"], ["/office/projects", "Projects"], ["/tasks", "Tasks"], ["/office/bids", "Bid Desk"], ["/office/requests", "Portal requests"], ["/office/compliance", "Compliance"], ["/office/people", "Directory"], ["/board", "Board"], ["/crew", "My time clock"], ["/timesheets", "My timesheets"]],
   employee: [["/crew", "My work"], ["/timesheets", "My timesheets"], ["/tasks", "Tasks"], ["/approvals", "Requests"], ["/board", "Board"], ["/office/people", "Directory"]],
   customer: [["/portal", "My requests"], ["/portal/new", "New bid request"]],
 };
 
 export default function AppShell({ profile, unread, children }: { profile: Profile; unread: number; children: React.ReactNode }) {
-  const nav = NAVS[profile.role] ?? NAVS.customer;
+  const nav = profile.access_state === "former"
+    ? [["/documents", "My documents"] as Item]
+    : (NAVS[profile.role] ?? NAVS.customer);
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="bg-navy text-white">

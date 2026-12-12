@@ -55,7 +55,7 @@ export async function getJobs(): Promise<Job[]> {
 export async function getOpenShift(): Promise<Shift | null> {
   const id = await uid();
   const { data, error } = await supabase.from('time_entries').select('*')
-    .eq('user_id', id).is('clock_out', null).maybeSingle();
+    .eq('user_id', id).is('clock_out', null).is('voided_at', null).maybeSingle();
   if (error) throw new Error(error.message);
   return data as Shift | null;
 }
@@ -64,7 +64,7 @@ export async function getOpenShift(): Promise<Shift | null> {
 export async function getRecentShifts(since: Date): Promise<Shift[]> {
   const id = await uid();
   const { data, error } = await supabase.from('time_entries').select('*')
-    .eq('user_id', id).gte('clock_in', since.toISOString()).order('clock_in', { ascending: false });
+    .eq('user_id', id).is('voided_at', null).gte('clock_in', since.toISOString()).order('clock_in', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as Shift[];
 }
@@ -79,7 +79,7 @@ export async function clockIn(job: Job | null): Promise<void> {
   if (error) throw new Error(error.code === '23505' ? "You're already clocked in." : error.message);
 }
 
-export type ClockOutAnswer = { status: MealStatus; mealStart?: Date; mealEnd?: Date; note?: string };
+export type ClockOutAnswer = { status: MealStatus; mealStart?: Date; mealEnd?: Date; note?: string; restOk?: boolean };
 export type ClockOutResult = { shift: Shift; mealSaved: boolean };
 
 /**
@@ -99,7 +99,7 @@ export async function clockOut(open: Shift, a: ClockOutAnswer): Promise<ClockOut
     p_meal_status: a.status,
     p_meal_start: a.mealStart?.toISOString() ?? null,
     p_meal_end: a.mealEnd?.toISOString() ?? null,
-    p_rest_ok: true,
+    p_rest_ok: a.restOk !== false,
     p_note: a.note ?? null,
   });
   if (!error) return { shift: data as Shift, mealSaved: true };

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ADMIN, requireRole, ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
-import { saveStaffProfile } from "../../actions";
+import { disableEmployee, releaseEmployee, saveStaffProfile, setWorkerClass } from "../../actions";
 
 const ROLES: Role[] = ["employee", "project_manager", "finance", "executive", "admin", "customer"];
 
@@ -36,6 +36,31 @@ export default async function Person({ params }: PageProps<"/office/people/[id]"
         {self && <input type="hidden" name="active" value="on" />}
         <div className="sm:col-span-2"><button className="btn-navy">Save</button></div>
       </form>
+      <form action={setWorkerClass} className="card mt-6 grid gap-3 sm:grid-cols-[1fr_auto]">
+        <input type="hidden" name="id" value={p.id} />
+        <label className="label">Tax status
+          <select name="worker_class" defaultValue={p.worker_class ?? "w2"} className="input">
+            <option value="w2">W-2 employee (pay statements, W-2, W-4)</option>
+            <option value="contractor">1099 contractor (W-9 and 1099-NEC)</option>
+          </select>
+        </label>
+        <button className="btn">Save tax status</button>
+      </form>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <form action={releaseEmployee} className="card grid gap-3">
+          <h2 className="h-sec">End employment, keep documents</h2>
+          <p className="text-[15px] text-mut">They can still sign in, and only to their own pay and tax documents. Needs a two-factor administrator sign-in.</p>
+          <input type="hidden" name="id" value={p.id} />
+          <label className="label">Last day<input type="date" name="last_day" required className="input" /></label>
+          <button className="btn">Release as former employee</button>
+        </form>
+        <form action={disableEmployee} className="card grid gap-3">
+          <h2 className="h-sec">Lock the account completely</h2>
+          <p className="text-[15px] text-mut">No sign-in at all, including documents. Use this when they should not have access.</p>
+          <input type="hidden" name="id" value={p.id} />
+          <button className="btn">Disable sign-in</button>
+        </form>
+      </div>
     </div>
   );
 }

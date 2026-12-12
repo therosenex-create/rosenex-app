@@ -20,6 +20,12 @@ function Root() {
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="index" options={{ title: 'Rosenex Crew' }} />
         <Stack.Screen name="clock-out" options={{ title: 'Clock out', presentation: 'modal' }} />
+        <Stack.Screen name="schedule" options={{ title: 'Schedule' }} />
+        <Stack.Screen name="timesheet" options={{ title: 'Timesheet' }} />
+        <Stack.Screen name="reports" options={{ title: 'Daily reports' }} />
+        <Stack.Screen name="report-new" options={{ title: 'New daily report' }} />
+        <Stack.Screen name="correction" options={{ title: 'Fix a punch' }} />
+        <Stack.Screen name="pay" options={{ title: 'Pay and tax documents' }} />
       </Stack.Protected>
     </Stack>
   );
