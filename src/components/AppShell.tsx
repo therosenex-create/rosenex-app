@@ -4,7 +4,7 @@ import type { Profile } from "@/lib/auth";
 const NAVS: Record<string, [string, string][]> = {
   customer: [["/portal", "My requests"], ["/portal/new", "New bid request"], ["/account", "Account"]],
   employee: [["/crew", "Time clock"], ["/account", "Account"]],
-  admin: [["/admin", "Dashboard"], ["/admin/bids", "Bid Desk"], ["/admin/requests", "Requests & leads"], ["/admin/time", "Crew time"], ["/admin/jobs", "Jobs"], ["/admin/team", "Team & customers"], ["/admin/board", "Board"], ["/crew", "My time clock"], ["/account", "Account"]],
+  admin: [["/admin", "Dashboard"], ["/admin/bids", "Bid Desk"], ["/admin/requests", "Requests & leads"], ["/admin/time", "Crew time"], ["/admin/jobs", "Jobs"], ["/admin/team", "Team & customers"], ["/admin/board", "Board"], ["/admin/communications", "Phone & messages"], ["/crew", "My time clock"], ["/account", "Account"]],
 };
 
 export default function AppShell({ profile, children }: { profile: Profile; children: React.ReactNode }) {
