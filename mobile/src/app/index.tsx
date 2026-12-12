@@ -38,11 +38,11 @@ export default function Home() {
         getOpenShift(), getRecentShifts(pacificWeekStart(new Date())), getJobs(), loadQueue(),
       ]);
       setProfile(p); setOpen(o); setWeek(w); setJobs(j);
-      setQueued(q.punches.length + q.photos.length + q.reports.length);
-      if (q.punches.length || q.photos.length || q.reports.length) {
+      setQueued(q.punches.length + q.photos.length + q.reports.length + q.documents.length);
+      if (q.punches.length || q.photos.length || q.reports.length || q.documents.length) {
         const notes = await syncQueued();
         const again = await loadQueue();
-        setQueued(again.punches.length + again.photos.length + again.reports.length);
+        setQueued(again.punches.length + again.photos.length + again.reports.length + again.documents.length);
         if (notes.length) setError(notes[0]);
       }
     } catch (e) {
@@ -98,6 +98,7 @@ export default function Home() {
         <Text style={s.h1}>Hi{profile.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}</Text>
         <Card><Text style={s.body}>Your employment has ended. You can still open your own pay statements and tax documents.</Text></Card>
         <Button title="Pay and tax documents" kind="primary" onPress={() => router.push('/pay')} />
+        <Button title="My certifications and forms" kind="ghost" onPress={() => router.push('/my-docs')} />
         <Button title="Sign out" kind="ghost" onPress={signOut} />
       </ScrollView>
     );
@@ -173,6 +174,7 @@ export default function Home() {
           ['/reports', 'Daily reports', 'Work, delays, materials'],
           ['/correction', 'Fix a punch', 'Ask for a missing or wrong punch'],
           ['/pay', 'Pay and tax documents', 'Your files only'],
+          ['/my-docs', 'My documents', 'Certifications, ID, and forms'],
         ] as const).map(([href, title, detail]) => (
           <Text key={href} onPress={() => router.push(href)} style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line }}>
             <Text style={s.body}>{title}</Text>{'\n'}<Text style={s.muted}>{detail}</Text>

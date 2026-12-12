@@ -59,9 +59,9 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount }: {
       </Panel>
       <Panel title="Needs review" href="/office/time">
         <li className="py-2">{openCount} clocked in now</li>
-        {missingSheets.slice(0, 8).map((id) => <li key={id} className="py-2">{name(id)} has not submitted this week's timesheet</li>)}
+        {missingSheets.slice(0, 8).map((id) => <li key={id} className="py-2">{name(id)} has not submitted this week&apos;s timesheet</li>)}
         {(corrections.data ?? []).map((c) => <li key={c.id} className="py-2">{name(c.user_id)} · {c.kind}</li>)}
-        {(batches.data ?? []).map((b) => <li key={b.id} className="py-2">Payroll {b.doc_type} · {b.status}{b.pay_date ? ` · ${fmtDate(b.pay_date)}` : ""}</li>)}
+        {(batches.data ?? []).map((b) => <li key={b.id} className="py-2"><Link href="/office/payroll" className="text-steel underline">Payroll {b.doc_type}</Link> · {b.status}{b.pay_date ? ` · ${fmtDate(b.pay_date)}` : ""}</li>)}
         {lateTasks.slice(0, 5).map((t) => <li key={t.id} className="py-2"><Link href={`/tasks/${t.id}`} className="text-steel underline">{t.title}</Link> <span className="text-mut">late</span></li>)}
         {!corrections.data?.length && !batches.data?.length && !lateTasks.length && <Empty>No corrections, payroll batches, or late tasks waiting.</Empty>}
       </Panel>

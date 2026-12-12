@@ -49,7 +49,7 @@ export default async function Person({ params }: PageProps<"/office/people/[id]"
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <form action={releaseEmployee} className="card grid gap-3">
           <h2 className="h-sec">End employment, keep documents</h2>
-          <p className="text-[15px] text-mut">They can still sign in, and only to their own pay and tax documents. Needs a two-factor administrator sign-in.</p>
+          <p className="text-[15px] text-mut">They can still sign in, and only to their own pay, tax, and personal documents. Needs a two-factor administrator sign-in.</p>
           <input type="hidden" name="id" value={p.id} />
           <label className="label">Last day<input type="date" name="last_day" required className="input" /></label>
           <button className="btn">Release as former employee</button>
