@@ -32,7 +32,7 @@ export default async function Crew() {
   return (
     <div>
       <h1 className="h-page">My work</h1>
-      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Clock in at the job, take breaks, clock out when you leave.</p>
+      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Clock in at the job, take breaks, clock out when you leave. <Link href="/documents" className="font-semibold text-steel underline">Pay, tax, and your own documents</Link> are on My documents.</p>
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <TimeClock shift={shift} jobs={jobs ?? []} />
         <section className="card">

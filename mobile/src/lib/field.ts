@@ -5,6 +5,7 @@ import { pacificDate, pacificWeekStart } from './meal';
 import { consentFor, CONSENT_TEXT, visibleDocs, type PayDoc, type WorkerClass } from './documents';
 import { syncPhotos } from './photos';
 import { syncPunches } from './offline';
+import { DocRowSavedError, employeeDocFileName, employeeDocPath, syncDocs, type DocUpload, type PersonalDocCategory } from './employeeDocs';
 import { loadQueue, saveQueue, type ReportDraft } from './queueStore';
 
 export type CrewProfile = {
@@ -164,8 +165,58 @@ export async function syncQueued(): Promise<string[]> {
   notes.push(...punches.errors);
   const photoResult = await syncPhotos(photos, async (item) => uploadPhoto(item));
   notes.push(...photoResult.errors);
-  await saveQueue({ punches: punches.left, photos: [...held, ...photoResult.left], reports });
+  const { data: user } = await supabase.auth.getUser();
+  const userId = user.user?.id;
+  const docResult = userId
+    ? await syncDocs(q.documents ?? [], async (item) => uploadEmployeeDocument(userId, item))
+    : { left: q.documents ?? [], errors: [] as string[] };
+  notes.push(...docResult.errors);
+  await saveQueue({ punches: punches.left, photos: [...held, ...photoResult.left], reports, documents: docResult.left });
   return notes;
+}
+
+export async function uploadEmployeeDocument(userId: string, item: DocUpload): Promise<boolean> {
+  const fileName = employeeDocFileName(item.fileName);
+  const path = employeeDocPath(userId, item.id, fileName);
+  if (!item.rowSaved) {
+    const { error } = await supabase.from('employee_documents').insert({
+      id: item.id, owner_id: userId, category: item.category, name: item.name,
+      issuer: item.issuer, document_number: item.documentNumber, issued_on: item.issuedOn, expires_on: item.expiresOn,
+      file_name: fileName, storage_path: path, replaces_id: item.replacesId, status: 'Submitted',
+    });
+    if (error && !/duplicate key/i.test(error.message)) throw new Error(error.message);
+  }
+  let body: ArrayBuffer;
+  try {
+    body = await new File(item.uri).arrayBuffer();
+  } catch {
+    const res = await fetch(item.uri);
+    body = await res.arrayBuffer();
+  }
+  const up = await supabase.storage.from('employee-docs').upload(path, body, { contentType: 'image/jpeg', upsert: false });
+  if (up.error && !/already exists/i.test(up.error.message)) throw new DocRowSavedError(up.error.message);
+  return true;
+}
+
+export type { PersonalDocCategory };
+
+export type MyDocument = {
+  id: string; category: string; name: string; status: string; expires_on: string | null;
+  review_note: string | null; storage_path: string; file_name: string;
+};
+
+export async function loadMyDocuments(): Promise<MyDocument[]> {
+  const { data, error } = await supabase.from('employee_documents')
+    .select('id, category, name, status, expires_on, review_note, storage_path, file_name')
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MyDocument[];
+}
+
+export async function openMyDocument(path: string): Promise<void> {
+  const signed = await supabase.storage.from('employee-docs').createSignedUrl(path, 60);
+  if (signed.error || !signed.data?.signedUrl) throw new Error(signed.error?.message ?? 'Could not open the file.');
+  await Linking.openURL(signed.data.signedUrl);
 }
 
 export async function loadPay(worker: WorkerClass): Promise<PayDoc[]> {

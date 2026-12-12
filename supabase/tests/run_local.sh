@@ -1,5 +1,5 @@
 #!/bin/bash
-# Apply 0001-0008 to a throwaway local database and run the rolled-back tests.
+# Apply every numbered migration to a throwaway local database and run the rolled-back tests.
 # Does not touch production.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -11,7 +11,7 @@ PSQL=(sudo -u postgres psql -v ON_ERROR_STOP=1)
 "${PSQL[@]}" -d postgres -c "create database \"$DB\";"
 echo "bootstrap"
 "${PSQL[@]}" -d "$DB" -f supabase/tests/local_bootstrap.sql
-for f in supabase/migrations/000*.sql; do
+for f in supabase/migrations/[0-9]*.sql; do
   echo "apply $f"
   "${PSQL[@]}" -d "$DB" -f "$f"
 done
@@ -33,7 +33,7 @@ run_one() {
     echo "FAIL $f"
     exit 1
   fi
-  if grep -q 'ALL CREW TESTS PASSED\|ALL CREW FIELD TESTS PASSED' <<<"$out"; then
+  if grep -q 'ALL CREW TESTS PASSED\|ALL CREW FIELD TESTS PASSED\|ALL CREW DOCUMENT TESTS PASSED' <<<"$out"; then
     echo "PASS $f"
     return
   fi
@@ -53,4 +53,5 @@ run_one supabase/tests/phase4_finance_test.sql
 run_one supabase/tests/phase5_compliance_messaging_test.sql
 run_one supabase/tests/0007_crew_foundation_test.sql
 run_one supabase/tests/0008_crew_field_test.sql
+run_one supabase/tests/0010_employee_documents_test.sql
 echo "all migration tests passed"
