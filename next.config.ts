@@ -13,3 +13,8 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+// Gives `next dev` access to local Cloudflare bindings. No-ops outside the dev server,
+// so `next build` on Vercel is unchanged. https://opennext.js.org/cloudflare/get-started
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+initOpenNextCloudflareForDev();

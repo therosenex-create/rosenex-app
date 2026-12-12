@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rosenex-app",
+  "main": "cloudflare/worker.ts",
+  // Date this Worker was added. OpenNext 1.21 requires 2026-11-10 or later.
+  "compatibility_date": "2026-12-12",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "observability": {
+    "enabled": true,
+    // Auth confirmation links put a token in the query string.
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      // One daily cron. Keep the trace so a failure is visible.
+      "head_sampling_rate": 1
+    }
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Must match "name". OpenNext uses this for cache revalidation.
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "rosenex-app"
+    }
+  ],
+  "triggers": {
+    // 15:00 UTC daily. Same schedule as vercel.json on the operations branches
+    // (`/api/cron/reminders`). Leave the Vercel cron in place until that project
+    // is removed. send_expiry_reminders() is idempotent, so both running is safe.
+    "crons": ["0 15 * * *"]
+  }
+}
