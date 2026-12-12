@@ -39,7 +39,9 @@ The app can run on Cloudflare Workers (free plan) with [`@opennextjs/cloudflare`
 
 vinext (Cloudflare's Vite reimplementation of Next.js) is the other option. It is still in beta, and it does not reproduce Next.js font optimization. This app loads Barlow through `next/font/google`, and it has to keep matching the Vercel deploy until cutover, so the OpenNext adapter is the one wired up here. It runs Next.js 16.5, including `src/proxy.ts` (Node middleware).
 
-Workers free plan limit: the Worker script must be **3 MiB (3072 KiB) or smaller after gzip**. Static files, including `public/mobile` once that export is on the branch you deploy, are assets and are not part of that script limit. `npx wrangler deploy --dry-run` prints the gzip size. A dry run of this branch is **1586 KiB gzipped** (7798 KiB uncompressed).
+Workers free plan limit: the Worker script must be **3 MiB (3072 KiB) or smaller after gzip**. Static files, including `public/mobile`, are assets and are not part of that script limit. `npx wrangler deploy --dry-run` prints the gzip size. This branch is **1586 KiB gzipped** (7798 KiB uncompressed). With the open operations branches merged, including the `/mobile` export, it is **1692 KiB gzipped** (8454 KiB uncompressed).
+
+When those branches merge, `tsconfig.json` conflicts on `exclude`. Keep both directories: `["node_modules", "cloudflare", "mobile"]`. `next.config.ts`, `README.md`, and `eslint.config.mjs` merge on their own. `vercel.json` stays; do not delete its cron until the Vercel project is removed.
 
 ### Daily reminders
 

@@ -39,12 +39,31 @@ function reminderRequest(env: Env): Request {
   return new Request(`https://app.rosenex.co${REMINDER_PATH}`, { headers });
 }
 
+/**
+ * The crew web preview is a static Expo export in public/mobile.
+ * Real files are served by the assets layer. Client routes such as /mobile/schedule
+ * are not files, so they reach the Worker. Next's rewrite to /mobile/index.html is
+ * not applied by the adapter, so serve the shell from the asset bundle.
+ */
+async function mobileShell(request: Request, env: Env): Promise<Response | null> {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const url = new URL(request.url);
+  if (url.pathname !== "/mobile" && !url.pathname.startsWith("/mobile/")) return null;
+  const index = new URL(request.url);
+  index.pathname = "/mobile/index.html";
+  index.search = "";
+  const asset = await env.ASSETS.fetch(new Request(index, { method: "GET" }));
+  return asset.ok ? asset : null;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === REMINDER_PATH && !(await cronAuthorized(request, env))) {
       return new Response("Unauthorized", { status: 401, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
+    const shell = await mobileShell(request, env);
+    if (shell) return shell;
     return handler.fetch(request, env, ctx);
   },
 
