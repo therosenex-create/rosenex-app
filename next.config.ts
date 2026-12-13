@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Web preview of the Rosenex Crew iPhone app (built from mobile/ with
+  // `npm run build:web`). Every app route falls back to its single page.
+  async rewrites() {
+    return [
+      { source: "/mobile", destination: "/mobile/index.html" },
+      { source: "/mobile/:path*", destination: "/mobile/index.html" },
+    ];
+  },
   async redirects() {
     return [
       // The public website lives at rosenex.co; the app no longer duplicates it.
