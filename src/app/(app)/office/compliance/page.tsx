@@ -4,21 +4,29 @@ import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import DocForm from "./DocForm";
-import { deleteDoc, runReminders } from "./actions";
+import { deleteDoc, reviewEmployeeDocument, runReminders } from "./actions";
+import type { EmployeeDoc } from "@/lib/employeeDocs";
 
 export default async function Compliance({ searchParams }: PageProps<"/office/compliance">) {
   const sp = await searchParams;
   const { supabase } = await requireRole(OFFICE);
-  const [{ data }, { data: people }] = await Promise.all([
+  const [{ data }, { data: people }, uploaded] = await Promise.all([
     supabase.from("company_documents").select("*").order("expires_on", { ascending: true, nullsFirst: false }),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,active").neq("role", "customer").order("full_name"),
+    supabase.from("employee_documents").select("id, owner_id, category, name, issuer, document_number, issued_on, expires_on, storage_path, file_name, status, replaces_id, review_note, created_at").order("created_at", { ascending: false }),
   ]);
   const docs = (data ?? []) as CompanyDoc[];
+  const personal = (uploaded.data ?? []) as EmployeeDoc[];
   const paths = docs.filter((d) => d.path).map((d) => d.path!);
-  const signed = paths.length ? (await supabase.storage.from("company-docs").createSignedUrls(paths, 3600)).data ?? [] : [];
-  const url = (p: string | null) => (p ? signed.find((x) => x.path === p)?.signedUrl ?? null : null);
+  const personalPaths = personal.map((d) => d.storage_path);
+  const [signed, personalSigned] = await Promise.all([
+    paths.length ? supabase.storage.from("company-docs").createSignedUrls(paths, 3600) : Promise.resolve({ data: [] as { path: string | null; signedUrl: string }[] }),
+    personalPaths.length ? supabase.storage.from("employee-docs").createSignedUrls(personalPaths, 60) : Promise.resolve({ data: [] as { path: string | null; signedUrl: string }[] }),
+  ]);
+  const url = (p: string | null) => (p ? signed.data?.find((x) => x.path === p)?.signedUrl ?? null : null);
+  const personalUrl = (p: string) => personalSigned.data?.find((x) => x.path === p)?.signedUrl ?? null;
   const person = (id: string | null) => { if (!id) return "Company"; const p = people?.find((x) => x.id === id); return p?.full_name || p?.email || "Former staff"; };
-  const list = people?.map((p) => ({ id: p.id, label: p.full_name || p.email })) ?? [];
+  const list = people?.filter((p) => p.active !== false).map((p) => ({ id: p.id, label: p.full_name || p.email })) ?? [];
   const left = docs.map((d) => daysLeft(d.expires_on));
   const expired = left.filter((d) => d != null && d < 0).length;
   const soon = left.filter((d) => d != null && d >= 0 && d <= 30).length;
@@ -38,6 +46,45 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
         <Kpi label="Company documents" value={String(docs.filter((d) => !d.holder_id).length)} />
         <Kpi label="Missing a file" value={String(docs.filter((d) => !d.path).length)} />
       </KpiRow>
+      <section className="mt-8">
+        <h2 className="h-sec">Uploaded by employees</h2>
+        <p className="mt-1 text-[15px] text-mut">Certifications and forms are visible to the office. Identification is visible to finance and administrators. The file is not edited; a new copy replaces it.</p>
+        {uploaded.error && <p className="mt-3 font-semibold text-acc">{uploaded.error.message}</p>}
+        <div className="mt-4 space-y-3">
+          {personal.map((d) => {
+            const open = personalUrl(d.storage_path);
+            const exp = expiryLabel(daysLeft(d.expires_on));
+            return (
+              <article key={d.id} className="card">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <span><b className="text-navy">{d.name}</b> <span className="text-[13px] text-mut">{d.category} · {person(d.owner_id)} · {d.status}</span></span>
+                  <span className={exp.tone}>{d.expires_on ? `${exp.text} · ${fmtDate(d.expires_on)}` : "No expiry"}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-[15px]">
+                  {open ? <a href={open} target="_blank" rel="noreferrer" className="font-semibold text-steel underline">Open {d.file_name}</a> : <span className="text-mut">File not uploaded</span>}
+                  {d.issuer && <span>Issuer: {d.issuer}</span>}
+                  {d.review_note && <span className="text-mut">{d.review_note}</span>}
+                </div>
+                {d.status !== "Withdrawn" && (
+                  <form action={reviewEmployeeDocument} className="mt-4 flex flex-wrap items-end gap-3">
+                    <input type="hidden" name="id" value={d.id} />
+                    <label className="label">Decision
+                      <select name="status" className="input" defaultValue={d.status === "Submitted" ? "Accepted" : d.status}>
+                        <option value="Accepted">Accept</option>
+                        <option value="Needs replacement">Needs a new copy</option>
+                        <option value="Withdrawn">Withdraw</option>
+                      </select>
+                    </label>
+                    <label className="label min-w-[240px] flex-1">Note<input name="note" className="input" placeholder="Required if you ask for a new copy" /></label>
+                    <button className="btn-navy">Save review</button>
+                  </form>
+                )}
+              </article>
+            );
+          })}
+          {!personal.length && !uploaded.error && <p className="text-mut">No employee uploads yet.</p>}
+        </div>
+      </section>
       <details className="card mt-6" open={!docs.length}>
         <summary className="cursor-pointer font-semibold text-navy">Add a document</summary>
         <div className="mt-4"><DocForm people={list} /></div>

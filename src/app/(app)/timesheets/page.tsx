@@ -16,7 +16,7 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
   const { from, to } = weekRange(week);
   const [{ data: sheets }, { data: entries }] = await Promise.all([
     supabase.from("timesheets").select("*").eq("user_id", profile.id).gte("week_start", recent[7]).order("week_start", { ascending: false }),
-    supabase.from("time_entries").select("*").eq("user_id", profile.id).gte("clock_in", from).lt("clock_in", to).order("clock_in"),
+    supabase.from("time_entries").select("*").is("voided_at", null).eq("user_id", profile.id).gte("clock_in", from).lt("clock_in", to).order("clock_in"),
   ]);
   const days = daysOf(week);
   const now = serverNow();

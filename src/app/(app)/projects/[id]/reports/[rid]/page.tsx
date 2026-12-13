@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireRole, STAFF } from "@/lib/auth";
+import { requireRole, STAFF, isOffice } from "@/lib/auth";
+import { reviewReport } from "@/app/(app)/office/actions";
+import Flash from "@/components/Flash";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { DailyReport, ProjectFile } from "@/lib/projects";
 
 export default async function Report({ params, searchParams }: PageProps<"/projects/[id]/reports/[rid]">) {
   const { id, rid } = await params;
   const sp = await searchParams;
-  const { supabase } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF);
   const [{ data: p }, { data }, { data: files }] = await Promise.all([
     supabase.from("jobs").select("id,name").eq("id", id).maybeSingle(),
     supabase.from("daily_reports").select("*").eq("id", rid).eq("project_id", id).maybeSingle(),
@@ -24,7 +26,16 @@ export default async function Report({ params, searchParams }: PageProps<"/proje
       <Link href={`/projects/${p.id}?tab=reports`} className="text-sm font-semibold text-steel">← {p.name}</Link>
       <h1 className="h-page mt-2">Daily report, {fmtDate(r.report_date)}</h1>
       <p className="text-mut">By {author?.full_name || author?.email || "—"} · submitted {fmtDateTime(r.created_at)}</p>
+      <Flash sp={sp} />
       {typeof sp.upload_error === "string" && <p className="mt-3 font-semibold text-acc">Report saved, but some photos didn&apos;t upload: {sp.upload_error}</p>}
+      {isOffice(profile.role) && profile.id !== r.author_id && (
+        <form action={reviewReport} className="card mt-4 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="id" value={r.id} /><input type="hidden" name="project_id" value={p.id} />
+          <label className="label">Note<input name="note" className="input" placeholder="Required if you send it back" /></label>
+          <button name="status" value="Reviewed" className="btn-navy">Mark reviewed</button>
+          <button name="status" value="Returned" className="btn">Send back</button>
+        </form>
+      )}
       <section className="card mt-6 grid gap-4 sm:grid-cols-3">
         {row("Weather", r.weather)}{row("Crew on site", r.crew_count)}{row("Crew hours", r.crew_hours)}
         <div className="sm:col-span-3">{row("Work performed", r.work_performed)}</div>

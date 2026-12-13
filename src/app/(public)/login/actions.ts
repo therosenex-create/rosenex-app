@@ -27,8 +27,11 @@ export async function signIn(_p: AuthState, form: FormData): Promise<AuthState> 
     email: String(form.get("email") ?? ""), password: String(form.get("password") ?? ""),
   });
   if (error || !data.user) return { error: "Email or password is incorrect." };
-  const { data: p } = await supabase.from("profiles").select("role,active").eq("id", data.user.id).single<{ role: Role; active: boolean }>();
-  if (p && !p.active) redirect("/inactive");
+  const first = await supabase.from("profiles").select("role,active,access_state").eq("id", data.user.id).maybeSingle<{ role: Role; active: boolean; access_state?: string }>();
+  const second = first.error ? await supabase.from("profiles").select("role,active").eq("id", data.user.id).maybeSingle<{ role: Role; active: boolean; access_state?: string }>() : first;
+  const p = second.data;
+  if (p && (!p.active || p.access_state === "disabled")) redirect("/inactive");
+  if (p?.access_state === "former") redirect("/documents");
   redirect(safeNext(form.get("next")) || homeFor(p?.role ?? "customer"));
 }
 

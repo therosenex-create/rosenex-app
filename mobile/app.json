@@ -33,6 +33,13 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Rosenex Crew attaches photos you choose to the daily report for that job.",
+          "cameraPermission": "Rosenex Crew uses the camera so you can photograph the work on a daily report."
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Rosenex Crew records your location only at the moment you clock in or out, so the office can confirm the job site."

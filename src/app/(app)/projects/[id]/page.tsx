@@ -24,7 +24,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     supabase.from("tasks").select("*").eq("project_id", id).order("status").order("due_date", { ascending: true, nullsFirst: false }),
     supabase.from("daily_reports").select("*").eq("project_id", id).order("report_date", { ascending: false }).limit(60),
     supabase.from("project_files").select("*").eq("project_id", id).order("created_at", { ascending: false }),
-    isOffice(profile.role) ? supabase.from("time_entries").select("*").eq("job_id", id) : Promise.resolve({ data: [] }),
+    isOffice(profile.role) ? supabase.from("time_entries").select("*").is("voided_at", null).eq("job_id", id) : Promise.resolve({ data: [] }),
   ]);
   const name = (uid: string | null) => { const x = staff?.find((y) => y.id === uid); return x ? x.full_name || x.email : "—"; };
   const office = isOffice(profile.role);

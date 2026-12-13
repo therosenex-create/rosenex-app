@@ -12,7 +12,7 @@ export default async function Crew() {
   const since = weekStart(1);
   const [{ data: jobs }, { data: entries }, { data: posts }, { data: myTasks }, { data: myMemberships }] = await Promise.all([
     supabase.rpc("clock_jobs"),
-    supabase.from("time_entries").select("*").eq("user_id", profile.id).gte("clock_in", since.toISOString()).order("clock_in", { ascending: false }),
+    supabase.from("time_entries").select("*").is("voided_at", null).eq("user_id", profile.id).gte("clock_in", since.toISOString()).order("clock_in", { ascending: false }),
     supabase.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(6),
     supabase.from("tasks").select("*").eq("assignee_id", profile.id).neq("status", "Done").order("due_date", { ascending: true, nullsFirst: false }).limit(20),
     supabase.from("jobs").select("id,name,location,status,pm_id,super_id").eq("active", true).order("name"),
@@ -32,7 +32,7 @@ export default async function Crew() {
   return (
     <div>
       <h1 className="h-page">My work</h1>
-      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Clock in at the job, take breaks, clock out when you leave.</p>
+      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Clock in at the job, take breaks, clock out when you leave. <Link href="/documents" className="font-semibold text-steel underline">Pay, tax, and your own documents</Link> are on My documents.</p>
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <TimeClock shift={shift} jobs={jobs ?? []} />
         <section className="card">

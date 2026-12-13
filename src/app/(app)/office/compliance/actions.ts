@@ -14,6 +14,18 @@ export async function deleteDoc(form: FormData) {
   back("/office/compliance", "ok", "Document deleted.");
 }
 
+export async function reviewEmployeeDocument(form: FormData) {
+  const { supabase } = await requireRole(OFFICE);
+  const id = String(form.get("id") ?? "");
+  const status = String(form.get("status") ?? "");
+  const note = String(form.get("note") ?? "").trim();
+  const { error } = await supabase.rpc("review_employee_document", { p_id: id, p_status: status, p_note: note || null });
+  if (error) back("/office/compliance", "error", error.message);
+  revalidatePath("/office/compliance");
+  revalidatePath("/documents");
+  back("/office/compliance", "ok", "Review saved.");
+}
+
 export async function runReminders() {
   const { supabase } = await requireRole(OFFICE);
   const { data, error } = await supabase.rpc("send_expiry_reminders");

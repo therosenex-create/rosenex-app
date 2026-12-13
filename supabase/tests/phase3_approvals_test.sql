@@ -5,7 +5,7 @@ declare
   ex uuid := gen_random_uuid(); pm uuid := gen_random_uuid(); em uuid := gen_random_uuid();
   fi uuid := gen_random_uuid(); cu uuid := gen_random_uuid();
   lw date := public.pacific_week(now()) - 7;
-  ts public.timesheets; a1 uuid; a2 uuid; ent uuid; n int; t text; i int;
+  ts public.timesheets; a1 uuid; a2 uuid; ent uuid; n int; t text; i int; jid uuid;
 begin
   insert into public.staff_invites (email, role, full_name) values
     ('zz-ex@test.invalid','executive','ZZ Exec'), ('zz-pm@test.invalid','project_manager','ZZ PM'),
@@ -13,6 +13,10 @@ begin
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
   select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.em, '', now(), '{}'::jsonb, now(), now()
   from (values (ex,'zz-ex@test.invalid'),(pm,'zz-pm@test.invalid'),(em,'zz-em@test.invalid'),(fi,'zz-fi@test.invalid'),(cu,'zz-cu@test.invalid')) as u(id, em);
+
+  -- The crew member is on the PM's project, so the PM is allowed to review their time.
+  insert into public.jobs (name, pm_id) values ('ZZ Job site', pm) returning id into jid;
+  insert into public.project_members (project_id, user_id) values (jid, em);
 
   -- Last week's punches for the crew member, entered with the executive's identity (admin path of the punch guard): 10, 13, 9, 9, 9 hours.
   perform set_config('request.jwt.claims', json_build_object('sub',ex,'role','authenticated')::text, true);
