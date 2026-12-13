@@ -3,7 +3,7 @@
 -- Safe to run once; touches no existing table. Depends on public.is_admin() from 0001.
 --
 -- The phone-system box writes /rosenex-os/telephone/comms/dashboard-data.json (schema_version 1).
--- That whole export is stored here as ONE row (always the latest). The admin page /admin/communications reads it.
+-- That whole export is stored here as ONE row (always the latest). The admin page /office/communications reads it.
 -- History stays on the box (communications.csv, callbacks.csv, processing-ledger.csv + daily Drive backups).
 
 create table public.comms_snapshot (

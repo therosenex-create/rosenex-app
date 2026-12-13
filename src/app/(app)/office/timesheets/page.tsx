@@ -17,7 +17,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
   const { from, to } = weekRange(week);
   const [{ data: sheets }, { data: entries }, { data: people }, { count: waiting }] = await Promise.all([
     supabase.from("timesheets").select("*").eq("week_start", week),
-    supabase.from("time_entries").select("*").gte("clock_in", from).lt("clock_in", to).order("clock_in"),
+    supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", from).lt("clock_in", to).order("clock_in"),
     supabase.from("profiles").select("id,full_name,email,role,trade,active").neq("role", "customer").order("full_name"),
     supabase.from("timesheets").select("id", { count: "exact", head: true }).eq("status", "Submitted"),
   ]);

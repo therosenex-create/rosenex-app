@@ -18,7 +18,10 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
     supabase.rpc("clock_jobs"),
     supabase.from("time_corrections").select("id, user_id, kind, reason, status, created_at").eq("status", "Pending").order("created_at"),
   ]);
-  const list = (entries ?? []) as Entry[];
+  type Punch = Entry & { voided_at?: string | null; void_reason?: string | null; replaces_entry_id?: string | null };
+  const all = (entries ?? []) as Punch[];
+  // Voided punches stay on screen for the record but never count toward hours.
+  const list = all.filter((e) => !e.voided_at);
   const days = weekDays(ws);
   const now = serverNow();
   const staff = (people ?? []).filter((p) => p.role === "employee" || list.some((e) => e.user_id === p.id));
@@ -54,7 +57,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
       <h2 className="h-sec mt-10">Punch corrections waiting</h2>
       <div className="mt-3 space-y-2">{(corrections ?? []).map((c) => (
         <form key={c.id} action={decideCorrection} className="card flex flex-wrap items-end gap-3">
-          <input type="hidden" name="id" value={c.id} />
+          <input type="hidden" name="id" value={c.id} /><input type="hidden" name="w" value={back} />
           <div className="min-w-[220px]"><b>{name(c.user_id)}</b><div className="text-[13px] text-mut">{c.kind} · {c.reason}</div></div>
           <input name="note" placeholder="Note" className="input min-w-[180px]" />
           <button name="approve" value="yes" className="btn-navy">Approve</button>
@@ -80,8 +83,16 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           </form>
         </details>
       )}
-      <div className="mt-3 space-y-2">{list.map((e) => (
-        <form key={e.id} action={adminEditEntry} className="card grid items-end gap-3 p-3 md:grid-cols-[1.2fr_1fr_1fr_1fr_90px_80px_auto]">
+      <div className="mt-3 space-y-2">{all.map((e) => e.voided_at ? (
+        <div key={e.id} className="card grid items-center gap-3 p-3 opacity-70 md:grid-cols-[1.2fr_1fr_1fr_1fr_auto]">
+          <div><b>{name(e.user_id)}</b><div className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.note ? ` · ${e.note}` : ""}</div></div>
+          <div className="text-[15px] line-through">{fmtTime(e.clock_in)}</div>
+          <div className="text-[15px] line-through">{e.clock_out ? fmtTime(e.clock_out) : "open"}</div>
+          <div className="text-[13px] text-mut">{e.void_reason ?? "Replaced by a correction"}</div>
+          <span className="pill">Void</span>
+        </div>
+      ) : (
+        <form key={e.id} action={adminEditEntry} className="card grid items-end gap-3 p-3 md:grid-cols-[1.2fr_1fr_1fr_1fr_90px_80px_minmax(180px,auto)]">
           <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
           <div><b>{name(e.user_id)}</b><div className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.note ? ` · ${e.note}` : ""}</div>
             {e.in_lat != null && e.in_lng != null && <a className="text-[13px] text-steel underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${e.in_lat},${e.in_lng}`}>Clock-in location</a>}</div>
@@ -90,9 +101,10 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           <div className="text-[15px]">{e.clock_out ? "" : <span className="pill text-ok">On the clock</span>}</div>
           <label className="label">Break min<input name="break_minutes" defaultValue={e.break_minutes} inputMode="numeric" className="input" disabled={!canEdit} /></label>
           <div className="num pb-3 font-semibold">{(workedMs(e, now) / 36e5).toFixed(2)} h</div>
-          {canEdit ? <button className="btn">Save</button> : <span />}
+          {canEdit ? <span className="grid gap-2"><input name="reason" required minLength={3} maxLength={300} placeholder="Reason for correction" className="input min-h-9" /><button className="btn">Correct punch</button></span> : <span />}
+          {e.replaces_entry_id && <div className="text-[13px] text-mut md:col-span-7">Replacement punch from a correction. The original is kept, marked void.</div>}
         </form>
-      ))}{!list.length && <p className="text-mut">No punches this week.</p>}</div>
+      ))}{!all.length && <p className="text-mut">No punches this week.</p>}</div>
     </div>
   );
 }

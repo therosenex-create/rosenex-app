@@ -87,13 +87,20 @@ export async function requestToBid(form: FormData) {
 
 // ---------- Time ----------
 export async function adminEditEntry(form: FormData) {
+  // Punches are never edited in place: admin_correct_punch() voids the original and adds a replacement.
   const { supabase } = await admin();
-  const { error } = await supabase.from("time_entries").update({
-    clock_in: pacificToIso(s(form, "clock_in")) ?? undefined, clock_out: pacificToIso(s(form, "clock_out")), break_minutes: Number(s(form, "break_minutes")) || 0,
-  }).eq("id", s(form, "id"));
-  if (error) back(`/office/time?w=${s(form, "w")}`, "error", error.message);
+  const w = s(form, "w");
+  const reason = s(form, "reason");
+  if (reason.length < 3) back(`/office/time?w=${w}`, "error", "Say why the punch is being corrected.");
+  const clockIn = pacificToIso(s(form, "clock_in")), clockOut = pacificToIso(s(form, "clock_out"));
+  if (!clockIn || !clockOut) back(`/office/time?w=${w}`, "error", "Enter both clock-in and clock-out.");
+  const { error } = await supabase.rpc("admin_correct_punch", {
+    p_entry: s(form, "id"), p_clock_in: clockIn, p_clock_out: clockOut,
+    p_break_minutes: Number(s(form, "break_minutes")) || 0, p_reason: reason,
+  });
+  if (error) back(`/office/time?w=${w}`, "error", error.message);
   revalidatePath("/office/time");
-  back(`/office/time?w=${s(form, "w")}`, "ok", "Punch corrected.");
+  back(`/office/time?w=${w}`, "ok", "Punch corrected. The original is kept and marked void, and a replacement punch was added.");
 }
 
 export async function addPunch(form: FormData) {
@@ -282,9 +289,11 @@ export async function decideCorrection(form: FormData) {
   const { error } = await supabase.rpc("review_time_correction", {
     p_id: s(form, "id"), p_approve: form.get("approve") === "yes", p_note: s(form, "note") || null,
   });
-  if (error) back("/office/time", "error", error.message);
+  const w = s(form, "w");
+  const to = w ? `/office/time?w=${w}` : "/office/time";
+  if (error) back(to, "error", error.message);
   revalidatePath("/office/time");
-  back("/office/time", "ok", "Correction decided. The original punch is unchanged.");
+  back(to, "ok", "Correction decided. The original punch is kept and marked void, and a replacement punch was added.");
 }
 
 export async function reviewReport(form: FormData) {

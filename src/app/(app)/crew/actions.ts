@@ -27,7 +27,7 @@ export async function clockIn(form: FormData) {
 
 async function openShift() {
   const ctx = await requireRole(STAFF);
-  const { data } = await ctx.supabase.from("time_entries").select("*").eq("user_id", ctx.profile.id).is("clock_out", null).maybeSingle();
+  const { data } = await ctx.supabase.from("time_entries").select("*").eq("user_id", ctx.profile.id).is("clock_out", null).is("voided_at", null).maybeSingle();
   return { ...ctx, shift: data };
 }
 

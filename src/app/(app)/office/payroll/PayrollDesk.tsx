@@ -32,6 +32,12 @@ export default function PayrollDesk({ people }: { people: Person[] }) {
     setBusy(true);
     setError("");
     const supabase = createClient();
+    // Check for the same file first, so a duplicate never leaves an empty batch behind.
+    const bytes = await file.arrayBuffer();
+    const fileHash = await sha256Hex(bytes);
+    const dup = await supabase.from("payroll_documents").select("id").eq("file_sha256", fileHash).neq("status", "Withdrawn").limit(1);
+    if (dup.error) { setBusy(false); return setError(dup.error.message); }
+    if (dup.data?.length) { setBusy(false); return setError("This exact PDF is already on file. Withdraw the old one first if it was wrong."); }
     const batch = await supabase.from("payroll_import_batches").insert({
       doc_type: type,
       source: "QuickBooks PDF",
@@ -44,7 +50,6 @@ export default function PayrollDesk({ people }: { people: Person[] }) {
     if (batch.error || !batch.data) { setBusy(false); return setError(batch.error?.message ?? "The batch was not created."); }
     const docId = crypto.randomUUID();
     const path = `${batch.data.id}/${docId}.pdf`;
-    const bytes = await file.arrayBuffer();
     let keep: string;
     try { keep = retainUntil(type, payDate || null, type === "Pay stub" ? null : taxYear); }
     catch (err) { setBusy(false); return setError((err as Error).message); }
@@ -54,7 +59,7 @@ export default function PayrollDesk({ people }: { people: Person[] }) {
       pay_period_start: type === "Pay stub" ? periodStart : null,
       pay_period_end: type === "Pay stub" ? periodEnd : null,
       tax_year: type === "Pay stub" ? null : taxYear,
-      storage_path: path, file_sha256: await sha256Hex(bytes), original_filename: file.name,
+      storage_path: path, file_sha256: fileHash, original_filename: file.name,
       match_status: "Manual", match_method: "Manual", status: "Pending", retain_until: keep,
     });
     if (row.error) { setBusy(false); return setError(row.error.message); }

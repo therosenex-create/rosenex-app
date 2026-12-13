@@ -139,7 +139,7 @@ function Dashboard({ p, importedAt, now }: { p: CommsPayload; importedAt: string
           <h1 className="h-page">Telephone &amp; Communications</h1>
           <p className="text-mut">Data as of {fmtDateTime(p.generated_at)} PT · loaded into the app {fmtDateTime(importedAt)} PT · schema v{p.schema_version}</p>
         </div>
-        <Link href="/admin/communications" className="btn">Refresh</Link>
+        <Link href="/office/communications" className="btn">Refresh</Link>
       </div>
 
       {stale && <Notice title="This data may be out of date">The last export from the phone system is more than a day old. Check that the Telephone Assistant sync is still running.</Notice>}

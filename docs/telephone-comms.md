@@ -1,6 +1,6 @@
 # Telephone & Communications dashboard
 
-Admin-only page at `/admin/communications` (nav: "Phone & messages"). Shows what the Rosenex phone system logs: incoming calls, missed calls, voicemails with transcripts, texts, caller history, pending callbacks, assigned personnel and completed follow-ups.
+Admin-only page at `/office/communications` (nav: "Phone & messages"). Shows what the Rosenex phone system logs: incoming calls, missed calls, voicemails with transcripts, texts, caller history, pending callbacks, assigned personnel and completed follow-ups.
 
 ## Which app
 The order said "existing Rosenex Angular app". No Angular app exists on the box or in the repo (no `@angular` package, no `angular.json`; checked /workspace, rosenex-os, standing-rules.md and the register). The only Rosenex operations app is this Next.js + Supabase app (app.rosenex.co), so the dashboard lives here as an admin page.
@@ -8,8 +8,8 @@ The order said "existing Rosenex Angular app". No Angular app exists on the box 
 ## Pieces
 | File | What |
 |---|---|
-| `src/app/(app)/admin/communications/page.tsx` | Server page. `requireRole(["admin"])`, then loads the snapshot. |
-| `src/app/(app)/admin/communications/CommsView.tsx` | Rendering: summary, 8 sections, empty/setup/error states. |
+| `src/app/(app)/office/communications/page.tsx` | Server page. `requireRole(["admin"])`, then loads the snapshot. |
+| `src/app/(app)/office/communications/CommsView.tsx` | Rendering: summary, 8 sections, empty/setup/error states. |
 | `src/lib/comms.ts` | Loader + defensive parser for `dashboard-data.json` (schema_version 1). |
 | `supabase/migrations/0009_telephone_comms.sql` | **Not applied.** One-row table `comms_snapshot`, admin-read RLS, `comms_import()` function, optional `comms_writers` allow-list. |
 | `scripts/comms-sync.mjs` | Box-side loader: reads the JSON (read-only) and calls `comms_import()` with the public key + a sync user's login from env. |
@@ -23,7 +23,7 @@ supabase rpc comms_import(p jsonb)   -- security definer; admin or comms_writers
         v
 public.comms_snapshot (one row, RLS: admins read, nobody writes directly)
         v
-/admin/communications  (admin session required)
+/office/communications  (admin session required)
 ```
 History and the audit ledger stay on the box (CSV files + daily Drive backups). The app shows the latest export only.
 
@@ -31,7 +31,7 @@ History and the audit ledger stay on the box (CSV files + daily Drive backups). 
 1. Review and merge this PR (it does not touch PR 1 to 4).
 2. Run `0009_telephone_comms.sql` in the Supabase SQL editor (adds one table, one function, one allow-list table; changes nothing existing).
 3. Choose the sync identity: (a) recommended, create a dedicated Supabase user (customer role) for the box, add its id to `comms_writers`, store its login in the box vault; or (b) sign in as an admin and run the script by hand.
-4. Run the first sync, open /admin/communications, confirm COM-20261212-001 is listed.
+4. Run the first sync, open /office/communications, confirm COM-20261212-001 is listed.
 
 Only the public (publishable) key is used. The sync login is read from environment variables and is never stored in the repo.
 
