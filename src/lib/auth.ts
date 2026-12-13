@@ -2,8 +2,24 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type Role = "customer" | "employee" | "admin";
-export type Profile = { id: string; role: Role; full_name: string | null; company: string | null; phone: string | null; email: string | null };
+export type Role = "customer" | "employee" | "project_manager" | "finance" | "executive" | "admin";
+export type Profile = {
+  id: string; role: Role; active: boolean; full_name: string | null; company: string | null; phone: string | null; email: string | null;
+  title: string | null; trade: string | null; hire_date: string | null; emergency_contact: string | null; emergency_phone: string | null;
+  staff_notes: string | null; created_at: string;
+};
+
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: "Administrator", executive: "Executive", project_manager: "Project manager", finance: "Finance", employee: "Field employee", customer: "Customer",
+};
+
+/** Full control of people, roles and settings. */
+export const ADMIN: Role[] = ["admin", "executive"];
+/** Office staff: estimating, inquiries, jobs, crew time. */
+export const OFFICE: Role[] = ["admin", "executive", "project_manager", "finance"];
+/** Everyone who works for Rosenex. */
+export const STAFF: Role[] = [...OFFICE, "employee"];
+export const EVERYONE: Role[] = [...STAFF, "customer"];
 
 export async function getSession() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return { supabase: null, user: null, profile: null };
@@ -18,10 +34,16 @@ export async function getSession() {
 export async function requireRole(roles: Role[]) {
   const { supabase, user, profile } = await getSession();
   if (!supabase || !user || !profile) redirect("/login");
+  if (!profile.active) redirect("/inactive");
   if (!roles.includes(profile.role)) redirect(homeFor(profile.role));
   return { supabase, user, profile };
 }
 
 export function homeFor(role: Role) {
-  return role === "admin" ? "/admin" : role === "employee" ? "/crew" : "/portal";
+  if (role === "customer") return "/portal";
+  if (role === "employee") return "/crew";
+  return "/dashboard";
 }
+
+export const isAdmin = (r: Role) => ADMIN.includes(r);
+export const isOffice = (r: Role) => OFFICE.includes(r);

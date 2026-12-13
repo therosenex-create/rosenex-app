@@ -1,0 +1,19 @@
+export type CompanyDoc = {
+  id: string; name: string; category: string; holder_id: string | null; issuer: string | null; number: string | null;
+  issued_on: string | null; expires_on: string | null; path: string | null; file_name: string | null; notes: string | null; created_at: string;
+};
+export const DOC_CATEGORIES = ["License", "Insurance", "Bond", "DIR / prevailing wage", "Certification", "Safety", "Tax / W-9", "Other"];
+/** Days until expiry in Pacific time (negative = expired), or null when there is no expiry. */
+export function daysLeft(expires: string | null) {
+  if (!expires) return null;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+  return Math.round((Date.parse(expires + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 864e5);
+}
+export function expiryLabel(d: number | null) {
+  if (d == null) return { text: "No expiry", tone: "text-mut" };
+  if (d < 0) return { text: `Expired ${-d} day${d === -1 ? "" : "s"} ago`, tone: "text-acc font-semibold" };
+  if (d === 0) return { text: "Expires today", tone: "text-acc font-semibold" };
+  if (d <= 30) return { text: `Expires in ${d} days`, tone: "text-acc" };
+  if (d <= 60) return { text: `Expires in ${d} days`, tone: "text-steel" };
+  return { text: "Current", tone: "text-ok" };
+}

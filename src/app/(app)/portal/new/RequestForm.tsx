@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { PROJECT_TYPES } from "@/lib/site";
+import { PROJECT_TYPES } from "@/lib/company";
 
 const MAX_MB = 50;
 

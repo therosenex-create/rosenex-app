@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { EVERYONE, requireRole } from "@/lib/auth";
 
 export async function setMyRequestStatus(form: FormData) {
-  const { supabase, profile } = await requireRole(["customer", "employee", "admin"]);
+  const { supabase, profile } = await requireRole(EVERYONE);
   const id = String(form.get("id"));
   const status = String(form.get("status"));
   if (!["Accepted", "Withdrawn"].includes(status)) return;

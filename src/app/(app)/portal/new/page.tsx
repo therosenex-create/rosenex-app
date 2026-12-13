@@ -1,8 +1,8 @@
-import { requireRole } from "@/lib/auth";
+import { EVERYONE, requireRole } from "@/lib/auth";
 import RequestForm from "./RequestForm";
 
 export default async function NewRequest() {
-  const { profile } = await requireRole(["customer", "employee", "admin"]);
+  const { profile } = await requireRole(EVERYONE);
   return (
     <div className="max-w-3xl">
       <h1 className="h-page">New bid request</h1>
