@@ -11,7 +11,7 @@ export default async function Inquiries({ searchParams }: PageProps<"/office/inq
   const { supabase, profile } = await requireRole(OFFICE);
   const [{ data }, { data: staff }] = await Promise.all([
     supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(1000),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
   ]);
   const today = todayKey();
   let rows = (data ?? []) as Lead[];

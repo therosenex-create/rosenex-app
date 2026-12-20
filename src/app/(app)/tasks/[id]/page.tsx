@@ -14,7 +14,7 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
   const t = data as Task;
   const [{ data: comments }, { data: staff }, { data: project }] = await Promise.all([
     supabase.from("task_comments").select("*").eq("task_id", id).order("created_at"),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
     t.project_id ? supabase.from("jobs").select("id,name").eq("id", t.project_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const name = (uid: string | null) => { const x = staff?.find((y) => y.id === uid); return x ? x.full_name || x.email : "—"; };

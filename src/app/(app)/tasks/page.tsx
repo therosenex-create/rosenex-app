@@ -14,7 +14,7 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   const [{ data }, { data: projects }, { data: staff }] = await Promise.all([
     supabase.from("tasks").select("*").order("due_date", { ascending: true, nullsFirst: false }).limit(1000),
     supabase.from("jobs").select("id,name,active").order("name"),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
   ]);
   let rows = (data ?? []) as Task[];
   if (view === "mine") rows = rows.filter((t) => t.assignee_id === profile.id);

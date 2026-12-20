@@ -12,7 +12,7 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   const { supabase } = await requireRole(OFFICE);
   const [{ data }, { data: staff }, { data: tasks }] = await Promise.all([
     supabase.from("jobs").select("*").order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
     supabase.from("tasks").select("project_id,status,due_date").neq("status", "Done"),
   ]);
   let rows = (data ?? []) as Project[];

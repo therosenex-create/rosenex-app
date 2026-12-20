@@ -6,7 +6,7 @@ import { createInquiry } from "../../actions";
 
 export default async function NewInquiry() {
   const { supabase, profile } = await requireRole(OFFICE);
-  const { data: staff } = await supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).order("full_name");
+  const { data: staff } = await supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name");
   return (
     <div className="max-w-3xl">
       <Link href="/office/inquiries" className="text-sm font-semibold text-steel">← Inquiries</Link>

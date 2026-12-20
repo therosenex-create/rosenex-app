@@ -64,7 +64,7 @@ export default async function People({ searchParams }: PageProps<"/office/people
             <td>{tab === "customers" ? p.company || "—" : [p.title, p.trade].filter(Boolean).join(" · ") || "—"}</td>
             <td><a href={`mailto:${p.email}`} className="underline">{p.email}</a></td>
             <td>{p.phone ? <a href={`tel:${p.phone}`} className="underline">{p.phone}</a> : "—"}</td>
-            <td><span className="pill">{p.active ? ROLE_LABEL[p.role] : "Inactive"}</span></td>
+            <td><span className="pill">{p.access_state === "former" ? "Former employee" : p.active ? ROLE_LABEL[p.role] : "Inactive"}</span></td>
             <td className="whitespace-nowrap">{fmtDate(p.hire_date ?? p.created_at)}</td>
           </tr>
         ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">Nobody matches.</td></tr>}</tbody>

@@ -20,6 +20,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const ADMIN: Role[] = ["admin", "executive"];
 /** Office staff: estimating, inquiries, jobs, crew time. */
 export const OFFICE: Role[] = ["admin", "executive", "project_manager", "finance"];
+/** Books, payments, and DIR case files. Field employees and customers stay out. */
+export const FINANCE: Role[] = ["admin", "executive", "finance"];
 /** Everyone who works for Rosenex. */
 export const STAFF: Role[] = [...OFFICE, "employee"];
 export const EVERYONE: Role[] = [...STAFF, "customer"];

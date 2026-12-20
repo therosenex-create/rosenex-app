@@ -8,7 +8,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
   const { supabase } = await requireRole(OFFICE);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const [{ data: people }, { data: jobs }, { data: rows, error }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id, full_name, email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
     supabase.from("jobs").select("id, name").eq("active", true).order("name"),
     supabase.from("schedules").select("id, user_id, project_id, work_date, start_time, end_time, published_at, notes").gte("work_date", today).order("work_date").limit(40),
   ]);

@@ -20,7 +20,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const p = data as Project;
   const [{ data: members }, { data: staff }, { data: tasks }, { data: reports }, { data: files }, { data: time }] = await Promise.all([
     supabase.from("project_members").select("*").eq("project_id", id),
-    supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
     supabase.from("tasks").select("*").eq("project_id", id).order("status").order("due_date", { ascending: true, nullsFirst: false }),
     supabase.from("daily_reports").select("*").eq("project_id", id).order("report_date", { ascending: false }).limit(60),
     supabase.from("project_files").select("*").eq("project_id", id).order("created_at", { ascending: false }),

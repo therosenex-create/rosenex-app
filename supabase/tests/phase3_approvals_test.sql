@@ -64,9 +64,13 @@ begin
   select count(*) into n from public.notifications where user_id = em and title like 'Timesheet approved%'; r := array_append(r, ('crew notified approved=' || n)::text);
 
   -- A correction after approval sends the week back to Draft.
+  -- Punches are never edited in place: the office voids the original and adds a replacement.
   perform set_config('request.jwt.claims', json_build_object('sub',ex,'role','authenticated')::text, true);
   execute 'set local role authenticated';
-  update public.time_entries set break_minutes = 30 where id = ent;
+  perform public.admin_correct_punch(ent,
+    ((lw + 4)::timestamp + interval '6 hours') at time zone 'America/Los_Angeles',
+    ((lw + 4)::timestamp + interval '15 hours') at time zone 'America/Los_Angeles',
+    30, 'Add missed meal break');
   execute 'reset role';
   select status into t from public.timesheets where id = ts.id; r := array_append(r, ('after correction status=' || t)::text);
   select count(*) into n from public.notifications where user_id = em and title like 'Resubmit%'; r := array_append(r, ('crew told to resubmit=' || n)::text);

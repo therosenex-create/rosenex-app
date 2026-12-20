@@ -17,7 +17,7 @@ export default async function Inquiry({ params }: PageProps<"/office/inquiries/[
   const l = data as Lead;
   const [{ data: acts }, { data: staff }] = await Promise.all([
     supabase.from("lead_activity").select("*").eq("lead_id", id).order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
   ]);
   const name = (uid: string | null) => { const p = staff?.find((x) => x.id === uid); return p ? p.full_name || p.email : uid ? "Former staff" : "Website"; };
   return (
