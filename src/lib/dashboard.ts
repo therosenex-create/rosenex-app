@@ -196,6 +196,30 @@ export function sparkFromMonths(points: MonthPoint[], field: keyof Pick<MonthPoi
   return points.map((p) => p[field]);
 }
 
+export type ReportStamp = {
+  report_type: string;
+  as_of: string | null;
+  period_end: string | null;
+  created_at: string;
+};
+
+function stampValue(v: string | null | undefined) {
+  return v && v.trim() ? v : "";
+}
+
+/** Newest reporting date wins. A later as_of beats a later import timestamp. Null dates sort last. */
+export function compareFinancialReports(a: ReportStamp, b: ReportStamp) {
+  const asOf = stampValue(b.as_of).localeCompare(stampValue(a.as_of));
+  if (asOf) return asOf;
+  const period = stampValue(b.period_end).localeCompare(stampValue(a.period_end));
+  if (period) return period;
+  return stampValue(b.created_at).localeCompare(stampValue(a.created_at));
+}
+
+export function latestReport<T extends ReportStamp>(reports: T[], type: string) {
+  return [...reports].filter((r) => r.report_type === type).sort(compareFinancialReports)[0] ?? null;
+}
+
 export function hoursByDay<T extends { clock_in: string }>(
   entries: T[],
   days: string[],

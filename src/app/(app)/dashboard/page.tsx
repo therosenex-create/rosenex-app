@@ -13,7 +13,7 @@ import { FinancialChart, Funnel, HoursChart, ProportionBar, Ring, Sparkline } fr
 import Portfolio from "@/components/dashboard/Portfolio";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
-  parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, taskProgress,
+  latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, taskProgress,
 } from "@/lib/dashboard";
 import { moneyValue, type FinancialReport } from "@/lib/business";
 
@@ -46,7 +46,7 @@ async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) 
     supabase.from("approvals").select("id,kind,title,amount,requested_by,status").eq("status", "Pending"),
     finance ? supabase.from("financial_transactions").select("id,txn_type,txn_date,amount,memo").order("txn_date", { ascending: false }).limit(800) : Promise.resolve({ data: [] }),
     finance ? supabase.from("payments").select("id,payment_kind,direction,paid_on,amount,method,reference").order("paid_on", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
-    finance ? supabase.from("financial_reports").select("id,report_type,period_start,period_end,as_of,snapshot,created_at").order("created_at", { ascending: false }).limit(40) : Promise.resolve({ data: [] }),
+    finance ? supabase.from("financial_reports").select("id,report_type,period_start,period_end,as_of,snapshot,created_at").order("as_of", { ascending: false, nullsFirst: false }).order("period_end", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(40) : Promise.resolve({ data: [] }),
     finance ? supabase.from("vendor_bills").select("id,vendor_id,bill_date,due_date,invoice_no,amount,balance,status").in("status", ["Open", "Partial"]).limit(50) : Promise.resolve({ data: [] }),
     supabase.from("time_corrections").select("id,user_id,kind,status,created_at").eq("status", "Pending").order("created_at", { ascending: false }).limit(20),
     finance ? supabase.from("payroll_import_batches").select("id,doc_type,status,pay_date").eq("status", "Review").limit(12) : Promise.resolve({ data: [] }),
@@ -89,10 +89,6 @@ async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) 
     files: files.data ?? [],
     reportsRecent: reportsRecent.data ?? [],
   };
-}
-
-function latestReport(reports: FinancialReport[], type: string) {
-  return reports.find((r) => r.report_type === type) ?? null;
 }
 
 function KpiTile({

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildMonthSeries, parseApAging, parseArAging, parseBalanceSheet, parseProfitAndLoss,
-  payablesFromReports, receivablesFromReports, taskProgress,
+  latestReport, payablesFromReports, receivablesFromReports, taskProgress,
 } from "./dashboard.ts";
 
 const arAging = {
@@ -72,6 +72,20 @@ test("month series uses recorded ledger and payment rows", () => {
   assert.equal(series[1].revenue, 100);
   assert.equal(series[2].expenses, 40);
   assert.equal(series[2].cashIn, 25);
+});
+
+test("latest financial report prefers a newer as_of over a newer created_at", () => {
+  const picked = latestReport([
+    { report_type: "P&L", as_of: "2025-12-31", period_end: "2025-12-31", created_at: "2026-12-20T18:00:01Z" },
+    { report_type: "P&L", as_of: "2026-12-20", period_end: "2026-12-20", created_at: "2026-12-20T18:00:00Z" },
+    { report_type: "Balance Sheet", as_of: "2025-12-31", period_end: "2025-12-31", created_at: "2026-12-20T18:00:01Z" },
+    { report_type: "Balance Sheet", as_of: "2026-12-20", period_end: "2026-12-20", created_at: "2026-12-20T18:00:00Z" },
+  ], "P&L");
+  assert.equal(picked?.as_of, "2026-12-20");
+  assert.equal(latestReport([
+    { report_type: "Balance Sheet", as_of: "2025-12-31", period_end: "2025-12-31", created_at: "2026-12-20T18:00:01Z" },
+    { report_type: "Balance Sheet", as_of: "2026-12-20", period_end: "2026-12-20", created_at: "2026-12-20T18:00:00Z" },
+  ], "Balance Sheet")?.as_of, "2026-12-20");
 });
 
 test("task progress stays honest when a project has no tasks", () => {
