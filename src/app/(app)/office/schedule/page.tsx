@@ -29,9 +29,9 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
         <label className="label">Work ends<input type="time" name="end_time" required defaultValue="15:30" className="input" /></label>
         <label className="label sm:col-span-2">Note<input name="notes" className="input" placeholder="Gate code, school in session" /></label>
         <label className="flex items-center gap-2"><input type="checkbox" name="published" defaultChecked className="h-5 w-5" /> Publish to the employee</label>
-        <div><button className="btn-navy">Save shift</button></div>
+        <div><button className="btn-ink">Save shift</button></div>
       </form>
-      {error && <p className="mt-4 font-semibold text-acc">{error.message}</p>}
+      {error && <p className="mt-4 font-semibold text-bronze">{error.message}</p>}
       <ul className="mt-6 divide-y divide-line">
         {(rows ?? []).map((r) => (
           <li key={r.id} className="flex flex-wrap justify-between gap-2 py-2">

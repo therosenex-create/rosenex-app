@@ -51,8 +51,8 @@ export default async function Documents({ searchParams }: PageProps<"/documents"
         {" "}QuickBooks Online Payroll is the record. Nothing here is a calculated amount.
       </p>
       <Flash sp={sp} />
-      {error && <p className="mt-4 font-semibold text-acc">{error.message}</p>}
-      {personal.error && <p className="mt-4 font-semibold text-acc">{personal.error.message}</p>}
+      {error && <p className="mt-4 font-semibold text-bronze">{error.message}</p>}
+      {personal.error && <p className="mt-4 font-semibold text-bronze">{personal.error.message}</p>}
 
       <h2 className="h-sec mt-8">Pay and tax documents</h2>
       <ul className="mt-3 divide-y divide-line">

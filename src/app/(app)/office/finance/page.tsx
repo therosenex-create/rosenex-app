@@ -44,11 +44,11 @@ export default async function FinanceOverview() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="h-page">Finance</h1><p className="text-mut">Receivables, billing and job cost across all projects</p></div>
-        {invoices.length > 0 && <a className="btn-navy" download="rosenex_invoices.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Invoices CSV (QuickBooks import)</a>}
+        {invoices.length > 0 && <a className="btn-ink" download="rosenex_invoices.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Invoices CSV (QuickBooks import)</a>}
       </div>
       <KpiRow>
-        <Kpi label="Open receivables" value={money(ar, 0)} tone={ar ? "acc" : undefined} />
-        {buckets.map((b) => <Kpi key={b.label} label={`AR ${b.label}`} value={money(b.items.reduce((t, a) => t + n(a.amount_due), 0), 0)} tone={b.label === "Over 90" && b.items.length ? "acc" : undefined} />)}
+        <Kpi label="Open receivables" value={money(ar, 0)} tone={ar ? "bronze" : undefined} />
+        {buckets.map((b) => <Kpi key={b.label} label={`AR ${b.label}`} value={money(b.items.reduce((t, a) => t + n(a.amount_due), 0), 0)} tone={b.label === "Over 90" && b.items.length ? "bronze" : undefined} />)}
         <Kpi label="Change orders pending" value={String(pendingCO.length)} href="/approvals?view=all" />
       </KpiRow>
 
@@ -56,8 +56,8 @@ export default async function FinanceOverview() {
       <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
         <thead><tr><th>Project</th><th>App</th><th>Submitted</th><th className="num">Days</th><th>Status</th><th className="num">Amount due</th></tr></thead>
         <tbody>{open.map((a) => (
-          <tr key={a.id}><td>{pname(a.project_id)}</td><td><Link href={`/projects/${a.project_id}/finance/pay-apps/${a.id}`} className="font-semibold text-steel underline">#{a.app_no}</Link></td>
-            <td>{fmtDate(a.submitted_at)}</td><td className={`num ${ageDays(a.submitted_at!) > 60 ? "font-semibold text-acc" : ""}`}>{ageDays(a.submitted_at!)}</td><td><StatusPill status={a.status} /></td><td className="num">{money(n(a.amount_due))}</td></tr>
+          <tr key={a.id}><td>{pname(a.project_id)}</td><td><Link href={`/projects/${a.project_id}/finance/pay-apps/${a.id}`} className="font-semibold text-bronze-deep underline">#{a.app_no}</Link></td>
+            <td>{fmtDate(a.submitted_at)}</td><td className={`num ${ageDays(a.submitted_at!) > 60 ? "font-semibold text-bronze" : ""}`}>{ageDays(a.submitted_at!)}</td><td><StatusPill status={a.status} /></td><td className="num">{money(n(a.amount_due))}</td></tr>
         ))}{!open.length && <tr><td colSpan={6} className="py-4 text-center text-mut">Nothing outstanding.</td></tr>}</tbody></table></div>
       <p className="mt-2 text-[13px] text-mut">California public agencies must pay undisputed progress payments within 30 days (Public Contract Code 20104.50). Over 30 days, interest may be owed.</p>
 
@@ -65,9 +65,9 @@ export default async function FinanceOverview() {
       <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[900px]">
         <thead><tr><th>Project</th><th className="num">Revised contract</th><th className="num">Work billed</th><th className="num">% billed</th><th className="num">Cost to date</th><th className="num">Margin</th><th className="num">Receivable</th><th className="num">Paid</th></tr></thead>
         <tbody>{rows.map((r) => (
-          <tr key={r.p.id}><td><Link href={`/projects/${r.p.id}/finance`} className="font-semibold text-steel underline">{r.p.name}</Link><span className="block text-[13px] text-mut">{r.p.client ?? ""}</span></td>
+          <tr key={r.p.id}><td><Link href={`/projects/${r.p.id}/finance`} className="font-semibold text-bronze-deep underline">{r.p.name}</Link><span className="block text-[13px] text-mut">{r.p.client ?? ""}</span></td>
             <td className="num">{money(r.revised, 0)}</td><td className="num">{money(r.work, 0)}</td><td className="num">{r.revised ? ((r.work / r.revised) * 100).toFixed(0) : 0}%</td>
-            <td className="num">{money(r.cost, 0)}</td><td className={`num ${r.margin != null && r.margin < 10 ? "font-semibold text-acc" : ""}`}>{r.margin == null ? "—" : `${r.margin.toFixed(0)}%`}</td>
+            <td className="num">{money(r.cost, 0)}</td><td className={`num ${r.margin != null && r.margin < 10 ? "font-semibold text-bronze" : ""}`}>{r.margin == null ? "—" : `${r.margin.toFixed(0)}%`}</td>
             <td className="num">{money(r.ar, 0)}</td><td className="num">{money(r.paid, 0)}</td></tr>
         ))}{!rows.length && <tr><td colSpan={8} className="py-4 text-center text-mut">Set a contract value on a project to start tracking.</td></tr>}</tbody></table></div>
     </div>

@@ -10,7 +10,7 @@ export default async function NewInquiry() {
   const staff = (staffRows ?? []).filter(isAssignableStaff);
   return (
     <div className="max-w-3xl">
-      <Link href="/office/inquiries" className="text-sm font-semibold text-steel">← Inquiries</Link>
+      <Link href="/office/inquiries" className="text-sm font-semibold text-bronze-deep">← Inquiries</Link>
       <h1 className="h-page mt-2">Log an inquiry</h1>
       <p className="mt-1 text-mut">For calls, emails, referrals and plan-room leads. Website requests arrive here on their own.</p>
       <form action={createInquiry} className="card mt-6 grid gap-4 sm:grid-cols-2">
@@ -26,7 +26,7 @@ export default async function NewInquiry() {
         <label className="label">Estimated value ($)<input name="estimated_value" inputMode="decimal" className="input" placeholder="85,000" /></label>
         <label className="label sm:col-span-2">Owner<select name="assigned_to" className="input" defaultValue={profile.id}>{staff?.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
         <label className="label sm:col-span-2">Scope / notes *<textarea name="description" required rows={5} className="input" placeholder="Scope, quantities, bid number, who referred them" /></label>
-        <div className="sm:col-span-2"><button className="btn-acc">Save inquiry</button></div>
+        <div className="sm:col-span-2"><button className="btn-bronze">Save inquiry</button></div>
       </form>
     </div>
   );

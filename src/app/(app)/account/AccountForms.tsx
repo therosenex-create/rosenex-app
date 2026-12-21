@@ -20,13 +20,13 @@ export default function AccountForms({ profile }: { profile: Profile }) {
           <label className="label">Emergency phone<input name="emergency_phone" defaultValue={profile.emergency_phone ?? ""} className="input" /></label>
         </>}
         <p className="text-sm text-mut">Email: {profile.email} · Access: {LABELS[profile.role] ?? profile.role}{profile.title ? ` · ${profile.title}` : ""}</p>
-        {p.message && <p className="text-sm font-semibold text-ok">{p.message}</p>}{p.error && <p className="text-sm font-semibold text-acc">{p.error}</p>}
-        <button className="btn-navy" disabled={pBusy}>Save profile</button>
+        {p.message && <p className="text-sm font-semibold text-ok">{p.message}</p>}{p.error && <p className="text-sm font-semibold text-bronze">{p.error}</p>}
+        <button className="btn-ink" disabled={pBusy}>Save profile</button>
       </form>
       <form action={wAction} className="card grid content-start gap-4">
         <h2 className="h-sec">Password</h2>
         <label className="label">New password<input name="password" type="password" minLength={8} required className="input" autoComplete="new-password" /></label>
-        {w.message && <p className="text-sm font-semibold text-ok">{w.message}</p>}{w.error && <p className="text-sm font-semibold text-acc">{w.error}</p>}
+        {w.message && <p className="text-sm font-semibold text-ok">{w.message}</p>}{w.error && <p className="text-sm font-semibold text-bronze">{w.error}</p>}
         <button className="btn" disabled={wBusy}>Update password</button>
       </form>
     </div>

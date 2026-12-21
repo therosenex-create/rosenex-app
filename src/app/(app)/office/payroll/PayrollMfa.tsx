@@ -48,16 +48,16 @@ export default function PayrollMfa() {
     <section className="card mt-6 max-w-xl">
       <h2 className="h-sec">Two-factor sign-in</h2>
       <p className="mt-2 text-[15px] text-mut">Publishing pay documents, approving a payroll batch, and releasing an employee all require a two-factor session. This page does not open the files until that check passes.</p>
-      {!factorId && <button className="btn-navy mt-4" disabled={busy} onClick={start}>{busy ? "Checking..." : "Continue"}</button>}
+      {!factorId && <button className="btn-ink mt-4" disabled={busy} onClick={start}>{busy ? "Checking..." : "Continue"}</button>}
       {qr && <Image src={qr} alt="Authenticator setup code" width={160} height={160} unoptimized className="mt-4 bg-white" />}
       {secret && <p className="mt-2 break-all text-[13px] text-mut">Setup key: {secret}</p>}
       {factorId && (
         <form onSubmit={confirm} className="mt-4 flex flex-wrap items-end gap-3">
           <label className="label">Code from your authenticator<input name="code" inputMode="numeric" autoComplete="one-time-code" required className="input" value={code} onChange={(ev) => setCode(ev.target.value)} /></label>
-          <button className="btn-navy" disabled={busy}>{busy ? "Checking..." : "Confirm"}</button>
+          <button className="btn-ink" disabled={busy}>{busy ? "Checking..." : "Confirm"}</button>
         </form>
       )}
-      {error && <p role="alert" className="mt-3 font-semibold text-acc">{error}</p>}
+      {error && <p role="alert" className="mt-3 font-medium text-bronze-deep">{error}</p>}
     </section>
   );
 }

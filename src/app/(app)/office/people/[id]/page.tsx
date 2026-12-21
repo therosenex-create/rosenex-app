@@ -24,7 +24,7 @@ export default async function Person({ params }: PageProps<"/office/people/[id]"
   const fileUrl = (path: string) => signed.find((x) => x.path === path)?.signedUrl;
   return (
     <div className="max-w-3xl">
-      <Link href="/office/people" className="text-sm font-semibold text-steel">← People</Link>
+      <Link href="/office/people" className="text-sm font-semibold text-bronze-deep">← People</Link>
       <h1 className="h-page mt-2">{p.full_name || p.email}</h1>
       <p className="text-mut">{p.email} · account created {fmtDateTime(p.created_at)}</p>
       <form action={saveStaffProfile} className="card mt-6 grid gap-4 sm:grid-cols-2">
@@ -43,7 +43,7 @@ export default async function Person({ params }: PageProps<"/office/people/[id]"
         <label className="label sm:col-span-2">Notes (staff only)<textarea name="staff_notes" rows={3} defaultValue={p.staff_notes ?? ""} className="input" /></label>
         <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" name="active" defaultChecked={p.active} disabled={self} className="h-5 w-5" /> Active (unchecked blocks sign-in to the app)</label>
         {self && <input type="hidden" name="active" value="on" />}
-        <div className="sm:col-span-2"><button className="btn-navy">Save</button></div>
+        <div className="sm:col-span-2"><button className="btn-ink">Save</button></div>
       </form>
       <form action={setWorkerClass} className="card mt-6 grid gap-3 sm:grid-cols-[1fr_auto]">
         <input type="hidden" name="id" value={p.id} />

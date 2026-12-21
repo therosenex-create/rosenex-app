@@ -43,14 +43,14 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
         <div className="flex flex-wrap gap-2">
           <Link href={`/office/time?w=${back + 1}`} className="btn">← Previous week</Link>
           {back > 0 && <Link href={`/office/time?w=${back - 1}`} className="btn">Next week →</Link>}
-          <a className="btn-navy" download={`rosenex_time_${days[0]}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Export CSV</a>
+          <a className="btn-ink" download={`rosenex_time_${days[0]}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Export CSV</a>
         </div>
       </div>
       <Flash sp={sp} />
       <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[760px]">
         <thead><tr><th>Employee</th>{days.map((d) => <th key={d} className="num">{fmtDate(d).replace(/, \d{4}$/, "")}</th>)}<th className="num">Total</th></tr></thead>
         <tbody>{grid.map(({ p, perDay, total }) => (
-          <tr key={p.id}><td className="font-semibold">{p.full_name || p.email}</td>{perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-acc" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}<td className={`num font-bold ${total > 40 ? "text-acc" : ""}`}>{total.toFixed(2)}</td></tr>
+          <tr key={p.id}><td className="font-semibold">{p.full_name || p.email}</td>{perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-bronze" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}<td className={`num font-bold ${total > 40 ? "text-bronze" : ""}`}>{total.toFixed(2)}</td></tr>
         ))}{!grid.length && <tr><td colSpan={9} className="py-6 text-center text-mut">No field employees yet. Invite them from People.</td></tr>}</tbody>
       </table></div>
       <p className="mt-2 text-[13px] text-mut">Orange marks days over 8 hours and weeks over 40 hours (California daily and weekly overtime).</p>
@@ -61,7 +61,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           <input type="hidden" name="id" value={c.id} /><input type="hidden" name="w" value={back} />
           <div className="min-w-[220px]"><b>{name(c.user_id)}</b><div className="text-[13px] text-mut">{c.kind} · {c.reason}</div></div>
           <input name="note" placeholder="Note" className="input min-w-[180px]" />
-          <button name="approve" value="yes" className="btn-navy">Approve</button>
+          <button name="approve" value="yes" className="btn-ink">Approve</button>
           <button name="approve" value="no" className="btn">Decline</button>
         </form>
       ))}{!corrections?.length && <p className="text-mut">No correction requests.</p>}</div>
@@ -71,7 +71,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
       {!canEdit && <p className="mt-1 text-[13px] text-mut">Only an administrator or executive can correct punches.</p>}
       {canEdit && (
         <details className="card mt-3">
-          <summary className="cursor-pointer font-semibold text-navy">Add a missing punch</summary>
+          <summary className="cursor-pointer font-semibold text-ink">Add a missing punch</summary>
           <form action={addPunch} className="mt-3 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr_1fr_90px_1fr_auto]">
             <input type="hidden" name="w" value={back} />
             <label className="label">Employee<select name="user_id" className="input" required defaultValue=""><option value="" disabled>Choose</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
@@ -80,7 +80,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
             <label className="label">Out<input type="datetime-local" name="clock_out" className="input" required /></label>
             <label className="label">Break min<input name="break_minutes" inputMode="numeric" className="input" defaultValue="30" /></label>
             <label className="label">Reason<input name="note" maxLength={300} className="input" placeholder="Forgot to clock in" /></label>
-            <button className="btn-navy">Add</button>
+            <button className="btn-ink">Add</button>
           </form>
         </details>
       )}
@@ -96,7 +96,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
         <form key={e.id} action={adminEditEntry} className="card grid items-end gap-3 p-3 md:grid-cols-[1.2fr_1fr_1fr_1fr_90px_80px_minmax(180px,auto)]">
           <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
           <div><b>{name(e.user_id)}</b><div className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.note ? ` · ${e.note}` : ""}</div>
-            {e.in_lat != null && e.in_lng != null && <a className="text-[13px] text-steel underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${e.in_lat},${e.in_lng}`}>Clock-in location</a>}</div>
+            {e.in_lat != null && e.in_lng != null && <a className="text-[13px] text-bronze-deep underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${e.in_lat},${e.in_lng}`}>Clock-in location</a>}</div>
           <label className="label">In<input type="datetime-local" name="clock_in" defaultValue={isoToPacificInput(e.clock_in)} className="input" disabled={!canEdit} /></label>
           <label className="label">Out<input type="datetime-local" name="clock_out" defaultValue={isoToPacificInput(e.clock_out)} className="input" disabled={!canEdit} /></label>
           <div className="text-[15px]">{e.clock_out ? "" : <span className="pill text-ok">On the clock</span>}</div>

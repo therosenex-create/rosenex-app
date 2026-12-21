@@ -55,17 +55,17 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
         <div className="flex flex-wrap gap-2">
           <Link href={`/office/timesheets?week=${prev}`} className="btn">← Previous week</Link>
           {next <= current && <Link href={`/office/timesheets?week=${next}`} className="btn">Next week →</Link>}
-          {paid.length > 0 && <a className="btn-navy" download={`rosenex_payroll_${week}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Payroll CSV ({paid.length})</a>}
+          {paid.length > 0 && <a className="btn-ink" download={`rosenex_payroll_${week}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Payroll CSV ({paid.length})</a>}
         </div>
       </div>
       <Flash sp={sp} />
 
       <div className="mt-5 flex flex-wrap gap-3">
         {canApprove && submitted.some((r) => r.p.id !== profile.id) && (
-          <form action={approveAll}><input type="hidden" name="week" value={week} /><button className="btn-acc">Approve all submitted ({submitted.filter((r) => r.p.id !== profile.id).length})</button></form>
+          <form action={approveAll}><input type="hidden" name="week" value={week} /><button className="btn-bronze">Approve all submitted ({submitted.filter((r) => r.p.id !== profile.id).length})</button></form>
         )}
         {canLock && approvedCount > 0 && (weekEnded
-          ? <form action={lockWeek}><input type="hidden" name="week" value={week} /><button className="btn-navy">Lock payroll for {approvedCount} approved</button></form>
+          ? <form action={lockWeek}><input type="hidden" name="week" value={week} /><button className="btn-ink">Lock payroll for {approvedCount} approved</button></form>
           : <p className="self-center text-[13px] text-mut">Payroll can be locked after Sunday.</p>)}
       </div>
 
@@ -74,7 +74,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
         <tbody>{rows.map(({ p, perDay, split, sheet, open }) => (
           <tr key={p.id}>
             <td className="font-semibold">{p.full_name || p.email}{p.trade && <span className="block text-[13px] font-normal text-mut">{p.trade}</span>}</td>
-            {perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-acc" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}
+            {perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-bronze" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}
             <td className="num">{split.regular.toFixed(2)}</td><td className="num">{split.overtime.toFixed(2)}</td><td className="num">{split.double.toFixed(2)}</td>
             <td>{sheet ? <StatusPill status={sheet.status} /> : <span className="pill text-mut">{open ? "On the clock" : "Not submitted"}</span>}</td>
           </tr>
@@ -90,7 +90,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
           return (
             <div key={t.id} className="card">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <div><b className="text-lg text-navy">{p.full_name || p.email}</b> <StatusPill status={t.status} />
+                <div><b className="text-lg text-ink">{p.full_name || p.email}</b> <StatusPill status={t.status} />
                   <p className="text-[15px]">Regular {t.regular_hours} · OT {t.overtime_hours} · DT {t.double_hours} · submitted {fmtDateTime(t.submitted_at)}</p>
                   <p className="text-[13px] text-mut">{[...jobs].map(([j, h]) => `${j} ${h.toFixed(2)} h`).join(" · ") || "No punches"}</p>
                   {t.employee_note && <p className="mt-1 text-[15px]"><b>Employee note:</b> {t.employee_note}</p>}
@@ -101,7 +101,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
                 <form action={reviewTimesheet} className="mt-3 flex flex-wrap items-end gap-2">
                   <input type="hidden" name="id" value={t.id} /><input type="hidden" name="week" value={week} />
                   <label className="label min-w-[240px] flex-1">Note (required to send back)<input name="note" maxLength={500} className="input" /></label>
-                  <button name="decision" value="approve" className="btn-acc">Approve</button>
+                  <button name="decision" value="approve" className="btn-bronze">Approve</button>
                   <button name="decision" value="reject" className="btn">Send back</button>
                 </form>
               )}

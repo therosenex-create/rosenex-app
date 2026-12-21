@@ -21,7 +21,7 @@ export default async function Bids({ searchParams }: PageProps<"/office/bids">) 
         <h1 className="h-page">Bid Desk</h1>
         <form action={createBid} className="flex flex-wrap gap-2">
           <select name="template" className="input w-auto">{Object.entries(TEMPLATES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</select>
-          <button className="btn-acc">New bid</button>
+          <button className="btn-bronze">New bid</button>
         </form>
       </div>
       <form className="mt-5 flex flex-wrap gap-3">
@@ -36,9 +36,9 @@ export default async function Bids({ searchParams }: PageProps<"/office/bids">) 
           <thead><tr><th>Project</th><th>Agency</th><th>Bid no.</th><th>Bid due</th><th>Status</th><th className="num">Bid total</th></tr></thead>
           <tbody>{rows.map((b) => { const d = daysTo(b.due_date); const un = (b.addenda ?? []).filter((a) => !a.ack).length; const hot = d !== null && d >= 0 && d <= 7 && OPEN.includes(b.status); return (
             <tr key={b.id}>
-              <td><Link href={`/office/bids/${b.id}`} className="font-semibold text-steel underline">{b.name}</Link>{un > 0 && <div className="text-[13px] font-semibold text-acc">{un} addend{un > 1 ? "a" : "um"} not acknowledged</div>}</td>
+              <td><Link href={`/office/bids/${b.id}`} className="font-semibold text-bronze-deep underline">{b.name}</Link>{un > 0 && <div className="text-[13px] font-semibold text-bronze">{un} addend{un > 1 ? "a" : "um"} not acknowledged</div>}</td>
               <td>{b.agency || "—"}</td><td>{b.bid_no || "—"}</td>
-              <td className={`whitespace-nowrap ${hot ? "font-semibold text-acc" : ""}`}>{fmtDate(b.due_date)}{d !== null && d >= 0 && OPEN.includes(b.status) ? ` · ${d}d` : ""}</td>
+              <td className={`whitespace-nowrap ${hot ? "font-semibold text-bronze" : ""}`}>{fmtDate(b.due_date)}{d !== null && d >= 0 && OPEN.includes(b.status) ? ` · ${d}d` : ""}</td>
               <td><StatusPill status={b.status} /></td><td className="num">{money(calc(b).total)}</td>
             </tr>); })}</tbody>
         </table></div>

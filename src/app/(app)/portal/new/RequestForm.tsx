@@ -56,9 +56,9 @@ export default function RequestForm({ userId }: { userId: string }) {
       {files.length > 0 && <ul className="text-sm text-mut sm:col-span-2">{files.map((x) => <li key={x.name}>{x.name} · {(x.size / 1048576).toFixed(1)} MB</li>)}</ul>}
       <label className="flex items-center gap-2"><input type="checkbox" name="bond_required" className="h-5 w-5" /> Bid / performance bond required</label>
       <label className="flex items-center gap-2"><input type="checkbox" name="prevailing_wage" className="h-5 w-5" /> Prevailing wage project</label>
-      {error && <p className="text-sm font-semibold text-acc sm:col-span-2">{error}</p>}
+      {error && <p className="text-sm font-semibold text-bronze sm:col-span-2">{error}</p>}
       <div className="flex items-center gap-4 sm:col-span-2">
-        <button className="btn-acc" disabled={!!busy}>{busy ? "Working…" : "Submit bid request"}</button>
+        <button className="btn-bronze" disabled={!!busy}>{busy ? "Working…" : "Submit bid request"}</button>
         {busy && <span className="text-sm text-mut">{busy}</span>}
       </div>
     </form>

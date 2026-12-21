@@ -68,14 +68,14 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
       <KpiRow>
         <Kpi label="Accounts" value={String(acct.length)} />
         <Kpi label="Ledger rows" value={String(ledger.length)} />
-        <Kpi label="Open bills" value={money(openBills, 0)} tone={openBills ? "acc" : undefined} />
+        <Kpi label="Open bills" value={money(openBills, 0)} tone={openBills ? "bronze" : undefined} />
         <Kpi label="Vendors" value={String(vendorRows.length)} />
         <Kpi label="Report snapshots" value={String(reportRows.length)} />
       </KpiRow>
 
-      <div className="mt-6 flex flex-wrap gap-1">
+      <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
         {TABS.map(([id, label]) => (
-          <Link key={id} href={`/office/accounting?tab=${id}`} className={tab === id ? "btn-navy" : "btn"}>{label}</Link>
+          <Link key={id} href={`/office/accounting?tab=${id}`} className={`tab ${tab === id ? "tab-on" : ""}`}>{label}</Link>
         ))}
       </div>
       <form className="mt-4 flex flex-wrap items-end gap-2">
@@ -98,7 +98,7 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
             <label className="label">Detail type<input name="detail_type" className="input" /></label>
             <label className="label">Source system<input name="source_system" className="input" placeholder="quickbooks" /></label>
             <label className="label">Source id<input name="source_id" className="input" placeholder="QuickBooks account id" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save account</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save account</button></div>
           </form>
           <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[720px]">
             <thead><tr><th>Number</th><th>Name</th><th>Type</th><th>Detail</th><th>Status</th></tr></thead>
@@ -125,7 +125,7 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
             <label className="label lg:col-span-2">Memo<input name="memo" className="input" /></label>
             <label className="label">Source system<input name="source_system" className="input" placeholder="quickbooks" /></label>
             <label className="label">Source id<input name="source_id" className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save transaction</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save transaction</button></div>
           </form>
           <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[900px]">
             <thead><tr><th>Date</th><th>Type</th><th>Account</th><th>Vendor / project</th><th className="num">Amount</th><th>Memo</th></tr></thead>
@@ -152,12 +152,12 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
             <label className="label lg:col-span-2">Memo<input name="memo" className="input" /></label>
             <label className="label">Source system<input name="source_system" className="input" /></label>
             <label className="label">Source id<input name="source_id" className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save bill</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save bill</button></div>
           </form>
           <div className="mt-4 space-y-3">{shownBills.map((b) => (
             <article key={b.id} className="card">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <span><b className="text-navy">{vendorName(b.vendor_id)}</b> <span className="text-[13px] text-mut">{b.invoice_no ?? "No invoice"} · {b.status} · {jobName(b.project_id)}</span></span>
+                <span><b className="text-ink">{vendorName(b.vendor_id)}</b> <span className="text-[13px] text-mut">{b.invoice_no ?? "No invoice"} · {b.status} · {jobName(b.project_id)}</span></span>
                 <span>{money(moneyValue(b.amount))} · balance {money(moneyValue(b.balance))}</span>
               </div>
               <p className="mt-1 text-[13px] text-mut">Billed {fmtDate(b.bill_date)}{b.due_date ? ` · due ${fmtDate(b.due_date)}` : ""}{b.memo ? ` · ${b.memo}` : ""}</p>
@@ -179,12 +179,12 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
             <label className="label sm:col-span-2 lg:col-span-4">Snapshot JSON<textarea name="snapshot" rows={3} className="input" placeholder='{"net_income":185086.72}' /></label>
             <label className="label">Source system<input name="source_system" className="input" /></label>
             <label className="label">Source id<input name="source_id" className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save snapshot</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save snapshot</button></div>
           </form>
           <div className="mt-4 space-y-3">{shownReports.map((r) => (
             <article key={r.id} className="card">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <b className="text-navy">{r.report_type}</b>
+                <b className="text-ink">{r.report_type}</b>
                 <span className="text-[13px] text-mut">{r.as_of ? `As of ${fmtDate(r.as_of)}` : `${fmtDate(r.period_start)} – ${fmtDate(r.period_end)}`}</span>
               </div>
               <pre className="mt-2 overflow-x-auto text-[13px] text-mut">{JSON.stringify(r.snapshot, null, 2)}</pre>
@@ -205,7 +205,7 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
             <label className="label lg:col-span-2">Notes<input name="notes" className="input" /></label>
             <label className="label">Source system<input name="source_system" className="input" placeholder="quickbooks" /></label>
             <label className="label">Source id<input name="source_id" className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save vendor</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save vendor</button></div>
           </form>
           <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[640px]">
             <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead>

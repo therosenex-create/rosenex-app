@@ -25,7 +25,7 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
         <h1 className="h-page">Payroll documents</h1>
         <p className="mt-1 text-mut">QuickBooks Online Payroll is the system of record. Rosenex publishes the PDFs QuickBooks produces. It does not calculate pay.</p>
         <Flash sp={sp} />
-        {assurance.error && <p className="mt-4 font-semibold text-acc">{assurance.error.message}</p>}
+        {assurance.error && <p className="mt-4 font-semibold text-bronze">{assurance.error.message}</p>}
         <PayrollMfa />
       </div>
     );
@@ -48,7 +48,7 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
       <h1 className="h-page">Payroll documents</h1>
       <p className="mt-1 text-mut">QuickBooks Online Payroll is the system of record. Upload its PDFs, match each file to the person, have finance approve the batch, then have an administrator publish it. A W-2 file cannot be published to someone on file as a contractor, and a 1099 cannot be published to a W-2 employee.</p>
       <Flash sp={sp} />
-      {batchError && <p className="mt-4 font-semibold text-acc">{batchError.message}</p>}
+      {batchError && <p className="mt-4 font-semibold text-bronze">{batchError.message}</p>}
       <PayrollDesk people={(people ?? []).map((p) => ({ id: p.id, label: p.full_name || p.email || "Person", worker_class: p.worker_class ?? "w2" }))} />
       <div className="mt-8 space-y-4">
         {((batches ?? []) as Batch[]).map((b) => {
@@ -84,8 +84,8 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
                 {!rows.length && <li className="py-2 text-mut">No files in this batch yet.</li>}
               </ul>
               <div className="mt-4 flex flex-wrap gap-2">
-                {b.status === "Review" && <form action={approvePayrollBatch}><input type="hidden" name="id" value={b.id} /><button className="btn-navy">Finance approves</button></form>}
-                {b.status === "Finance approved" && canPublish && <form action={publishPayrollBatch}><input type="hidden" name="id" value={b.id} /><button className="btn-acc">Administrator publishes</button></form>}
+                {b.status === "Review" && <form action={approvePayrollBatch}><input type="hidden" name="id" value={b.id} /><button className="btn-ink">Finance approves</button></form>}
+                {b.status === "Finance approved" && canPublish && <form action={publishPayrollBatch}><input type="hidden" name="id" value={b.id} /><button className="btn-bronze">Administrator publishes</button></form>}
               </div>
             </section>
           );

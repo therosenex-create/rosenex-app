@@ -52,8 +52,8 @@ export default function SafetyArchiveForm({ jobs, types }: { jobs: { id: string;
       <label className="label">Source system<input name="source_system" className="input" placeholder="drive" /></label>
       <label className="label">Signed file *<input type="file" name="file" required className="input" /></label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
-        <button disabled={busy} className="btn-navy">{busy ? "Saving..." : "Archive form"}</button>
-        {error && <span role="alert" className="font-semibold text-acc">{error}</span>}
+        <button disabled={busy} className="btn-ink">{busy ? "Saving..." : "Archive form"}</button>
+        {error && <span role="alert" className="font-semibold text-bronze">{error}</span>}
       </div>
     </form>
   );
