@@ -13,7 +13,7 @@ import { FinancialChart, Funnel, HoursChart, ProportionBar, Ring, Sparkline } fr
 import Portfolio from "@/components/dashboard/Portfolio";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
-  snapshotTotal, sparkFromMonths, taskProgress,
+  parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, taskProgress,
 } from "@/lib/dashboard";
 import { moneyValue, type FinancialReport } from "@/lib/business";
 
@@ -151,15 +151,22 @@ export default async function Dashboard() {
   const apReport = latestReport(d.reports, "A/P aging");
   const plReport = latestReport(d.reports, "P&L");
   const bsReport = latestReport(d.reports, "Balance Sheet");
-  const arTotal = snapshotTotal(arReport?.snapshot);
-  const unpaidInvoices = d.txns.filter((t) => t.txn_type === "Invoice").reduce((t, r) => t + Math.abs(Number(r.amount) || 0), 0);
-  const receivables = arTotal ?? (d.txns.some((t) => t.txn_type === "Invoice") ? unpaidInvoices : null);
+  const receivablesInfo = receivablesFromReports(arReport?.snapshot, bsReport?.snapshot);
+  const payablesInfo = payablesFromReports(apReport?.snapshot, bsReport?.snapshot);
+  const receivables = receivablesInfo.value;
+  const payables = payablesInfo.value;
+  const pl = parseProfitAndLoss(plReport?.snapshot);
+  const bs = parseBalanceSheet(bsReport?.snapshot);
+  const receivablesHint = receivablesInfo.source === "ar"
+    ? `A/R snapshot${arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}${receivablesInfo.overdueInvoiceCount != null ? ` · ${receivablesInfo.overdueInvoiceCount} overdue` : ""}`
+    : receivablesInfo.source === "balance-sheet"
+      ? "Balance sheet accounts receivable"
+      : "No A/R snapshot yet";
   const openBillBalance = d.bills.reduce((t, b) => t + moneyValue(b.balance), 0);
   const weekHours = hrs(d.week);
   const lastHours = hrs(d.lastWeek);
   const pendingActions = d.corrections.length + d.tasks.length + d.batches.length + d.cases.length;
   const months = buildMonthSeries(d.txns, d.payments, "all");
-  const sparkRevenue = sparkFromMonths(months.slice(-8), "revenue");
   const days = weekDays(weekStart(0));
   const hourDays = hoursByDay(d.week, days, workedMs, dayKey, now);
   const jobStatus = groupCountValue(d.jobs, (j) => j.status || "Unspecified", (j) => Number(j.contract_value ?? 0));
@@ -220,14 +227,14 @@ export default async function Dashboard() {
     d.week.forEach((e) => byPerson.set(e.user_id, (byPerson.get(e.user_id) ?? 0) + workedMs(e, now) / 36e5));
     const accepted = d.reqs.filter((r) => ["Accepted", "Awarded"].includes(r.status));
     return (
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-6">
         {header}
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
           <KpiTile label="Crew hours this week" value={weekHours.toFixed(1)} hint={d.lastWeek.length ? `Last week ${lastHours.toFixed(1)} h` : "No prior period"} href="/office/time" spark={hourDays.map((x) => x.hours)} />
           <KpiTile label="People over 40 h" value={String([...byPerson.values()].filter((h) => h > 40).length)} hint="Current week from time entries" />
           <KpiTile label="Awarded contract value" value={money(contractSum || sumBids(wonBids), 0)} hint={`${contractJobs.length || wonBids.length} recorded contracts`} />
           <KpiTile label="Open bills" value={money(openBillBalance)} hint={`${d.bills.length} open vendor bills`} href="/office/accounting?tab=bills" />
-          <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={arReport ? `A/R snapshot${arReport.as_of ? ` as of ${fmtDate(arReport.as_of)}` : ""}` : d.txns.some((t) => t.txn_type === "Invoice") ? "Invoice rows on the ledger" : "No A/R snapshot yet"} href="/office/accounting?tab=reports" />
+          <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={receivablesHint} href="/office/accounting?tab=reports" />
           <KpiTile label="Accepted portal quotes" value={money(accepted.reduce((t, r) => t + Number(r.quote_amount ?? 0), 0), 0)} hint={`${accepted.length} accepted`} href="/office/requests" />
           <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total jobs`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} />
           <KpiTile label="Pending actions" value={String(pendingActions)} hint="Corrections, tasks, payroll, DIR" />
@@ -262,9 +269,9 @@ export default async function Dashboard() {
     const mine = openLeads.filter((l) => l.assigned_to === profile.id);
     const unassigned = openLeads.filter((l) => !l.assigned_to);
     return (
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-6">
         {header}
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-3 xl:grid-cols-6">
+        <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-3 xl:grid-cols-6">
           <KpiTile label="My open inquiries" value={String(mine.length)} hint="Assigned to you" href="/office/inquiries?owner=me" />
           <KpiTile label="My follow-ups due" value={String(mine.filter((l) => l.follow_up && l.follow_up <= today).length)} hint="Current period" href="/office/inquiries?owner=me&view=action" />
           <KpiTile label="Unassigned inquiries" value={String(unassigned.length)} hint="Need an owner" href="/office/inquiries?owner=none" />
@@ -313,22 +320,22 @@ export default async function Dashboard() {
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {header}
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
-        <KpiTile label="Total contract value" value={money(contractSum || awardedLeadValue || sumBids(wonBids), 0)} hint={`${contractJobs.length} jobs with a contract value · ${wonLeads.length} won inquiries`} href="/office/projects" spark={sparkRevenue} />
+      <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
+        <KpiTile label="Total contract value" value={money(contractSum || awardedLeadValue || sumBids(wonBids), 0)} hint={`${contractJobs.length} jobs with a contract value · ${wonLeads.length} won inquiries`} href="/office/projects" />
         <KpiTile label="Open pipeline value" value={money(pipeline, 0)} hint={`${openLeads.length} open inquiries · ${openBids.length} open bids`} href="/office/inquiries" />
         <KpiTile label="Active bids" value={String(openBids.length + openLeads.filter((l) => l.status === "Quoting").length)} hint={nextDeadline ? `Next deadline ${fmtDate(nextDeadline)}` : "No upcoming deadline on file"} href="/office/bids?show=open" />
         <KpiTile label="Awarded contracts" value={String(wonBids.length + wonLeads.length)} hint={money(contractSum || awardedLeadValue || sumBids(wonBids), 0)} href="/office/bids?show=Awarded" />
         <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total jobs`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} ring={{ value: activeJobs.length, total: d.jobs.length }} />
-        <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={arReport ? `A/R snapshot${arReport.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}` : finance ? (d.txns.some((t) => t.txn_type === "Invoice") ? "Sum of invoice rows" : "No A/R snapshot yet") : "Finance snapshot"} href={finance ? "/office/accounting?tab=reports" : undefined} />
+        <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={finance ? receivablesHint : "Finance snapshot"} href={finance ? "/office/accounting?tab=reports" : undefined} />
         <KpiTile label="Weekly workforce hours" value={weekHours.toFixed(1)} hint={`${staff.length} active crew · ${d.lastWeek.length ? `last week ${lastHours.toFixed(1)} h` : "No prior period"}`} href="/office/time" spark={hourDays.map((x) => x.hours)} />
         <KpiTile label="Pending actions" value={String(pendingActions)} hint={`${d.corrections.length} corrections · ${d.tasks.length} tasks · ${d.batches.length} payroll · ${d.cases.length} DIR`} href="/tasks" />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="card">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-2">
+        <section className="card min-w-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="h-sec">Monthly financial performance</h2>
             {finance && <Link href="/office/accounting?tab=ledger" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Ledger</Link>}
@@ -337,21 +344,21 @@ export default async function Dashboard() {
             {finance ? <FinancialChart series={months} /> : <p className="text-[14px] text-mut">Financial charts are available to finance, executives, and administrators.</p>}
           </div>
         </section>
-        <section className="card">
+        <section className="card min-w-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="h-sec">Project portfolio</h2>
             <Link href="/office/projects" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Projects</Link>
           </div>
           <div className="mt-3"><Portfolio rows={jobStatus} /></div>
         </section>
-        <section className="card">
+        <section className="card min-w-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="h-sec">Bid pipeline funnel</h2>
             <Link href="/office/inquiries?view=all" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Inquiries</Link>
           </div>
           <div className="mt-3"><Funnel rows={funnel} /></div>
         </section>
-        <section className="card">
+        <section className="card min-w-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="h-sec">Workforce utilization</h2>
             <Link href="/office/time" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Crew time</Link>
@@ -361,7 +368,7 @@ export default async function Dashboard() {
         </section>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-3">
         <section className="card xl:col-span-2">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="h-sec">Project command center</h2>
@@ -415,7 +422,7 @@ export default async function Dashboard() {
         </section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <Panel title="Upcoming bid deadlines" href="/office/inquiries">
           {upcomingLeads.slice(0, 5).map(leadRow)}
           {upcomingBids.slice(0, 4).map((b) => { const n = daysTo(b.due_date)!; return (
@@ -439,8 +446,8 @@ export default async function Dashboard() {
 
       <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="card">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+        <section className="card min-w-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="h-sec">Safety records</h2>
             <Link href="/office/safety" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Safety</Link>
@@ -458,10 +465,12 @@ export default async function Dashboard() {
           </div>
           {!finance ? <p className="mt-3 text-[14px] text-mut">Books are limited to finance roles.</p> : (
             <ul className="mt-3 divide-y divide-line text-[13px]">
-              <li className="flex justify-between py-2"><span>P&amp;L snapshot</span><span className="tabular-nums">{snapshotTotal(plReport?.snapshot) != null ? money(snapshotTotal(plReport?.snapshot)!) : plReport ? "Snapshot on file" : "No snapshot"}</span></li>
-              <li className="flex justify-between py-2"><span>Balance sheet</span><span className="tabular-nums">{snapshotTotal(bsReport?.snapshot) != null ? money(snapshotTotal(bsReport?.snapshot)!) : bsReport ? "Snapshot on file" : "No snapshot"}</span></li>
+              <li className="flex justify-between py-2"><span>P&amp;L net income</span><span className="tabular-nums">{pl.netIncome != null ? money(pl.netIncome) : plReport ? "No net income in snapshot" : "No snapshot"}</span></li>
+              <li className="flex justify-between py-2"><span>Balance sheet assets</span><span className="tabular-nums">{bs.totalAssets != null ? money(bs.totalAssets) : bsReport ? "No asset total in snapshot" : "No snapshot"}</span></li>
+              <li className="flex justify-between py-2"><span>Liabilities / equity</span><span className="tabular-nums">{bs.totalLiabilities != null || bs.totalEquity != null ? `${bs.totalLiabilities != null ? money(bs.totalLiabilities) : "—"} / ${bs.totalEquity != null ? money(bs.totalEquity) : "—"}` : "—"}</span></li>
+              <li className="flex justify-between py-2"><span>Cash / working capital</span><span className="tabular-nums">{bs.cash != null || bs.workingCapital != null ? `${bs.cash != null ? money(bs.cash) : "—"} / ${bs.workingCapital != null ? money(bs.workingCapital) : "—"}` : "—"}</span></li>
               <li className="flex justify-between py-2"><span>A/R</span><span className="tabular-nums">{receivables != null ? money(receivables) : "No A/R figure"}</span></li>
-              <li className="flex justify-between py-2"><span>A/P snapshot</span><span className="tabular-nums">{snapshotTotal(apReport?.snapshot) != null ? money(snapshotTotal(apReport?.snapshot)!) : apReport ? "Snapshot on file" : "No snapshot"}</span></li>
+              <li className="flex justify-between py-2"><span>A/P</span><span className="tabular-nums">{payables != null ? money(payables) : "No A/P figure"}</span></li>
               <li className="flex justify-between py-2"><span>Open vendor bills</span><span className="tabular-nums">{money(openBillBalance)}</span></li>
               {d.payments.slice(0, 3).map((p) => <li key={p.id} className="flex justify-between py-2"><span>{p.payment_kind} · {p.direction}</span><span className="tabular-nums">{money(Number(p.amount))}</span></li>)}
               {!aal2 && <li className="py-2 text-mut">Enable two-factor to view payroll and employee compensation.</li>}
@@ -483,7 +492,7 @@ export default async function Dashboard() {
         </section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <Panel title="Inquiries needing action" href="/office/inquiries?view=action">{needAction.slice(0, 8).map(leadRow)}{!needAction.length && <Empty>Nothing new or overdue.</Empty>}</Panel>
         <Panel title="On the clock now" href="/office/time" linkLabel="Crew time">
           {d.open.map((e) => (

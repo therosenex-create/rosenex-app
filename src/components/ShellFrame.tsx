@@ -342,7 +342,7 @@ export default function ShellFrame({
         <div className="flex flex-1 flex-col lg:hidden">{nav(true)}</div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
           <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
             <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-paper-2 md:hidden" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
@@ -418,7 +418,7 @@ export default function ShellFrame({
           </div>
         </header>
 
-        <main className="app-main flex-1 py-6 pb-28 md:pb-8">{children}</main>
+        <main className="app-main min-w-0 flex-1 overflow-x-hidden py-6 pb-28 md:pb-8">{children}</main>
       </div>
 
       {menuOpen && (

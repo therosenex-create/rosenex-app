@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import ShellFrame, { type NavSection, type NoteItem, type PendingItem, type SearchHit } from "@/components/ShellFrame";
 import { ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 
@@ -172,19 +171,17 @@ export default function AppShell({
       ]
     : [];
   return (
-    <Suspense fallback={<div className="app-canvas min-h-full flex-1" />}>
-      <ShellFrame
-        profile={{ role: profile.role, full_name: profile.full_name, email: profile.email, roleLabel, mfa }}
-        unread={unread}
-        sections={sections}
-        office={office}
-        searchHits={searchHits}
-        notes={notes}
-        pending={pending}
-        actions={actions}
-      >
-        {children}
-      </ShellFrame>
-    </Suspense>
+    <ShellFrame
+      profile={{ role: profile.role, full_name: profile.full_name, email: profile.email, roleLabel, mfa }}
+      unread={unread}
+      sections={sections}
+      office={office}
+      searchHits={searchHits}
+      notes={notes}
+      pending={pending}
+      actions={actions}
+    >
+      {children}
+    </ShellFrame>
   );
 }

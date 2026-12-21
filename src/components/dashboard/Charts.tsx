@@ -83,7 +83,7 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
   const empty = shown.every((p) => !p.revenue && !p.expenses && !p.cashIn && !p.cashOut);
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-3 text-[12px] text-mut">
           <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-sm bg-ok" /> Revenue</span>
@@ -100,8 +100,8 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
       {empty ? (
         <p className="mt-8 text-[14px] text-mut">No ledger or payment rows in this range. Current period has no recorded activity yet.</p>
       ) : (
-        <div className="relative mt-3 overflow-x-auto">
-          <svg viewBox={`0 0 ${w} ${h}`} className="h-[220px] w-full min-w-[480px]" role="img" aria-label="Monthly financial performance">
+        <div className="relative mt-3 w-full min-w-0 overflow-x-auto">
+          <svg viewBox={`0 0 ${w} ${h}`} className="h-[220px] w-full max-w-full" role="img" aria-label="Monthly financial performance">
             {[0, 0.5, 1].map((t) => {
               const y = pad.t + innerH - t * innerH;
               return (

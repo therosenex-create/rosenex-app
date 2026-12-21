@@ -29,12 +29,13 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing
   color: #1a1917;
 }
 .app-canvas .card {
+  min-width: 0;
   background: #ffffff;
   border-color: #e5e1d8;
   box-shadow: 0 1px 2px rgba(26, 25, 23, 0.04), 0 8px 24px rgba(26, 25, 23, 0.03);
 }
 .app-canvas .h-page { font-size: clamp(26px, 3vw, 34px); }
-.app-main { @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8; }
+.app-main { @apply mx-auto w-full min-w-0 max-w-[1440px] px-4 sm:px-6 lg:px-8; }
 
 @layer components {
   .wrap { @apply mx-auto w-full max-w-[1180px] px-4 sm:px-6; }

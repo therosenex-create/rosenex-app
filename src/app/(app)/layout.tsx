@@ -1,12 +1,30 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
-import { FINANCE, OFFICE, getSession, isAssignableStaff } from "@/lib/auth";
+import { FINANCE, OFFICE, getSession, homeFor, isAssignableStaff } from "@/lib/auth";
 import type { SearchHit } from "@/components/ShellFrame";
+
+async function requestPath() {
+  const h = await headers();
+  const raw = h.get("next-url") || h.get("x-invoke-path") || h.get("x-url") || "";
+  if (!raw) return "";
+  try {
+    return raw.startsWith("http") ? new URL(raw).pathname : raw.split("?")[0];
+  } catch {
+    return raw.split("?")[0];
+  }
+}
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, profile } = await getSession();
   if (!supabase || !profile) redirect("/login");
   if (!profile.active || profile.access_state === "disabled") redirect("/inactive");
+
+  const path = await requestPath();
+  if (path === "/dashboard") {
+    if (profile.access_state === "former") redirect("/documents");
+    if (!OFFICE.includes(profile.role)) redirect(homeFor(profile.role));
+  }
 
   const office = OFFICE.includes(profile.role) && profile.access_state !== "former";
   const finance = FINANCE.includes(profile.role);

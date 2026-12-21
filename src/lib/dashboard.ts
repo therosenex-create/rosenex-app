@@ -24,49 +24,94 @@ const moneyNum = (v: unknown) => {
   return null;
 };
 
-/** Read a total from a financial_reports snapshot without inventing a figure. */
+function asRecord(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+function numAt(root: unknown, path: string[]): number | null {
+  let cur: unknown = root;
+  for (const key of path) {
+    const obj = asRecord(cur);
+    if (!obj) return null;
+    cur = obj[key];
+  }
+  return moneyNum(cur);
+}
+
+export type ArAging = { total: number | null; overdueInvoiceCount: number | null };
+export type ApAging = { total: number | null; overdueCount: number | null };
+export type ProfitAndLoss = { netIncome: number | null };
+export type BalanceSheet = {
+  totalAssets: number | null;
+  totalLiabilities: number | null;
+  totalEquity: number | null;
+  cash: number | null;
+  workingCapital: number | null;
+  accountsReceivable: number | null;
+  accountsPayable: number | null;
+};
+
+/** Live QBO A/R aging snapshot: snapshot.detail.summary.totalOverdue */
+export function parseArAging(snapshot: unknown): ArAging {
+  return {
+    total: numAt(snapshot, ["detail", "summary", "totalOverdue"]),
+    overdueInvoiceCount: numAt(snapshot, ["detail", "summary", "overdueInvoiceCount"]),
+  };
+}
+
+/** Live QBO A/P aging snapshot: snapshot.detail.summary.totalOwed */
+export function parseApAging(snapshot: unknown): ApAging {
+  return {
+    total: numAt(snapshot, ["detail", "summary", "totalOwed"]),
+    overdueCount: numAt(snapshot, ["detail", "summary", "overdueCount"]),
+  };
+}
+
+/** Live QBO P&L snapshot: snapshot.report.netIncome */
+export function parseProfitAndLoss(snapshot: unknown): ProfitAndLoss {
+  return { netIncome: numAt(snapshot, ["report", "netIncome"]) };
+}
+
+/** Live QBO Balance Sheet snapshot fields used on the executive dashboard. */
+export function parseBalanceSheet(snapshot: unknown): BalanceSheet {
+  return {
+    totalAssets: numAt(snapshot, ["report", "summary", "totalAssets"]),
+    totalLiabilities: numAt(snapshot, ["report", "summary", "totalLiabilities"]),
+    totalEquity: numAt(snapshot, ["report", "summary", "totalEquity"]),
+    cash: numAt(snapshot, ["report", "summary", "assetBreakdown", "cash"]),
+    workingCapital: numAt(snapshot, ["report", "ratios", "workingCapital"]),
+    accountsReceivable: numAt(snapshot, ["report", "summary", "assetBreakdown", "accountsReceivable"]),
+    accountsPayable: numAt(snapshot, ["report", "summary", "liabilityBreakdown", "accountsPayable"]),
+  };
+}
+
+export function receivablesFromReports(arSnapshot: unknown, balanceSheetSnapshot: unknown) {
+  const ar = parseArAging(arSnapshot);
+  if (ar.total != null) return { value: ar.total, source: "ar" as const, overdueInvoiceCount: ar.overdueInvoiceCount };
+  const bs = parseBalanceSheet(balanceSheetSnapshot);
+  if (bs.accountsReceivable != null) return { value: bs.accountsReceivable, source: "balance-sheet" as const, overdueInvoiceCount: null };
+  return { value: null, source: null, overdueInvoiceCount: null };
+}
+
+export function payablesFromReports(apSnapshot: unknown, balanceSheetSnapshot: unknown) {
+  const ap = parseApAging(apSnapshot);
+  if (ap.total != null) return { value: ap.total, source: "ap" as const, overdueCount: ap.overdueCount };
+  const bs = parseBalanceSheet(balanceSheetSnapshot);
+  if (bs.accountsPayable != null) return { value: bs.accountsPayable, source: "balance-sheet" as const, overdueCount: null };
+  return { value: null, source: null, overdueCount: null };
+}
+
+/** @deprecated Prefer the typed QBO parsers. Kept for older snapshot shapes in tests. */
 export function snapshotTotal(snapshot: unknown): number | null {
-  if (snapshot == null) return null;
-  const direct = moneyNum(snapshot);
-  if (direct != null) return direct;
-  if (Array.isArray(snapshot)) {
-    let sum = 0;
-    let found = false;
-    for (const row of snapshot) {
-      const n = snapshotTotal(row);
-      if (n != null) {
-        sum += n;
-        found = true;
-      }
-    }
-    return found ? sum : null;
-  }
-  if (typeof snapshot !== "object") return null;
-  const obj = snapshot as Record<string, unknown>;
-  const preferred = [
-    "total", "Total", "TOTAL", "grand_total", "Grand Total", "total_ar", "ar_total",
-    "total_ap", "ap_total", "amount", "Amount", "balance", "Balance", "net", "net_income",
-    "Net Income", "Net income",
-  ];
-  for (const key of preferred) {
-    if (key in obj) {
-      const n = moneyNum(obj[key]);
-      if (n != null) return n;
-    }
-  }
-  for (const nest of ["totals", "Totals", "summary", "Summary"]) {
-    if (obj[nest] != null) {
-      const n = snapshotTotal(obj[nest]);
-      if (n != null) return n;
-    }
-  }
-  for (const list of ["rows", "lines", "items", "customers", "vendors", "accounts"]) {
-    if (Array.isArray(obj[list])) {
-      const n = snapshotTotal(obj[list]);
-      if (n != null) return n;
-    }
-  }
-  return null;
+  const ar = parseArAging(snapshot).total;
+  if (ar != null) return ar;
+  const ap = parseApAging(snapshot).total;
+  if (ap != null) return ap;
+  const pl = parseProfitAndLoss(snapshot).netIncome;
+  if (pl != null) return pl;
+  const bs = parseBalanceSheet(snapshot);
+  if (bs.totalAssets != null) return bs.totalAssets;
+  return moneyNum(snapshot);
 }
 
 export function monthKey(isoDate: string) {
