@@ -12,7 +12,7 @@ export default function CatalogFileLink({
   const href = catalogUrlFromFields(kind, fields);
   if (!kind || !href) return <>{fallback ?? name}</>;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-steel underline">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">
       {name} <span className="font-normal text-mut">({catalogLabel(kind)})</span>
     </a>
   );
@@ -36,7 +36,7 @@ export function ModuleFileLink({
     return <CatalogFileLink path={path} name={name} fields={fields} fallback={<span className="text-mut">Catalog link missing</span>} />;
   }
   if (signedUrl) {
-    return <a className="mt-2 inline-block font-semibold text-steel underline" href={signedUrl} target="_blank" rel="noopener noreferrer">Open {name}</a>;
+    return <a className="mt-2 inline-block font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4" href={signedUrl} target="_blank" rel="noopener noreferrer">Open {name}</a>;
   }
   return <>{missing}</>;
 }

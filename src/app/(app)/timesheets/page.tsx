@@ -36,7 +36,7 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
       <Flash sp={sp} />
       <div className="mt-5 flex flex-wrap gap-2">{recent.map((w) => {
         const s = (sheets as Timesheet[] | null)?.find((x) => x.week_start === w);
-        return <Link key={w} href={`/timesheets?week=${w}`} className={w === week ? "btn-navy" : "btn"}>{fmtDate(w).replace(/, \d{4}$/, "")}{s ? ` · ${s.status}` : ""}</Link>;
+        return <Link key={w} href={`/timesheets?week=${w}`} className={`tab ${w === week ? "tab-on" : ""}`}>{fmtDate(w).replace(/, \d{4}$/, "")}{s ? ` · ${s.status}` : ""}</Link>;
       })}</div>
 
       <section className="card mt-5">
@@ -46,17 +46,17 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
         </div>
         <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[640px]">
           <thead><tr>{days.map((d) => <th key={d} className="num">{fmtDate(d).replace(/, \d{4}$/, "")}</th>)}<th className="num">Total</th></tr></thead>
-          <tbody><tr>{perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-acc" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}<td className="num font-bold">{total.toFixed(2)}</td></tr></tbody>
+          <tbody><tr>{perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-bronze" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}<td className="num font-bold">{total.toFixed(2)}</td></tr></tbody>
         </table></div>
         <p className="mt-3 text-[15px]">Regular <b>{split.regular.toFixed(2)}</b> · Overtime (1.5x) <b>{split.overtime.toFixed(2)}</b> · Double time <b>{split.double.toFixed(2)}</b></p>
-        {sheet?.review_note && <p className={`mt-3 rounded-lg border px-3 py-2 ${status === "Approved" ? "border-ok/40 text-ok" : "border-acc/40 text-acc"}`}><b>Note from office:</b> {sheet.review_note}</p>}
+        {sheet?.review_note && <p className={`mt-3 rounded-lg border px-3 py-2 ${status === "Approved" ? "border-ok/40 text-ok" : "border-bronze/40 text-bronze"}`}><b>Note from office:</b> {sheet.review_note}</p>}
         {sheet?.submitted_at && <p className="mt-2 text-[13px] text-mut">Submitted {fmtDateTime(sheet.submitted_at)}{sheet.reviewed_at ? ` · reviewed ${fmtDateTime(sheet.reviewed_at)}` : ""}{sheet.locked_at ? ` · payroll locked ${fmtDateTime(sheet.locked_at)}` : ""}</p>}
 
         {canSubmit ? (
           <form action={submitTimesheet} className="mt-4 flex flex-wrap items-end gap-3">
             <input type="hidden" name="week" value={week} />
             <label className="label min-w-[260px] flex-1">Note for your supervisor (optional)<input name="note" maxLength={500} className="input" placeholder="e.g. Worked Saturday on the school job" /></label>
-            <button className="btn-acc">{status === "Rejected" ? "Resubmit week" : "Submit week for approval"}</button>
+            <button className="btn-bronze">{status === "Rejected" ? "Resubmit week" : "Submit week for approval"}</button>
           </form>
         ) : (
           <p className="mt-4 text-[15px] text-mut">{open ? "You're still clocked in this week. Clock out before submitting." : total === 0 ? "No hours this week." : status === "Submitted" ? "Waiting for approval. If your time changes, the week goes back to draft and you'll resubmit it." : status === "Approved" ? "Approved. Finance locks the week after payroll." : status === "Locked" ? "Paid and locked. Ask finance if something needs correcting." : ""}</p>

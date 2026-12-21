@@ -10,7 +10,7 @@ export default function InquiryForm() {
       <div className="card border-ok/40">
         <h2 className="h-sec">Thanks, we got it.</h2>
         <p className="mt-2 text-mut">Rosenex responds within one business day. To share plans and track your bid, create a free portal account.</p>
-        <a href="/login?mode=signup" className="btn-acc mt-4">Create a customer account</a>
+        <a href="/login?mode=signup" className="btn-bronze mt-4">Create a customer account</a>
       </div>
     );
   }
@@ -26,8 +26,8 @@ export default function InquiryForm() {
       </label>
       <label className="label sm:col-span-2">Project description *<textarea name="description" required rows={5} className="input" placeholder="Scope, location, bid date, PlanetBids or bid number" /></label>
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
-      {state.error && <p className="text-sm font-semibold text-acc sm:col-span-2">{state.error}</p>}
-      <div className="sm:col-span-2"><button className="btn-acc" disabled={pending}>{pending ? "Sending…" : "Submit request →"}</button></div>
+      {state.error && <p className="text-sm font-semibold text-bronze sm:col-span-2">{state.error}</p>}
+      <div className="sm:col-span-2"><button className="btn-bronze" disabled={pending}>{pending ? "Sending…" : "Submit request →"}</button></div>
       <p className="text-[13px] text-mut sm:col-span-2">Your details are used only to reply to your request.</p>
     </form>
   );

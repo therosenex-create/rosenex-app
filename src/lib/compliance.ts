@@ -11,9 +11,9 @@ export function daysLeft(expires: string | null) {
 }
 export function expiryLabel(d: number | null) {
   if (d == null) return { text: "No expiry", tone: "text-mut" };
-  if (d < 0) return { text: `Expired ${-d} day${d === -1 ? "" : "s"} ago`, tone: "text-acc font-semibold" };
-  if (d === 0) return { text: "Expires today", tone: "text-acc font-semibold" };
-  if (d <= 30) return { text: `Expires in ${d} days`, tone: "text-acc" };
-  if (d <= 60) return { text: `Expires in ${d} days`, tone: "text-steel" };
+  if (d < 0) return { text: `Expired ${-d} day${d === -1 ? "" : "s"} ago`, tone: "text-bronze font-semibold" };
+  if (d === 0) return { text: "Expires today", tone: "text-bronze font-semibold" };
+  if (d <= 30) return { text: `Expires in ${d} days`, tone: "text-bronze" };
+  if (d <= 60) return { text: `Expires in ${d} days`, tone: "text-bronze-deep" };
   return { text: "Current", tone: "text-ok" };
 }

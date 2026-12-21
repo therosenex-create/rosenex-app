@@ -43,7 +43,7 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount }: {
       </Panel>
       <Panel title="Daily reports today" href="/office/projects">
         {filed.slice(0, 8).map((r) => (
-          <li key={r.id} className="py-2"><Link href={`/projects/${r.project_id}/reports/${r.id}`} className="font-semibold text-steel underline">{name(r.author_id)}</Link><span className="block text-[13px] text-mut">{jobName(r.project_id)} · {r.status ?? "Submitted"}</span></li>
+          <li key={r.id} className="py-2"><Link href={`/projects/${r.project_id}/reports/${r.id}`} className="font-semibold text-bronze-deep underline">{name(r.author_id)}</Link><span className="block text-[13px] text-mut">{jobName(r.project_id)} · {r.status ?? "Submitted"}</span></li>
         ))}
         {!filed.length && <Empty>No reports filed today.</Empty>}
       </Panel>
@@ -53,7 +53,7 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount }: {
       </Panel>
       <Panel title="Photos from the field">
         {(photos.data ?? []).map((f) => (
-          <li key={f.id} className="py-2"><Link href={`/projects/${f.project_id}?tab=files`} className="text-steel underline">{f.name}</Link><span className="block text-[13px] text-mut">{name(f.uploaded_by)} · {jobName(f.project_id)}</span></li>
+          <li key={f.id} className="py-2"><Link href={`/projects/${f.project_id}?tab=files`} className="text-bronze-deep underline">{f.name}</Link><span className="block text-[13px] text-mut">{name(f.uploaded_by)} · {jobName(f.project_id)}</span></li>
         ))}
         {!photos.data?.length && <Empty>No photos uploaded.</Empty>}
       </Panel>
@@ -61,14 +61,14 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount }: {
         <li className="py-2">{openCount} clocked in now</li>
         {missingSheets.slice(0, 8).map((id) => <li key={id} className="py-2">{name(id)} has not submitted this week&apos;s timesheet</li>)}
         {(corrections.data ?? []).map((c) => <li key={c.id} className="py-2">{name(c.user_id)} · {c.kind}</li>)}
-        {(batches.data ?? []).map((b) => <li key={b.id} className="py-2"><Link href="/office/payroll" className="text-steel underline">Payroll {b.doc_type}</Link> · {b.status}{b.pay_date ? ` · ${fmtDate(b.pay_date)}` : ""}</li>)}
-        {lateTasks.slice(0, 5).map((t) => <li key={t.id} className="py-2"><Link href={`/tasks/${t.id}`} className="text-steel underline">{t.title}</Link> <span className="text-mut">late</span></li>)}
+        {(batches.data ?? []).map((b) => <li key={b.id} className="py-2"><Link href="/office/payroll" className="text-bronze-deep underline">Payroll {b.doc_type}</Link> · {b.status}{b.pay_date ? ` · ${fmtDate(b.pay_date)}` : ""}</li>)}
+        {lateTasks.slice(0, 5).map((t) => <li key={t.id} className="py-2"><Link href={`/tasks/${t.id}`} className="text-bronze-deep underline">{t.title}</Link> <span className="text-mut">late</span></li>)}
         {!corrections.data?.length && !batches.data?.length && !lateTasks.length && <Empty>No corrections, payroll batches, or late tasks waiting.</Empty>}
       </Panel>
       <Panel title="Open tasks by project" href="/tasks">
         {jobs.filter((j) => j.active !== false).slice(0, 8).map((j) => {
           const n = tasks.filter((t) => t.project_id === j.id).length;
-          return n ? <li key={j.id} className="flex justify-between py-2"><Link href={`/projects/${j.id}?tab=tasks`} className="text-steel underline">{j.name}</Link><span className="num">{n}</span></li> : null;
+          return n ? <li key={j.id} className="flex justify-between py-2"><Link href={`/projects/${j.id}?tab=tasks`} className="text-bronze-deep underline">{j.name}</Link><span className="num">{n}</span></li> : null;
         })}
       </Panel>
     </div>

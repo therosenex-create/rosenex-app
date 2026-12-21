@@ -53,7 +53,7 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
 
   return (
     <div>
-      <Link href={`/projects/${p.id}`} className="text-sm font-semibold text-steel">← {p.name}</Link>
+      <Link href={`/projects/${p.id}`} className="text-sm font-semibold text-bronze-deep">← {p.name}</Link>
       <h1 className="h-page mt-2">Finance · {p.name}</h1>
       <p className="text-mut">{[p.job_no, p.client].filter(Boolean).join(" · ") || "Add a job number and client on the project overview"}</p>
       <Flash sp={sp} />
@@ -63,7 +63,7 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
         <Kpi label={`Work billed (${pct.toFixed(0)}%)`} value={money(billedWork, 0)} />
         <Kpi label="Retention held" value={money(retentionHeld, 0)} />
         <Kpi label="Paid to date" value={money(paid, 0)} tone="ok" />
-        <Kpi label={margin == null ? "Job cost to date" : `Job cost (margin ${margin.toFixed(0)}%)`} value={money(costTotal, 0)} tone={margin != null && margin < 10 ? "acc" : undefined} />
+        <Kpi label={margin == null ? "Job cost to date" : `Job cost (margin ${margin.toFixed(0)}%)`} value={money(costTotal, 0)} tone={margin != null && margin < 10 ? "bronze" : undefined} />
       </KpiRow>
       <p className="mt-2 text-[13px] text-mut">Open receivable {money(billedToDate - paid, 0)} · Pending change orders {money(pendingCO, 0)} · Labor {laborHours.toFixed(1)} h from the time clock{n(p.budget) ? ` · Budget ${money(n(p.budget), 0)} (${((costTotal / n(p.budget)) * 100).toFixed(0)}% used)` : ""}</p>
 
@@ -79,7 +79,7 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
 
       <section className="mt-8" id="sov">
         <h2 className="h-sec">Schedule of values</h2>
-        {sovList.length > 0 && Math.abs(sovTotal - original) > 0.5 && <p className="mt-1 font-semibold text-acc">Schedule total {money(sovTotal)} doesn&apos;t match the original contract {money(original)}.</p>}
+        {sovList.length > 0 && Math.abs(sovTotal - original) > 0.5 && <p className="mt-1 font-semibold text-bronze">Schedule total {money(sovTotal)} doesn&apos;t match the original contract {money(original)}.</p>}
         <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
           <thead><tr><th className="w-14">Line</th><th>Description</th><th className="num">Scheduled value</th><th className="num">Billed</th><th className="num">% </th><th /></tr></thead>
           <tbody>{sovList.map((x) => { const b = billedByLine(x.id); return (
@@ -98,7 +98,7 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
           <input type="hidden" name="project_id" value={p.id} />
           <label className="label min-w-[260px] flex-1">New line description<input name="description" maxLength={300} className="input" placeholder="e.g. Mobilization, AC grind and overlay 2 in., Striping" /></label>
           <label className="label">Scheduled value ($)<input name="scheduled_value" inputMode="decimal" className="input" /></label>
-          <button className="btn-navy">Add line</button>
+          <button className="btn-ink">Add line</button>
         </form>
       </section>
 
@@ -109,10 +109,10 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
           <tbody>{coList.map((c) => (
             <tr key={c.id}><td className="num">{c.co_no}</td><td><b>{c.title}</b>{c.description && <span className="block text-[13px] text-mut">{c.description}</span>}</td>
               <td className="num">{money(n(c.amount))}</td><td className="num">{c.days_added || "—"}</td>
-              <td><StatusPill status={c.status} />{c.approval_id && <Link href={`/approvals/${c.approval_id}`} className="ml-2 text-[13px] text-steel underline">approval</Link>}</td>
+              <td><StatusPill status={c.status} />{c.approval_id && <Link href={`/approvals/${c.approval_id}`} className="ml-2 text-[13px] text-bronze-deep underline">approval</Link>}</td>
               <td>{["Draft", "Rejected"].includes(c.status) && (
                 <form action={changeOrderAction} className="flex gap-1"><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={c.id} />
-                  <button name="op" value="submit" className="btn-acc min-h-9">{c.status === "Rejected" ? "Resubmit" : "Submit for approval"}</button>
+                  <button name="op" value="submit" className="btn-bronze min-h-9">{c.status === "Rejected" ? "Resubmit" : "Submit for approval"}</button>
                   <button name="op" value="delete" className="btn min-h-9">Delete</button></form>)}</td></tr>
           ))}{!coList.length && <tr><td colSpan={6} className="py-4 text-center text-mut">No change orders.</td></tr>}</tbody></table></div>
         <form action={addChangeOrder} className="mt-3 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_100px_2fr_auto]">
@@ -121,7 +121,7 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
           <label className="label">Amount ($, minus for deduct)<input name="amount" inputMode="decimal" className="input" /></label>
           <label className="label">Days<input name="days_added" inputMode="numeric" className="input" defaultValue="0" /></label>
           <label className="label">Description<input name="description" maxLength={2000} className="input" /></label>
-          <button className="btn-navy">Draft change order</button>
+          <button className="btn-ink">Draft change order</button>
         </form>
         <p className="mt-2 text-[13px] text-mut">Change orders go to an executive through Approvals. Once approved they raise the contract and can be billed.</p>
       </section>
@@ -131,7 +131,7 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
         <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
           <thead><tr><th>No.</th><th>Period to</th><th>Status</th><th className="num">Amount due</th><th className="num">Paid</th><th>Paid on</th></tr></thead>
           <tbody>{appList.map((a) => (
-            <tr key={a.id}><td><Link href={`/projects/${p.id}/finance/pay-apps/${a.id}`} className="font-semibold text-steel underline">#{a.app_no}</Link></td><td>{fmtDate(a.period_to)}</td>
+            <tr key={a.id}><td><Link href={`/projects/${p.id}/finance/pay-apps/${a.id}`} className="font-semibold text-bronze-deep underline">#{a.app_no}</Link></td><td>{fmtDate(a.period_to)}</td>
               <td><StatusPill status={a.status} /></td><td className="num">{a.amount_due != null ? money(n(a.amount_due)) : "—"}</td>
               <td className="num">{a.paid_amount != null ? money(n(a.paid_amount)) : "—"}</td><td>{fmtDate(a.paid_at)}</td></tr>
           ))}{!appList.length && <tr><td colSpan={6} className="py-4 text-center text-mut">No pay applications yet.</td></tr>}</tbody></table></div>
@@ -140,7 +140,7 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
             <input type="hidden" name="project_id" value={p.id} />
             <label className="label">Period to<input type="date" name="period_to" className="input" defaultValue={new Date().toISOString().slice(0, 10)} /></label>
             <label className="label">Retention %<input name="retention_pct" className="input w-24" defaultValue={appList.at(-1)?.retention_pct ?? 5} inputMode="decimal" /></label>
-            <button className="btn-navy" disabled={!sovList.length}>Start pay application #{(appList.at(-1)?.app_no ?? 0) + 1}</button>
+            <button className="btn-ink" disabled={!sovList.length}>Start pay application #{(appList.at(-1)?.app_no ?? 0) + 1}</button>
             {!sovList.length && <span className="text-[13px] text-mut">Add the schedule of values first.</span>}
           </form>
         )}
@@ -158,7 +158,7 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
           <label className="label">Description<input name="description" maxLength={500} className="input" placeholder="e.g. 42 tons PG 64-10 AC" /></label>
           <label className="label">Invoice #<input name="invoice_no" maxLength={60} className="input" /></label>
           <label className="label">Amount ($)<input name="amount" inputMode="decimal" className="input" /></label>
-          <button className="btn-navy">Add cost</button>
+          <button className="btn-ink">Add cost</button>
         </form>
         <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
           <thead><tr><th>Date</th><th>Category</th><th>Vendor</th><th>Description</th><th>Invoice</th><th className="num">Amount</th><th /></tr></thead>

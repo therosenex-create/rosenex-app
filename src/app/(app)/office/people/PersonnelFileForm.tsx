@@ -55,8 +55,8 @@ export default function PersonnelFileForm({ ownerId }: { ownerId: string }) {
       <label className="label">Expires<input type="date" name="expires_on" className="input" /></label>
       <label className="label sm:col-span-2">File (PDF or photo)<input type="file" name="file" required accept="application/pdf,image/*" className="input" /></label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <button disabled={busy} className="btn-navy">{busy ? "Filing..." : "File document"}</button>
-        {error && <span role="alert" className="font-semibold text-acc">{error}</span>}
+        <button disabled={busy} className="btn-ink">{busy ? "Filing..." : "File document"}</button>
+        {error && <span role="alert" className="font-semibold text-bronze">{error}</span>}
       </div>
     </form>
   );

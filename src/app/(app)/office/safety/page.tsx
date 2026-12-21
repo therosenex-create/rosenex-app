@@ -57,16 +57,16 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
       <p className="mt-1 text-mut">Incident, training, and inspection registers, plus historical signed forms. Live toolbox talks and safety forms still require a signature in the app and are listed below.</p>
       <Flash sp={sp} />
       <KpiRow>
-        <Kpi label="Open incidents" value={String(incidentRows.filter((i) => i.status !== "Closed").length)} tone={incidentRows.some((i) => i.status === "Open") ? "acc" : undefined} />
+        <Kpi label="Open incidents" value={String(incidentRows.filter((i) => i.status !== "Closed").length)} tone={incidentRows.some((i) => i.status === "Open") ? "bronze" : undefined} />
         <Kpi label="Training records" value={String(trainingRows.length)} />
         <Kpi label="Inspections" value={String(inspectionRows.length)} />
         <Kpi label="Archived signed forms" value={String(archiveRows.length)} />
         <Kpi label="Live safety forms" value={String(liveForms?.length ?? 0)} />
         <Kpi label="Recent toolbox talks" value={String(talks?.length ?? 0)} />
       </KpiRow>
-      <div className="mt-6 flex flex-wrap gap-1">
+      <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
         {TABS.map(([id, label]) => (
-          <Link key={id} href={`/office/safety?tab=${id}`} className={tab === id ? "btn-navy" : "btn"}>{label}</Link>
+          <Link key={id} href={`/office/safety?tab=${id}`} className={`tab ${tab === id ? "tab-on" : ""}`}>{label}</Link>
         ))}
       </div>
       <form className="mt-4 flex flex-wrap items-end gap-2">
@@ -87,12 +87,12 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
             <label className="label">Employee<select name="employee_id" className="input"><option value="">None</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
             <label className="label sm:col-span-2 lg:col-span-4">What happened *<textarea name="description" required rows={3} className="input" /></label>
             <label className="label sm:col-span-2 lg:col-span-4">Corrective action<textarea name="corrective_action" rows={2} className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save incident</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save incident</button></div>
           </form>
           <div className="mt-4 space-y-3">{shownIncidents.map((r) => (
             <article key={r.id} className="card">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <b className="text-navy">{r.incident_type}</b>
+                <b className="text-ink">{r.incident_type}</b>
                 <span className="text-[13px] text-mut">{fmtDate(r.incident_date)} · {r.severity} · {r.status}</span>
               </div>
               <p className="mt-1 text-[15px]">{r.description}</p>
@@ -114,7 +114,7 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
             <label className="label">Completed *<input type="date" name="completed_on" required className="input" /></label>
             <label className="label">Expires<input type="date" name="expires_on" className="input" /></label>
             <label className="label lg:col-span-2">Notes<input name="notes" className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save training</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save training</button></div>
           </form>
           <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[760px]">
             <thead><tr><th>Employee</th><th>Course</th><th>Completed</th><th>Expires</th><th>File</th></tr></thead>
@@ -137,12 +137,12 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
             <label className="label">Inspector<input name="inspector" className="input" /></label>
             <label className="label">Project<select name="project_id" className="input"><option value="">None</option>{(jobs ?? []).map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>
             <label className="label sm:col-span-2 lg:col-span-3">Findings<textarea name="findings" rows={2} className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save inspection</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save inspection</button></div>
           </form>
           <div className="mt-4 space-y-3">{shownInspections.map((r) => (
             <article key={r.id} className="card">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <b className="text-navy">{r.inspection_type}</b>
+                <b className="text-ink">{r.inspection_type}</b>
                 <span className="text-[13px] text-mut">{fmtDate(r.inspection_date)} · {r.result} · {jobName(r.project_id)}</span>
               </div>
               <p className="mt-1 text-[15px]">{r.findings ?? "No findings recorded"}{r.inspector ? ` · ${r.inspector}` : ""}</p>
@@ -159,7 +159,7 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
           <div className="mt-4 space-y-3">{shownArchive.map((r) => (
             <article key={r.id} className="card">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <b className="text-navy">{r.form_type}</b>
+                <b className="text-ink">{r.form_type}</b>
                 <span className="text-[13px] text-mut">{fmtDate(r.form_date)} · {jobName(r.project_id)}</span>
               </div>
               <p className="mt-1 text-[15px]">{r.description ?? r.file_name}</p>

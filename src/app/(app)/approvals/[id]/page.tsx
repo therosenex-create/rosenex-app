@@ -26,7 +26,7 @@ export default async function ApprovalDetail({ params, searchParams }: PageProps
 
   return (
     <div className="max-w-3xl">
-      <Link href="/approvals" className="text-sm font-semibold text-steel underline">← Approvals</Link>
+      <Link href="/approvals" className="text-sm font-semibold text-bronze-deep underline">← Approvals</Link>
       <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{a.title}</h1><StatusPill status={a.status} /></div>
       <Flash sp={sp} />
       <dl className="card mt-5 grid gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -34,7 +34,7 @@ export default async function ApprovalDetail({ params, searchParams }: PageProps
         <div><dt className="text-[13px] text-mut">Requested by</dt><dd className="font-semibold">{name(a.requested_by)} · {fmtDateTime(a.created_at)}</dd></div>
         {a.amount != null && <div><dt className="text-[13px] text-mut">Amount</dt><dd className="font-semibold">{money(Number(a.amount))}</dd></div>}
         {a.start_date && <div><dt className="text-[13px] text-mut">Dates</dt><dd className="font-semibold">{fmtDate(a.start_date)}{a.end_date && a.end_date !== a.start_date ? ` to ${fmtDate(a.end_date)}` : ""}</dd></div>}
-        {project && <div><dt className="text-[13px] text-mut">Project</dt><dd><Link href={`/projects/${project.id}`} className="font-semibold text-steel underline">{project.name}</Link></dd></div>}
+        {project && <div><dt className="text-[13px] text-mut">Project</dt><dd><Link href={`/projects/${project.id}`} className="font-semibold text-bronze-deep underline">{project.name}</Link></dd></div>}
         <div><dt className="text-[13px] text-mut">Who can approve</dt><dd className="font-semibold">{roles.map((r) => ROLE_LABEL[r]).join(", ")}</dd></div>
         {a.details && <div className="sm:col-span-2"><dt className="text-[13px] text-mut">Details</dt><dd className="whitespace-pre-wrap">{a.details}</dd></div>}
         {a.decided_at && a.status !== "Cancelled" && <div className="sm:col-span-2"><dt className="text-[13px] text-mut">Decision</dt><dd><b>{a.status}</b> by {name(a.decided_by)} · {fmtDateTime(a.decided_at)}{a.decision_note ? `: ${a.decision_note}` : ""}</dd></div>}
@@ -44,7 +44,7 @@ export default async function ApprovalDetail({ params, searchParams }: PageProps
         <form action={decideApproval} className="card mt-5 space-y-3">
           <input type="hidden" name="id" value={a.id} />
           <label className="label">Note (required to reject)<textarea name="note" rows={2} maxLength={1000} className="input" /></label>
-          <div className="flex gap-2"><button name="decision" value="approve" className="btn-acc">Approve</button><button name="decision" value="reject" className="btn">Reject</button></div>
+          <div className="flex gap-2"><button name="decision" value="approve" className="btn-bronze">Approve</button><button name="decision" value="reject" className="btn">Reject</button></div>
         </form>
       )}
       {a.status === "Pending" && mine && (

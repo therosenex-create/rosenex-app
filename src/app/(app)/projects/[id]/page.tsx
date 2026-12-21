@@ -44,12 +44,12 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
   return (
     <div>
-      {office ? <Link href="/office/projects" className="text-sm font-semibold text-steel">← Projects</Link> : <Link href="/crew" className="text-sm font-semibold text-steel">← My work</Link>}
-      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{office && <Link href={`/projects/${p.id}/finance`} className="btn-navy ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
+      {office ? <Link href="/office/projects" className="text-sm font-semibold text-bronze-deep">← Projects</Link> : <Link href="/crew" className="text-sm font-semibold text-bronze-deep">← My work</Link>}
+      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{office && <Link href={`/projects/${p.id}/finance`} className="btn-ink ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
       <p className="text-mut">{[p.job_no, p.client, p.location].filter(Boolean).join(" · ") || "No details yet"}</p>
       <nav className="mt-5 flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map(([k, label]) => (
-          <Link key={k} href={`/projects/${p.id}?tab=${k}`} className={`whitespace-nowrap border-b-2 px-4 py-2 font-semibold ${tab === k ? "border-acc text-navy" : "border-transparent text-mut hover:text-navy"}`}>
+          <Link key={k} href={`/projects/${p.id}?tab=${k}`} className={`whitespace-nowrap border-b-2 px-4 py-2 font-semibold ${tab === k ? "border-bronze text-ink" : "border-transparent text-mut hover:text-ink"}`}>
             {label}{k === "tasks" ? ` (${taskList.filter((t) => t.status !== "Done").length})` : k === "files" ? ` (${fileList.length})` : k === "reports" ? ` (${reportList.length})` : ""}
           </Link>))}
       </nav>
@@ -67,12 +67,12 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
                 <div><div className="label">Labor hours logged</div>{laborHours.toFixed(1)} h</div>
               </>}
               <div className="sm:col-span-3"><div className="label">Scope</div><p className="whitespace-pre-wrap">{p.description || "—"}</p></div>
-              {p.bid_id && office && <div className="sm:col-span-3"><Link href={`/office/bids/${p.bid_id}`} className="text-steel underline">Open the original bid</Link></div>}
+              {p.bid_id && office && <div className="sm:col-span-3"><Link href={`/office/bids/${p.bid_id}`} className="text-bronze-deep underline">Open the original bid</Link></div>}
             </section>
             <section className="card">
-              <div className="flex items-baseline justify-between"><h2 className="h-sec">Latest daily reports</h2><Link href={`/projects/${p.id}/reports/new`} className="btn-acc">New daily report</Link></div>
+              <div className="flex items-baseline justify-between"><h2 className="h-sec">Latest daily reports</h2><Link href={`/projects/${p.id}/reports/new`} className="btn-bronze">New daily report</Link></div>
               <ul className="mt-3 divide-y divide-line">{reportList.slice(0, 5).map((r) => (
-                <li key={r.id} className="py-2"><Link href={`/projects/${p.id}/reports/${r.id}`} className="font-semibold text-steel underline">{fmtDate(r.report_date)}</Link> <span className="text-mut">· {name(r.author_id)}{r.crew_count != null ? ` · crew ${r.crew_count}` : ""}</span><p className="line-clamp-2 text-[15px]">{r.work_performed}</p></li>))}
+                <li key={r.id} className="py-2"><Link href={`/projects/${p.id}/reports/${r.id}`} className="font-semibold text-bronze-deep underline">{fmtDate(r.report_date)}</Link> <span className="text-mut">· {name(r.author_id)}{r.crew_count != null ? ` · crew ${r.crew_count}` : ""}</span><p className="line-clamp-2 text-[15px]">{r.work_performed}</p></li>))}
                 {!reportList.length && <li className="py-2 text-mut">No daily reports yet.</li>}</ul>
             </section>
           </div>
@@ -95,11 +95,11 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               </div>
               <label className="label">Scope<textarea name="description" rows={4} defaultValue={p.description ?? ""} className="input" /></label>
               <label className="flex items-center gap-2"><input type="checkbox" name="prevailing_wage" defaultChecked={p.prevailing_wage} className="h-5 w-5" /> Prevailing wage</label>
-              <button className="btn-navy">Save project</button>
+              <button className="btn-ink">Save project</button>
             </form>
           ) : (
             <section className="card content-start"><h2 className="h-sec">My tasks here</h2>
-              <ul className="mt-2 divide-y divide-line">{taskList.filter((t) => t.assignee_id === profile.id && t.status !== "Done").map((t) => <li key={t.id} className="py-2"><Link href={`/tasks/${t.id}`} className="text-steel underline">{t.title}</Link> <span className="text-[13px] text-mut">{t.due_date ? `due ${fmtDate(t.due_date)}` : ""}</span></li>)}
+              <ul className="mt-2 divide-y divide-line">{taskList.filter((t) => t.assignee_id === profile.id && t.status !== "Done").map((t) => <li key={t.id} className="py-2"><Link href={`/tasks/${t.id}`} className="text-bronze-deep underline">{t.title}</Link> <span className="text-[13px] text-mut">{t.due_date ? `due ${fmtDate(t.due_date)}` : ""}</span></li>)}
                 {!taskList.some((t) => t.assignee_id === profile.id && t.status !== "Done") && <li className="py-2 text-mut">Nothing assigned to you.</li>}</ul>
             </section>
           )}
@@ -114,16 +114,16 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <label className="label">Assign to<select name="assignee_id" className="input" defaultValue=""><option value="">Unassigned</option>{assignable.filter((x) => office || teamIds.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
             <label className="label">Due<input type="date" name="due_date" className="input" /></label>
             <label className="label">Priority<select name="priority" defaultValue="Normal" className="input">{["Low", "Normal", "High", "Urgent"].map((x) => <option key={x}>{x}</option>)}</select></label>
-            <button className="btn-acc">Add task</button>
+            <button className="btn-bronze">Add task</button>
             <label className="label sm:col-span-2 lg:col-span-5">Details (optional)<input name="description" className="input" /></label>
           </form>
           <div className="overflow-x-auto"><table className="tbl min-w-[820px]">
             <thead><tr><th>Task</th><th>Assigned to</th><th>Due</th><th>Priority</th><th>Status</th></tr></thead>
             <tbody>{taskList.map((t) => (
               <tr key={t.id} className={t.status === "Done" ? "opacity-60" : ""}>
-                <td><Link href={`/tasks/${t.id}`} className="font-semibold text-steel underline">{t.title}</Link></td>
+                <td><Link href={`/tasks/${t.id}`} className="font-semibold text-bronze-deep underline">{t.title}</Link></td>
                 <td>{name(t.assignee_id)}</td>
-                <td className={`whitespace-nowrap ${t.due_date && t.due_date < today && t.status !== "Done" ? "font-semibold text-acc" : ""}`}>{fmtDate(t.due_date)}</td>
+                <td className={`whitespace-nowrap ${t.due_date && t.due_date < today && t.status !== "Done" ? "font-semibold text-bronze" : ""}`}>{fmtDate(t.due_date)}</td>
                 <td><StatusPill status={t.priority} /></td>
                 <td><form action={setTaskStatus} className="flex gap-2"><input type="hidden" name="id" value={t.id} /><select name="status" defaultValue={t.status} className="input min-h-9 w-auto py-1">{TASK_STATUSES.map((x) => <option key={x}>{x}</option>)}</select><button className="btn min-h-9">Set</button></form></td>
               </tr>))}
@@ -134,11 +134,11 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "reports" && (
         <div className="mt-6">
-          <Link href={`/projects/${p.id}/reports/new`} className="btn-acc">New daily report</Link>
+          <Link href={`/projects/${p.id}/reports/new`} className="btn-bronze">New daily report</Link>
           <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[760px]">
             <thead><tr><th>Date</th><th>By</th><th className="num">Crew</th><th className="num">Hours</th><th>Work performed</th></tr></thead>
             <tbody>{reportList.map((r) => (
-              <tr key={r.id}><td className="whitespace-nowrap"><Link href={`/projects/${p.id}/reports/${r.id}`} className="font-semibold text-steel underline">{fmtDate(r.report_date)}</Link></td><td>{name(r.author_id)}</td><td className="num">{r.crew_count ?? "—"}</td><td className="num">{r.crew_hours ?? "—"}</td><td className="max-w-md truncate">{r.work_performed}</td></tr>))}
+              <tr key={r.id}><td className="whitespace-nowrap"><Link href={`/projects/${p.id}/reports/${r.id}`} className="font-semibold text-bronze-deep underline">{fmtDate(r.report_date)}</Link></td><td>{name(r.author_id)}</td><td className="num">{r.crew_count ?? "—"}</td><td className="num">{r.crew_hours ?? "—"}</td><td className="max-w-md truncate">{r.work_performed}</td></tr>))}
               {!reportList.length && <tr><td colSpan={5} className="py-6 text-center text-mut">No daily reports yet.</td></tr>}</tbody>
           </table></div>
         </div>
@@ -151,10 +151,10 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <thead><tr><th>File</th><th>Category</th><th>Uploaded</th><th>By</th><th className="num">Size</th><th></th></tr></thead>
             <tbody>{fileList.map((f) => { const catalog = catalogKindFromPath(f.path); const u = catalog ? null : url(f.path); return (
               <tr key={f.id}>
-                <td className="break-all">{catalog ? <CatalogFileLink path={f.path} name={f.name} fields={[f.description]} /> : u ? <a href={u} target="_blank" rel="noopener noreferrer" className="font-semibold text-steel underline">{f.name}</a> : f.name}{f.daily_report_id && <Link href={`/projects/${p.id}/reports/${f.daily_report_id}`} className="ml-2 text-[13px] text-mut underline">daily report</Link>}</td>
+                <td className="break-all">{catalog ? <CatalogFileLink path={f.path} name={f.name} fields={[f.description]} /> : u ? <a href={u} target="_blank" rel="noopener noreferrer" className="font-semibold text-bronze-deep underline">{f.name}</a> : f.name}{f.daily_report_id && <Link href={`/projects/${p.id}/reports/${f.daily_report_id}`} className="ml-2 text-[13px] text-mut underline">daily report</Link>}</td>
                 <td>{f.category}</td><td className="whitespace-nowrap">{fmtDateTime(f.created_at)}</td><td>{name(f.uploaded_by)}</td>
                 <td className="num">{f.size ? `${(f.size / 1048576).toFixed(1)} MB` : "—"}</td>
-                <td>{(office || f.uploaded_by === profile.id) && <form action={deleteFile}><input type="hidden" name="id" value={f.id} /><button className="text-sm text-mut underline hover:text-acc">Delete</button></form>}</td>
+                <td>{(office || f.uploaded_by === profile.id) && <form action={deleteFile}><input type="hidden" name="id" value={f.id} /><button className="text-sm text-mut underline hover:text-bronze">Delete</button></form>}</td>
               </tr>); })}
               {!fileList.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No files yet. Upload plans, specs, the contract, submittals and photos here.</td></tr>}</tbody>
           </table></div>
@@ -171,7 +171,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               {(members ?? []).map((m) => (
                 <li key={m.user_id} className="flex items-center justify-between gap-3 py-2">
                   <span><b>{name(m.user_id)}</b> <span className="text-mut">· {m.role} · {ROLE_LABEL[(staff?.find((x) => x.id === m.user_id)?.role ?? "employee") as Role]}</span></span>
-                  {canManageTeam && <form action={removeMember}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="user_id" value={m.user_id} /><button className="text-sm text-mut underline hover:text-acc">Remove</button></form>}
+                  {canManageTeam && <form action={removeMember}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="user_id" value={m.user_id} /><button className="text-sm text-mut underline hover:text-bronze">Remove</button></form>}
                 </li>))}
               {!members?.length && <li className="py-2 text-mut">No crew assigned yet. Crew members see this project, its tasks, reports and files.</li>}
             </ul>
@@ -182,7 +182,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <input type="hidden" name="project_id" value={p.id} />
               <label className="label">Person<select name="user_id" required className="input" defaultValue="">{[<option key="" value="" disabled>Select…</option>, ...assignable.filter((x) => !teamIds.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)]}</select></label>
               <label className="label">Role on project<select name="role" defaultValue="Crew" className="input">{MEMBER_ROLES.map((r) => <option key={r}>{r}</option>)}</select></label>
-              <button className="btn-navy">Add</button>
+              <button className="btn-ink">Add</button>
               <p className="text-[13px] text-mut">They get a notification and can open the project from their dashboard.</p>
             </form>
           )}

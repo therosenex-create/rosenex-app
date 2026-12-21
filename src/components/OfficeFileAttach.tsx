@@ -32,7 +32,7 @@ export default function OfficeFileAttach({
     <form onSubmit={submit} className="mt-2 flex flex-wrap items-end gap-2">
       <label className="label">Attach file<input type="file" name="file" required className="input" /></label>
       <button disabled={busy} className="btn min-h-9">{busy ? "Uploading..." : "Upload"}</button>
-      {error && <span role="alert" className="text-sm font-semibold text-acc">{error}</span>}
+      {error && <span role="alert" className="text-sm font-semibold text-bronze">{error}</span>}
     </form>
   );
 }

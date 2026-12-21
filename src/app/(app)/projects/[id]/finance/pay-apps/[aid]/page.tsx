@@ -52,7 +52,7 @@ export default async function PayAppPage({ params, searchParams }: PageProps<"/p
 
   return (
     <div>
-      <div className="print:hidden"><Link href={`/projects/${p.id}/finance#payapps`} className="text-sm font-semibold text-steel">← Finance · {p.name}</Link></div>
+      <div className="print:hidden"><Link href={`/projects/${p.id}/finance#payapps`} className="text-sm font-semibold text-bronze-deep">← Finance · {p.name}</Link></div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3"><h1 className="h-page">Pay application #{a.app_no}</h1><StatusPill status={a.status} /></div>
         <PrintButton />
@@ -63,7 +63,7 @@ export default async function PayAppPage({ params, searchParams }: PageProps<"/p
       <section className="card mt-5">
         <h2 className="h-sec">Application summary</h2>
         <table className="mt-3 w-full max-w-xl text-[15px]"><tbody>{g702.map(([k, v]) => (
-          <tr key={k} className={k.startsWith("8.") ? "font-bold text-navy" : ""}><td className="py-1">{k}</td><td className="num py-1">{money(n(v))}</td></tr>))}</tbody></table>
+          <tr key={k} className={k.startsWith("8.") ? "font-bold text-ink" : ""}><td className="py-1">{k}</td><td className="num py-1">{money(n(v))}</td></tr>))}</tbody></table>
         {a.submitted_at && <p className="mt-3 text-[13px] text-mut">Submitted {fmtDateTime(a.submitted_at)}{a.approved_at ? ` · approved ${fmtDateTime(a.approved_at)}` : ""}{a.paid_at ? ` · paid ${money(n(a.paid_amount))} on ${fmtDate(a.paid_at)}${a.payment_ref ? ` (ref ${a.payment_ref})` : ""}` : ""}</p>}
       </section>
 
@@ -84,7 +84,7 @@ export default async function PayAppPage({ params, searchParams }: PageProps<"/p
             <label className="label">Period to<input type="date" name="period_to" defaultValue={a.period_to} className="input" /></label>
             <label className="label">Retention %<input name="retention_pct" defaultValue={a.retention_pct} inputMode="decimal" className="input w-24" /></label>
             <label className="label min-w-[240px] flex-1">Notes<input name="notes" defaultValue={a.notes ?? ""} maxLength={1000} className="input" /></label>
-            <button className="btn-navy">Save amounts</button>
+            <button className="btn-ink">Save amounts</button>
           </div>
         )}
       </form>
@@ -92,11 +92,11 @@ export default async function PayAppPage({ params, searchParams }: PageProps<"/p
 
       <div className="mt-6 flex flex-wrap gap-3 print:hidden">
         {draft && <>
-          <form action={advancePayApp}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="pay_app_id" value={a.id} /><button name="to" value="Submitted" className="btn-acc">Submit to owner ({money(n(t?.current_due))} due)</button></form>
+          <form action={advancePayApp}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="pay_app_id" value={a.id} /><button name="to" value="Submitted" className="btn-bronze">Submit to owner ({money(n(t?.current_due))} due)</button></form>
           <form action={advancePayApp}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="pay_app_id" value={a.id} /><label className="mr-2 text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button name="to" value="delete" className="btn">Delete draft</button></form>
         </>}
         {a.status === "Submitted" && isFinance && <>
-          <form action={advancePayApp}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="pay_app_id" value={a.id} /><button name="to" value="Approved" className="btn-navy">Owner approved</button></form>
+          <form action={advancePayApp}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="pay_app_id" value={a.id} /><button name="to" value="Approved" className="btn-ink">Owner approved</button></form>
           <form action={advancePayApp}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="pay_app_id" value={a.id} /><button name="to" value="Draft" className="btn">Reopen as draft</button></form>
         </>}
         {["Submitted", "Approved"].includes(a.status) && isFinance && (
@@ -105,7 +105,7 @@ export default async function PayAppPage({ params, searchParams }: PageProps<"/p
             <label className="label">Amount received ($)<input name="paid_amount" defaultValue={a.amount_due ?? ""} inputMode="decimal" className="input" required /></label>
             <label className="label">Date<input type="date" name="paid_at" defaultValue={new Date().toISOString().slice(0, 10)} className="input" /></label>
             <label className="label">Check / ref #<input name="payment_ref" maxLength={60} className="input" /></label>
-            <button name="to" value="Paid" className="btn-acc">Record payment</button>
+            <button name="to" value="Paid" className="btn-bronze">Record payment</button>
           </form>
         )}
         {!draft && !isFinance && a.status !== "Paid" && <p className="text-mut">Finance records owner approval and payment.</p>}

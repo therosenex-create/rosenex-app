@@ -17,14 +17,14 @@ export default async function Notifications() {
       </div>
       <ul className="mt-6 space-y-2">
         {list.map((n) => (
-          <li key={n.id} className={`card flex flex-wrap items-start justify-between gap-3 p-4 ${n.read_at ? "opacity-70" : "border-l-4 border-l-acc"}`}>
+          <li key={n.id} className={`card flex flex-wrap items-start justify-between gap-3 p-4 ${n.read_at ? "opacity-70" : "border-l-4 border-l-bronze"}`}>
             <div className="min-w-0 flex-1">
-              <b className="text-navy">{n.title}</b>
+              <b className="text-ink">{n.title}</b>
               {n.body && <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[15px]">{n.body}</p>}
               <p className="mt-1 text-[13px] text-mut">{fmtDateTime(n.created_at)}</p>
             </div>
             <div className="flex gap-2">
-              {n.link && <form action={openNotification}><input type="hidden" name="id" value={n.id} /><button className="btn-navy">Open</button></form>}
+              {n.link && <form action={openNotification}><input type="hidden" name="id" value={n.id} /><button className="btn-ink">Open</button></form>}
               {!n.read_at && <form action={markRead}><input type="hidden" name="id" value={n.id} /><button className="btn">Mark read</button></form>}
             </div>
           </li>

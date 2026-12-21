@@ -54,12 +54,12 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
       <KpiRow>
         <Kpi label="Registrations" value={String(registrations.length)} />
         <Kpi label="eCPR rows" value={String(submissions.length)} />
-        <Kpi label="Open cases" value={String(caseRows.filter((c) => !["Closed", "Settled"].includes(c.status)).length)} tone={caseRows.some((c) => c.status === "Open") ? "acc" : undefined} />
+        <Kpi label="Open cases" value={String(caseRows.filter((c) => !["Closed", "Settled"].includes(c.status)).length)} tone={caseRows.some((c) => c.status === "Open") ? "bronze" : undefined} />
         <Kpi label="Compliance DIR files" value={String(companyDir.length)} />
       </KpiRow>
-      <div className="mt-6 flex flex-wrap gap-1">
+      <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
         {TABS.map(([id, label]) => (
-          <Link key={id} href={`/office/dir?tab=${id}`} className={tab === id ? "btn-navy" : "btn"}>{label}</Link>
+          <Link key={id} href={`/office/dir?tab=${id}`} className={`tab ${tab === id ? "tab-on" : ""}`}>{label}</Link>
         ))}
       </div>
       <form className="mt-4 flex flex-wrap items-end gap-2">
@@ -83,14 +83,14 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
             <label className="label lg:col-span-2">Notes<input name="notes" className="input" /></label>
             <label className="label">Source system<input name="source_system" className="input" /></label>
             <label className="label">Source id<input name="source_id" className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save registration</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save registration</button></div>
           </form>
           <div className="mt-4 space-y-3">{shownRegs.map((r) => {
             const exp = expiryLabel(daysLeft(r.expires_on));
             return (
               <article key={r.id} className="card">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <b className="text-navy">{r.registration_no}</b>
+                  <b className="text-ink">{r.registration_no}</b>
                   <span className={exp.tone}>{r.status}{r.expires_on ? ` · ${exp.text} · ${fmtDate(r.expires_on)}` : ""}</span>
                 </div>
                 <p className="mt-1 text-[15px]">{r.legal_name ?? "Rosenex"}{r.notes ? ` · ${r.notes}` : ""}</p>
@@ -123,7 +123,7 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
             <label className="label lg:col-span-2">Notes<input name="notes" className="input" /></label>
             <label className="label">Source system<input name="source_system" className="input" /></label>
             <label className="label">Source id<input name="source_id" className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save submission</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save submission</button></div>
           </form>
           <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[860px]">
             <thead><tr><th>Week ending</th><th>Project</th><th>Status</th><th>Confirmation</th><th>Filing</th><th>File</th></tr></thead>
@@ -150,12 +150,12 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
             <label className="label lg:col-span-2">Summary<textarea name="summary" rows={2} className="input" /></label>
             <label className="label">Source system<input name="source_system" className="input" /></label>
             <label className="label">Source id<input name="source_id" className="input" /></label>
-            <div className="flex items-end"><button className="btn-navy">Save case</button></div>
+            <div className="flex items-end"><button className="btn-ink">Save case</button></div>
           </form>
           <div className="mt-4 space-y-3">{shownCases.map((c) => (
             <article key={c.id} className="card">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <b className="text-navy">{c.case_number}</b>
+                <b className="text-ink">{c.case_number}</b>
                 <span className="text-[13px] text-mut">{c.agency} · {c.status} · {jobName(c.project_id)}</span>
               </div>
               <p className="mt-1 text-[15px]">{c.summary ?? "No summary"} </p>

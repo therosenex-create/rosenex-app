@@ -32,36 +32,36 @@ export default async function Crew() {
   return (
     <div>
       <h1 className="h-page">My work</h1>
-      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Clock in at the job, take breaks, clock out when you leave. <Link href="/documents" className="font-semibold text-steel underline">Pay, tax, and your own documents</Link> are on My documents.</p>
+      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Clock in at the job, take breaks, clock out when you leave. <Link href="/documents" className="font-semibold text-bronze-deep underline">Pay, tax, and your own documents</Link> are on My documents.</p>
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <TimeClock shift={shift} jobs={jobs ?? []} />
         <section className="card">
-          <div className="flex items-baseline justify-between"><h2 className="h-sec">This week</h2><b className="font-display text-3xl">{weekH.toFixed(2)} h</b></div>
+          <div className="flex items-baseline justify-between"><h2 className="h-sec">This week</h2><b className="font-display text-3xl tabular-nums">{weekH.toFixed(2)} h</b></div>
           <ul className="mt-3 space-y-2">
             {days.map((d) => { const h = byDay[d] / 36e5; return (
               <li key={d} className="grid grid-cols-[90px_1fr_56px] items-center gap-2 text-[15px]">
                 <span>{fmtDate(d).replace(/, \d{4}$/, "")}</span>
-                <span className="h-3 rounded bg-paper"><span className="block h-3 rounded bg-steel" style={{ width: `${(h / maxH) * 100}%` }} /></span>
+                <span className="h-1.5 rounded-full bg-panel"><span className="block h-1.5 rounded-full bg-ok" style={{ width: `${(h / maxH) * 100}%` }} /></span>
                 <span className="num">{h.toFixed(2)}</span>
               </li>); })}
           </ul>
-          {weekH > 40 && <p className="mt-3 text-sm font-semibold text-acc">Over 40 hours this week. Overtime rules apply.</p>}
+          {weekH > 40 && <p className="mt-3 text-sm font-semibold text-bronze">Over 40 hours this week. Overtime rules apply.</p>}
           <div className="mt-4 flex flex-wrap gap-2"><Link href="/timesheets" className="btn">Review and submit timesheet</Link><Link href="/approvals" className="btn">Request time off</Link></div>
         </section>
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section className="card">
-          <div className="flex items-baseline justify-between"><h2 className="h-sec">My tasks</h2><Link href="/tasks" className="text-sm font-semibold text-steel underline">All tasks</Link></div>
+          <div className="flex items-baseline justify-between"><h2 className="h-sec">My tasks</h2><Link href="/tasks" className="text-sm font-semibold text-bronze-deep underline">All tasks</Link></div>
           <ul className="mt-3 divide-y divide-line">{tasks.map((t) => (
-            <li key={t.id} className="flex justify-between gap-3 py-2"><span><Link href={`/tasks/${t.id}`} className="font-semibold text-steel underline">{t.title}</Link>
-              <span className={`block text-[13px] ${t.due_date && t.due_date < today ? "font-semibold text-acc" : "text-mut"}`}>{t.due_date ? `due ${fmtDate(t.due_date)}` : "no due date"}</span></span><StatusPill status={t.status} /></li>))}
+            <li key={t.id} className="flex justify-between gap-3 py-2"><span><Link href={`/tasks/${t.id}`} className="font-semibold text-bronze-deep underline">{t.title}</Link>
+              <span className={`block text-[13px] ${t.due_date && t.due_date < today ? "font-semibold text-bronze" : "text-mut"}`}>{t.due_date ? `due ${fmtDate(t.due_date)}` : "no due date"}</span></span><StatusPill status={t.status} /></li>))}
             {!tasks.length && <li className="py-2 text-mut">Nothing assigned to you.</li>}</ul>
         </section>
         <section className="card">
           <h2 className="h-sec">My projects</h2>
           <ul className="mt-3 divide-y divide-line">{projects.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2"><span><Link href={`/projects/${p.id}`} className="font-semibold text-steel underline">{p.name}</Link><span className="block text-[13px] text-mut">{p.location ?? ""}</span></span>
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2"><span><Link href={`/projects/${p.id}`} className="font-semibold text-bronze-deep underline">{p.name}</Link><span className="block text-[13px] text-mut">{p.location ?? ""}</span></span>
               <Link href={`/projects/${p.id}/reports/new`} className="btn min-h-9">Daily report</Link></li>))}
             {!projects.length && <li className="py-2 text-mut">You haven&apos;t been added to a project team yet.</li>}</ul>
         </section>
@@ -82,7 +82,7 @@ export default async function Crew() {
           <div className="mt-3 space-y-3">
             {(posts ?? []).map((p) => (
               <article key={p.id} className="card">
-                <div className="flex items-center gap-2">{p.pinned && <span className="pill text-acc">Pinned</span>}<h3 className="text-xl font-bold text-navy">{p.title}</h3></div>
+                <div className="flex items-center gap-2">{p.pinned && <span className="pill text-bronze">Pinned</span>}<h3 className="text-xl font-bold text-ink">{p.title}</h3></div>
                 {p.body && <p className="mt-1 whitespace-pre-wrap text-[15px]">{p.body}</p>}
                 <p className="mt-2 text-[13px] text-mut">{fmtDateTime(p.created_at)}</p>
               </article>

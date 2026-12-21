@@ -49,9 +49,9 @@ export default function FileUploader({ projectId, userId }: { projectId: string;
     <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-[1fr_180px_auto]">
       <label className="label">Files (up to {MAX_MB} MB each)<input type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="input" /></label>
       <label className="label">Category<select value={category} onChange={(e) => setCategory(e.target.value)} className="input">{FILE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-      <button className="btn-navy" disabled={!files.length || !!busy}>{busy ? "Uploading…" : "Upload"}</button>
+      <button className="btn-ink" disabled={!files.length || !!busy}>{busy ? "Uploading…" : "Upload"}</button>
       {busy && <p className="text-sm text-mut sm:col-span-3">{busy}</p>}
-      {error && <p className="text-sm font-semibold text-acc sm:col-span-3">{error}</p>}
+      {error && <p className="text-sm font-semibold text-bronze sm:col-span-3">{error}</p>}
     </form>
   );
 }

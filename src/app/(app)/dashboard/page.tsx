@@ -50,7 +50,7 @@ export default async function Dashboard() {
 
   const leadRow = (l: Lead) => (
     <li key={l.id} className="flex justify-between gap-3 py-2">
-      <span><Link href={`/office/inquiries/${l.id}`} className="font-semibold text-steel underline">{l.organization || `${l.first_name} ${l.last_name}`}</Link>
+      <span><Link href={`/office/inquiries/${l.id}`} className="font-semibold text-bronze-deep underline">{l.organization || `${l.first_name} ${l.last_name}`}</Link>
         <span className="block text-[13px] text-mut">{l.project_type ?? "No type"} · {l.source} · {l.follow_up ? `follow up ${fmtDate(l.follow_up)}` : fmtDateTime(l.created_at)}</span></span>
       <StatusPill status={l.status} />
     </li>
@@ -58,7 +58,7 @@ export default async function Dashboard() {
   const bidsDue = (
     <Panel title="Bids due next" href="/office/bids">
       {upcoming.map((b) => { const n = daysTo(b.due_date)!; return (
-        <li key={b.id} className="flex justify-between gap-3 py-2"><Link href={`/office/bids/${b.id}`} className="font-semibold text-steel underline">{b.name}</Link><span className={`whitespace-nowrap ${n <= 7 ? "font-semibold text-acc" : ""}`}>{fmtDate(b.due_date)} · {n}d</span></li>); })}
+        <li key={b.id} className="flex justify-between gap-3 py-2"><Link href={`/office/bids/${b.id}`} className="font-semibold text-bronze-deep underline">{b.name}</Link><span className={`whitespace-nowrap ${n <= 7 ? "font-semibold text-bronze" : ""}`}>{fmtDate(b.due_date)} · {n}d</span></li>); })}
       {!upcoming.length && <Empty>No upcoming bid dates.</Empty>}
     </Panel>
   );
@@ -72,7 +72,7 @@ export default async function Dashboard() {
   const portal = (
     <Panel title="Portal requests to review" href="/office/requests">
       {newReqs.slice(0, 6).map((r) => (
-        <li key={r.id} className="flex justify-between gap-3 py-2"><Link href={`/office/requests/${r.id}`} className="font-semibold text-steel underline">{r.project_name}</Link><StatusPill status={r.status} /></li>))}
+        <li key={r.id} className="flex justify-between gap-3 py-2"><Link href={`/office/requests/${r.id}`} className="font-semibold text-bronze-deep underline">{r.project_name}</Link><StatusPill status={r.status} /></li>))}
       {!newReqs.length && <Empty>Nothing waiting.</Empty>}
     </Panel>
   );
@@ -88,11 +88,11 @@ export default async function Dashboard() {
   const header = (subtitle: string) => (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="h-page">{greeting(profile)}</h1><p className="text-mut">{ROLE_LABEL[profile.role]} dashboard · {subtitle}</p></div>
-      <div className="flex flex-wrap gap-2"><Link href="/office/inquiries/new" className="btn">Log an inquiry</Link><Link href="/office/bids" className="btn-navy">Bid Desk</Link></div>
+      <div className="flex flex-wrap gap-2"><Link href="/office/inquiries/new" className="btn">Log an inquiry</Link><Link href="/office/bids" className="btn-ink">Bid Desk</Link></div>
       {attention.length > 0 && (
-        <div className="w-full rounded-lg border border-acc/40 bg-acc/5 px-4 py-3 text-[15px]">
-          <b className="text-acc">Waiting on you:</b>{" "}
-          {attention.map(([label, href], i) => <span key={href}>{i > 0 && " · "}<Link href={href} className="font-semibold text-steel underline">{label}</Link></span>)}
+        <div className="w-full rounded-md border border-bronze/30 bg-[#F4EDE3] px-4 py-3 text-[15px]">
+          <b className="text-bronze-deep">Waiting on you:</b>{" "}
+          {attention.map(([label, href], i) => <span key={href}>{i > 0 && " · "}<Link href={href} className="font-semibold text-bronze-deep underline">{label}</Link></span>)}
         </div>
       )}
     </div>
@@ -110,7 +110,7 @@ export default async function Dashboard() {
         <KpiRow>
           <Kpi label="Crew hours this week" value={hrs(d.week).toFixed(1)} href="/office/time" />
           <Kpi label="Crew hours last week" value={hrs(d.lastWeek).toFixed(1)} href="/office/time?w=1" />
-          <Kpi label="People over 40 h" value={String([...byPerson.values()].filter((h) => h > 40).length)} tone="acc" />
+          <Kpi label="People over 40 h" value={String([...byPerson.values()].filter((h) => h > 40).length)} tone="bronze" />
           <Kpi label="Awarded contract value" value={money(sum(wonBids), 0)} />
           <Kpi label="Accepted portal quotes" value={money(accepted.reduce((t, r) => t + Number(r.quote_amount ?? 0), 0), 0)} href="/office/requests" />
           <Kpi label="Active projects" value={String(d.jobs.filter((j) => j.active).length)} href="/office/projects" />
@@ -122,7 +122,7 @@ export default async function Dashboard() {
             {!byJob.size && <Empty>No hours logged this week.</Empty>}
           </Panel>
           <Panel title="Hours by person, this week">
-            {[...byPerson.entries()].sort((a, b) => b[1] - a[1]).map(([id, h]) => <li key={id} className="flex justify-between py-2"><span>{name(id)}</span><span className={`num ${h > 40 ? "font-semibold text-acc" : ""}`}>{h.toFixed(2)} h</span></li>)}
+            {[...byPerson.entries()].sort((a, b) => b[1] - a[1]).map(([id, h]) => <li key={id} className="flex justify-between py-2"><span>{name(id)}</span><span className={`num ${h > 40 ? "font-semibold text-bronze" : ""}`}>{h.toFixed(2)} h</span></li>)}
             {!byPerson.size && <Empty>No hours logged this week.</Empty>}
           </Panel>
           {onClock}
@@ -139,7 +139,7 @@ export default async function Dashboard() {
         {header("your inquiries, bids and crews")}
         <KpiRow>
           <Kpi label="My open inquiries" value={String(mine.length)} href="/office/inquiries?owner=me" />
-          <Kpi label="My follow-ups due" value={String(mine.filter((l) => l.follow_up && l.follow_up <= today).length)} tone="acc" href="/office/inquiries?owner=me&view=action" />
+          <Kpi label="My follow-ups due" value={String(mine.filter((l) => l.follow_up && l.follow_up <= today).length)} tone="bronze" href="/office/inquiries?owner=me&view=action" />
           <Kpi label="Unassigned inquiries" value={String(unassigned.length)} href="/office/inquiries?owner=none" />
           <Kpi label="Open bids" value={String(openBids.length)} href="/office/bids" />
           <Kpi label="Active projects" value={String(d.jobs.filter((j) => j.active).length)} href="/office/projects" />
@@ -150,11 +150,11 @@ export default async function Dashboard() {
           <Panel title="My inquiries" href="/office/inquiries?owner=me">{mine.slice(0, 8).map(leadRow)}{!mine.length && <Empty>No open inquiries assigned to you.</Empty>}</Panel>
           <Panel title="My projects" href="/office/projects">
             {d.jobs.filter((j) => j.active && (j.pm_id === profile.id || j.super_id === profile.id)).map((j) => { const late = d.tasks.filter((t) => t.project_id === j.id && t.due_date && t.due_date < today).length; return (
-              <li key={j.id} className="flex justify-between gap-3 py-2"><Link href={`/projects/${j.id}`} className="font-semibold text-steel underline">{j.name}</Link><span className="text-[13px] text-mut">{d.tasks.filter((t) => t.project_id === j.id).length} open tasks{late ? `, ${late} late` : ""}</span></li>); })}
+              <li key={j.id} className="flex justify-between gap-3 py-2"><Link href={`/projects/${j.id}`} className="font-semibold text-bronze-deep underline">{j.name}</Link><span className="text-[13px] text-mut">{d.tasks.filter((t) => t.project_id === j.id).length} open tasks{late ? `, ${late} late` : ""}</span></li>); })}
             {!d.jobs.some((j) => j.active && (j.pm_id === profile.id || j.super_id === profile.id)) && <Empty>No active projects where you are PM or superintendent.</Empty>}
           </Panel>
           <Panel title="My tasks" href="/tasks">
-            {d.tasks.filter((t) => t.assignee_id === profile.id).slice(0, 6).map((t) => <li key={t.id} className="flex justify-between gap-3 py-2"><Link href={`/tasks/${t.id}`} className="text-steel underline">{t.title}</Link><span className={`text-[13px] ${t.due_date && t.due_date < today ? "font-semibold text-acc" : "text-mut"}`}>{t.due_date ? fmtDate(t.due_date) : ""}</span></li>)}
+            {d.tasks.filter((t) => t.assignee_id === profile.id).slice(0, 6).map((t) => <li key={t.id} className="flex justify-between gap-3 py-2"><Link href={`/tasks/${t.id}`} className="text-bronze-deep underline">{t.title}</Link><span className={`text-[13px] ${t.due_date && t.due_date < today ? "font-semibold text-bronze" : "text-mut"}`}>{t.due_date ? fmtDate(t.due_date) : ""}</span></li>)}
             {!d.tasks.some((t) => t.assignee_id === profile.id) && <Empty>No open tasks assigned to you.</Empty>}
           </Panel>
           {bidsDue}
@@ -172,7 +172,7 @@ export default async function Dashboard() {
     <div>
       {header("company pipeline, bids and field activity")}
       <KpiRow>
-        <Kpi label="Inquiries needing action" value={String(needAction.length)} tone={needAction.length ? "acc" : undefined} href="/office/inquiries?view=action" />
+        <Kpi label="Inquiries needing action" value={String(needAction.length)} tone={needAction.length ? "bronze" : undefined} href="/office/inquiries?view=action" />
         <Kpi label="Open pipeline value" value={money(pipeline, 0)} href="/office/inquiries" />
         <Kpi label="Open bids" value={String(openBids.length)} href="/office/bids" />
         <Kpi label="Awarded value" value={money(sum(wonBids), 0)} />
@@ -187,12 +187,12 @@ export default async function Dashboard() {
         {portal}
         <Panel title="Pipeline by stage" href="/office/inquiries">
           {OPEN_LEAD.map((s) => { const list = openLeads.filter((l) => l.status === s); return (
-            <li key={s} className="flex justify-between py-2"><Link href={`/office/inquiries?status=${s}`} className="text-steel underline">{s}</Link><span className="num">{list.length} · {money(list.reduce((t, l) => t + Number(l.estimated_value ?? 0), 0), 0)}</span></li>); })}
+            <li key={s} className="flex justify-between py-2"><Link href={`/office/inquiries?status=${s}`} className="text-bronze-deep underline">{s}</Link><span className="num">{list.length} · {money(list.reduce((t, l) => t + Number(l.estimated_value ?? 0), 0), 0)}</span></li>); })}
           <li className="flex justify-between py-2 font-semibold"><span>Bid win rate</span><span className="num">{decided.length ? `${Math.round((wonBids.length / decided.length) * 100)}% of ${decided.length} decided` : "—"}</span></li>
         </Panel>
         <Panel title="Active projects" href="/office/projects">
           {d.jobs.filter((j) => j.active).slice(0, 8).map((j) => { const late = d.tasks.filter((t) => t.project_id === j.id && t.due_date && t.due_date < today).length; return (
-            <li key={j.id} className="flex justify-between gap-3 py-2"><Link href={`/projects/${j.id}`} className="font-semibold text-steel underline">{j.name}</Link><span className={`whitespace-nowrap text-[13px] ${late ? "font-semibold text-acc" : "text-mut"}`}>{j.contract_value != null ? money(Number(j.contract_value), 0) : ""}{late ? ` · ${late} late tasks` : ""}</span></li>); })}
+            <li key={j.id} className="flex justify-between gap-3 py-2"><Link href={`/projects/${j.id}`} className="font-semibold text-bronze-deep underline">{j.name}</Link><span className={`whitespace-nowrap text-[13px] ${late ? "font-semibold text-bronze" : "text-mut"}`}>{j.contract_value != null ? money(Number(j.contract_value), 0) : ""}{late ? ` · ${late} late tasks` : ""}</span></li>); })}
           {!d.jobs.some((j) => j.active) && <Empty>No active projects.</Empty>}
         </Panel>
         <Panel title="Team" href="/office/people">

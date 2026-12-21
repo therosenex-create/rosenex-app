@@ -17,10 +17,10 @@ export default async function Account() {
       {staff && (
         <section className="card mt-8">
           <h2 className="h-sec">My certifications</h2>
-          <p className="mt-1 text-[15px] text-mut">Cards the office has on file, and the copies you upload yourself. You get a reminder before each one expires. <Link href="/documents" className="font-semibold text-steel underline">Upload a certification, ID, or form</Link>.</p>
+          <p className="mt-1 text-[15px] text-mut">Cards the office has on file, and the copies you upload yourself. You get a reminder before each one expires. <Link href="/documents" className="font-semibold text-bronze-deep underline">Upload a certification, ID, or form</Link>.</p>
           <ul className="mt-3 divide-y divide-line">{docs.map((d) => { const e = expiryLabel(daysLeft(d.expires_on)); const u = signed.find((x) => x.path === d.path)?.signedUrl; return (
             <li key={d.id} className="flex flex-wrap justify-between gap-3 py-2">
-              <span><b>{d.name}</b>{u && <a href={u} target="_blank" rel="noreferrer" className="ml-2 text-[13px] text-steel underline">Open</a>}</span>
+              <span><b>{d.name}</b>{u && <a href={u} target="_blank" rel="noreferrer" className="ml-2 text-[13px] text-bronze-deep underline">Open</a>}</span>
               <span className={e.tone}>{e.text}{d.expires_on ? ` · ${fmtDate(d.expires_on)}` : ""}</span>
             </li>); })}
             {!docs.length && <li className="py-2 text-mut">None on file. Send copies of your cards to the office.</li>}

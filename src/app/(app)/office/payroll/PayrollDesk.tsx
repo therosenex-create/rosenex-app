@@ -93,8 +93,8 @@ export default function PayrollDesk({ people }: { people: Person[] }) {
         <label className="label">Tax year<input name="tax_year" type="number" min={2020} max={2100} required defaultValue={new Date().getFullYear() - 1} className="input" /></label>
       )}
       <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
-        <button className="btn-navy" disabled={busy || !people.length}>{busy ? "Saving..." : "Add to a review batch"}</button>
-        {error && <span role="alert" className="font-semibold text-acc">{error}</span>}
+        <button className="btn-ink" disabled={busy || !people.length}>{busy ? "Saving..." : "Add to a review batch"}</button>
+        {error && <span role="alert" className="font-semibold text-bronze">{error}</span>}
       </div>
     </form>
   );

@@ -33,9 +33,9 @@ export default function ReportForm({ projectId, userId, today }: { projectId: st
       <label className="label">Safety / incidents<textarea name="safety" rows={2} className="input" placeholder="Tailgate meeting held, no incidents" /></label>
       <label className="label sm:col-span-2">Visitors / inspections<input name="visitors" className="input" placeholder="District inspector, 10:30 AM" /></label>
       <label className="label sm:col-span-2">Photos<input type="file" accept="image/*" multiple onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} className="input" /></label>
-      {state.error && <p className="text-sm font-semibold text-acc sm:col-span-2">{state.error}</p>}
+      {state.error && <p className="text-sm font-semibold text-bronze sm:col-span-2">{state.error}</p>}
       {busy && <p className="text-sm text-mut sm:col-span-2">{busy}</p>}
-      <div className="sm:col-span-2"><button className="btn-acc" disabled={pending || !!busy}>{pending ? "Saving…" : busy ? "Uploading photos…" : "Submit daily report"}</button></div>
+      <div className="sm:col-span-2"><button className="btn-bronze" disabled={pending || !!busy}>{pending ? "Saving…" : busy ? "Uploading photos…" : "Submit daily report"}</button></div>
     </form>
   );
 }

@@ -30,10 +30,10 @@ export default async function Approvals({ searchParams }: PageProps<"/approvals"
       <h1 className="h-page">Approvals</h1>
       <p className="mt-1 text-mut">Time off, purchases, change orders and bid sign-off. Each request goes to the people allowed to approve it.</p>
       <Flash sp={sp} />
-      <div className="mt-4 flex flex-wrap gap-2">{tabs.map(([k, l]) => <Link key={k} href={`/approvals?view=${k}`} className={view === k ? "btn-navy" : "btn"}>{l}</Link>)}</div>
+      <div className="mt-4 flex flex-wrap gap-1 border-b border-line">{tabs.map(([k, l]) => <Link key={k} href={`/approvals?view=${k}`} className={`tab ${view === k ? "tab-on" : ""}`}>{l}</Link>)}</div>
 
       <details className="card mt-5" open={!all.some((a) => a.requested_by === profile.id) && !office}>
-        <summary className="cursor-pointer font-semibold text-navy">New request</summary>
+        <summary className="cursor-pointer font-semibold text-ink">New request</summary>
         <form action={createApproval} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="label">Type<select name="kind" className="input" defaultValue="Time off">{kinds.map((k) => <option key={k}>{k}</option>)}</select></label>
           <label className="label lg:col-span-2">Title<input name="title" required maxLength={200} className="input" placeholder="e.g. Dec 22-26 vacation, or Rent compact track loader" /></label>
@@ -44,7 +44,7 @@ export default async function Approvals({ searchParams }: PageProps<"/approvals"
           <label className="label sm:col-span-2 lg:col-span-4">Details<textarea name="details" rows={3} maxLength={4000} className="input" placeholder="Why it's needed, vendor, quote number, scope of the change..." /></label>
           <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[13px] text-mut">Time off and purchases up to {money(PURCHASE_LIMIT_PM, 0)} go to project managers and executives. Larger purchases, change orders and bid sign-off go to executives.</p>
-            <button className="btn-acc">Send request</button>
+            <button className="btn-bronze">Send request</button>
           </div>
         </form>
       </details>
@@ -53,7 +53,7 @@ export default async function Approvals({ searchParams }: PageProps<"/approvals"
         <thead><tr><th>Request</th><th>Type</th><th>From</th><th className="num">Amount</th><th>Dates</th><th>Status</th></tr></thead>
         <tbody>{rows.map((a) => (
           <tr key={a.id}>
-            <td><Link href={`/approvals/${a.id}`} className="font-semibold text-steel underline">{a.title}</Link>{pname(a.project_id) && <span className="block text-[13px] text-mut">{pname(a.project_id)}</span>}</td>
+            <td><Link href={`/approvals/${a.id}`} className="font-semibold text-bronze-deep underline">{a.title}</Link>{pname(a.project_id) && <span className="block text-[13px] text-mut">{pname(a.project_id)}</span>}</td>
             <td>{a.kind}</td><td>{name(a.requested_by)}</td>
             <td className="num">{a.amount != null ? money(Number(a.amount)) : "—"}</td>
             <td className="whitespace-nowrap">{a.start_date ? `${fmtDate(a.start_date)}${a.end_date && a.end_date !== a.start_date ? ` to ${fmtDate(a.end_date)}` : ""}` : fmtDate(a.created_at)}</td>

@@ -60,13 +60,13 @@ export default function BidEditor({ initial }: { initial: Bid }) {
     <label className="label">{label}<input type={type} className="input" value={(b[k] as string | number | null) ?? ""} onChange={(e) => set(k, e.target.value as never)} /></label>
   );
   const R = (l: string, v: number, e?: string) => (
-    <div className="flex justify-between gap-3 border-b border-white/10 py-1.5 text-[15px]"><span>{l}{e && <em className="block text-[13px] not-italic text-slate-400">{e}</em>}</span><span className="whitespace-nowrap tabular-nums">{money(v)}</span></div>
+    <div className="flex justify-between gap-3 border-b border-white/10 py-1.5 text-[15px]"><span>{l}{e && <em className="block text-[13px] not-italic text-white/60">{e}</em>}</span><span className="whitespace-nowrap tabular-nums">{money(v)}</span></div>
   );
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/office/bids" className="text-sm font-semibold text-steel">← All bids</Link>
+        <Link href="/office/bids" className="text-sm font-semibold text-bronze-deep">← All bids</Link>
         <span className="text-sm text-mut">{saved}</span>
       </div>
       <h1 className="h-page mt-2">{b.name || "Untitled bid"}</h1>
@@ -103,12 +103,12 @@ export default function BidEditor({ initial }: { initial: Bid }) {
                     <td><input className="input min-h-9 w-24 py-1 text-right" inputMode="decimal" value={it.qty} onChange={(e) => setItem(k, { qty: e.target.value })} aria-label="Quantity" /></td>
                     <td><input className="input min-h-9 w-24 py-1 text-right" inputMode="decimal" value={it.cost} onChange={(e) => setItem(k, { cost: e.target.value })} aria-label={it.allow ? "Allowance amount" : "Unit cost"} /></td>
                     <td className="num">{money(c.rows[k].u)}</td><td className="num">{money(c.rows[k].ext)}</td>
-                    <td><button className="px-2 text-mut hover:text-acc" aria-label={`Delete line ${k + 1}`} onClick={() => { setUndo({ item: it, k }); setB((x) => ({ ...x, items: x.items.filter((_, i) => i !== k) })); flash("Line deleted."); }}>✕</button></td>
+                    <td><button className="px-2 text-mut hover:text-bronze" aria-label={`Delete line ${k + 1}`} onClick={() => { setUndo({ item: it, k }); setB((x) => ({ ...x, items: x.items.filter((_, i) => i !== k) })); flash("Line deleted."); }}>✕</button></td>
                   </tr>
                 ))}
                 {!b.items.length && <tr><td colSpan={8} className="py-8 text-center text-mut">No line items. Add from the price list or add a blank line.</td></tr>}
               </tbody>
-              <tfoot><tr><td colSpan={6} className="border-t-2 border-navy font-bold">Total bid</td><td className="num border-t-2 border-navy font-bold">{money(c.total)}</td><td className="border-t-2 border-navy" /></tr></tfoot>
+              <tfoot><tr><td colSpan={6} className="border-t-2 border-ink font-bold">Total bid</td><td className="num border-t-2 border-ink font-bold">{money(c.total)}</td><td className="border-t-2 border-ink" /></tr></tfoot>
             </table>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -129,11 +129,11 @@ export default function BidEditor({ initial }: { initial: Bid }) {
                     <input className="input" type="date" value={a.date} onChange={(e) => upd({ date: e.target.value })} aria-label="Issued" />
                     <input className="input max-md:col-span-2" value={a.summary} placeholder="Summary of change" onChange={(e) => upd({ summary: e.target.value })} />
                     <label className="flex items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" className="h-5 w-5" checked={a.ack} onChange={(e) => upd({ ack: e.target.checked })} /> On bid form</label>
-                    <button className="px-2 text-mut hover:text-acc" aria-label="Remove addendum" onClick={() => set("addenda", b.addenda.filter((_, i) => i !== k))}>✕</button>
+                    <button className="px-2 text-mut hover:text-bronze" aria-label="Remove addendum" onClick={() => set("addenda", b.addenda.filter((_, i) => i !== k))}>✕</button>
                   </div>);
               })}</div>
             ) : <p className="mt-2 text-mut">No addenda logged. Check PlanetBids for new addenda before bid day.</p>}
-            {un > 0 && <div className="mt-3 rounded border-l-4 border-acc bg-paper p-3 text-[15px]">{un} addend{un > 1 ? "a" : "um"} not acknowledged. An unacknowledged addendum can make the bid nonresponsive.</div>}
+            {un > 0 && <div className="mt-3 rounded border-l-4 border-bronze bg-paper p-3 text-[15px]">{un} addend{un > 1 ? "a" : "um"} not acknowledged. An unacknowledged addendum can make the bid nonresponsive.</div>}
           </section>
 
           <section className="card mt-6">
@@ -151,11 +151,11 @@ export default function BidEditor({ initial }: { initial: Bid }) {
 
           <div className="mt-6 flex flex-wrap gap-2">
             <button className="btn" onClick={() => start(() => duplicateBid(b.id))}>Duplicate bid</button>
-            <button className={`btn ${confirmDel ? "border-acc text-acc" : ""}`} onClick={() => (confirmDel ? start(() => deleteBid(b.id)) : setConfirmDel(true))}>{confirmDel ? "Press again to delete permanently" : "Delete bid"}</button>
+            <button className={`btn ${confirmDel ? "border-bronze text-bronze" : ""}`} onClick={() => (confirmDel ? start(() => deleteBid(b.id)) : setConfirmDel(true))}>{confirmDel ? "Press again to delete permanently" : "Delete bid"}</button>
           </div>
         </div>
 
-        <aside className="h-fit rounded-2xl bg-navy p-5 text-white xl:sticky xl:top-4">
+        <aside className="h-fit rounded-2xl bg-ink p-5 text-white xl:sticky xl:top-4">
           <h3 className="text-2xl font-bold">How the bid adds up</h3>
           <div className="mt-2">
             {R("1. Direct cost", c.D, `Σ qty × unit cost, ${b.items.filter((i) => !i.allow).length} items`)}
@@ -168,18 +168,18 @@ export default function BidEditor({ initial }: { initial: Bid }) {
             {Math.abs(c.round) >= 0.01 && R("Unit-price rounding", c.round, "From rounding bid unit prices to the cent")}
           </div>
           <div className="mt-4 font-display text-[44px] font-bold leading-none">{money(c.total)}</div>
-          <div className="text-[13px] text-slate-300">Total bid{c.D ? ` · margin over direct cost ${(((c.total - c.A - c.D) / (c.total - c.A || 1)) * 100).toFixed(1)}%` : ""}</div>
-          {ee > 0 && <div className="mt-3 flex justify-between border-t border-white/10 pt-2 text-[15px]"><span>Engineer&apos;s estimate<em className="block text-[13px] not-italic text-slate-400">{c.total <= ee ? "Under" : "Over"} by {money(Math.abs(c.total - ee), 0)} ({((Math.abs(c.total - ee) / ee) * 100).toFixed(1)}%)</em></span><span>{money(ee, 0)}</span></div>}
+          <div className="text-[13px] text-white/70">Total bid{c.D ? ` · margin over direct cost ${(((c.total - c.A - c.D) / (c.total - c.A || 1)) * 100).toFixed(1)}%` : ""}</div>
+          {ee > 0 && <div className="mt-3 flex justify-between border-t border-white/10 pt-2 text-[15px]"><span>Engineer&apos;s estimate<em className="block text-[13px] not-italic text-white/60">{c.total <= ee ? "Under" : "Over"} by {money(Math.abs(c.total - ee), 0)} ({((Math.abs(c.total - ee) / ee) * 100).toFixed(1)}%)</em></span><span>{money(ee, 0)}</span></div>}
           <div className="mt-4 grid grid-cols-2 gap-3">
             {([["cont", "Contingency %"], ["oh", "Overhead %"], ["profit", "Profit %"], ["bond", "Bond & ins. %"]] as const).map(([k, l]) => (
-              <label key={k} className="label text-slate-300">{l}<input className="input border-white/20 bg-navy-2 text-white" inputMode="decimal" value={b.markups[k]} onChange={(e) => set("markups", { ...b.markups, [k]: e.target.value })} /></label>
+              <label key={k} className="label text-white/70">{l}<input className="input border-white/20 bg-ink-2 text-white" inputMode="decimal" value={b.markups[k]} onChange={(e) => set("markups", { ...b.markups, [k]: e.target.value })} /></label>
             ))}
           </div>
-          <p className="mt-3 text-[13px] text-slate-300">Typical public works ranges: contingency 3–10%, overhead 8–15%, profit 5–12%, bond about 1–2.5% of contract.</p>
+          <p className="mt-3 text-[13px] text-white/70">Typical public works ranges: contingency 3–10%, overhead 8–15%, profit 5–12%, bond about 1–2.5% of contract.</p>
         </aside>
       </div>
       {toast && (
-        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-navy px-4 py-2 text-white shadow-xl">
+        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-ink px-4 py-2 text-white shadow-xl">
           {toast}
           {undo && toast === "Line deleted." && <button className="rounded border border-white/40 px-2 py-1 text-sm" onClick={() => { setB((x) => { const items = [...x.items]; items.splice(undo.k, 0, undo.item); return { ...x, items }; }); setUndo(null); setToast(""); }}>Undo</button>}
         </div>

@@ -23,16 +23,16 @@ export default async function Report({ params, searchParams }: PageProps<"/proje
   const row = (label: string, v: string | number | null) => v != null && v !== "" && <div><div className="label">{label}</div><p className="whitespace-pre-wrap">{v}</p></div>;
   return (
     <div className="max-w-4xl">
-      <Link href={`/projects/${p.id}?tab=reports`} className="text-sm font-semibold text-steel">← {p.name}</Link>
+      <Link href={`/projects/${p.id}?tab=reports`} className="text-sm font-semibold text-bronze-deep">← {p.name}</Link>
       <h1 className="h-page mt-2">Daily report, {fmtDate(r.report_date)}</h1>
       <p className="text-mut">By {author?.full_name || author?.email || "—"} · submitted {fmtDateTime(r.created_at)}</p>
       <Flash sp={sp} />
-      {typeof sp.upload_error === "string" && <p className="mt-3 font-semibold text-acc">Report saved, but some photos didn&apos;t upload: {sp.upload_error}</p>}
+      {typeof sp.upload_error === "string" && <p className="mt-3 font-semibold text-bronze">Report saved, but some photos didn&apos;t upload: {sp.upload_error}</p>}
       {isOffice(profile.role) && profile.id !== r.author_id && (
         <form action={reviewReport} className="card mt-4 flex flex-wrap items-end gap-3">
           <input type="hidden" name="id" value={r.id} /><input type="hidden" name="project_id" value={p.id} />
           <label className="label">Note<input name="note" className="input" placeholder="Required if you send it back" /></label>
-          <button name="status" value="Reviewed" className="btn-navy">Mark reviewed</button>
+          <button name="status" value="Reviewed" className="btn-ink">Mark reviewed</button>
           <button name="status" value="Returned" className="btn">Send back</button>
         </form>
       )}

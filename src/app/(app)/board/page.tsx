@@ -14,13 +14,13 @@ export default async function Board() {
         <label className="label">Title<input name="title" required className="input" placeholder="Tailgate safety meeting, Monday 6:45 AM" /></label>
         <label className="label">Details<textarea name="body" rows={4} className="input" /></label>
         <label className="flex items-center gap-2"><input type="checkbox" name="pinned" className="h-5 w-5" /> Pin to top</label>
-        <div><button className="btn-acc">Post</button></div>
+        <div><button className="btn-bronze">Post</button></div>
       </form>}
       <div className="mt-6 space-y-3">{(posts ?? []).map((p) => (
         <article key={p.id} className="card">
           <div className="flex items-start justify-between gap-3">
-            <div>{p.pinned && <span className="pill text-acc">Pinned</span>}<h2 className="text-xl font-bold text-navy">{p.title}</h2></div>
-            {admin && <form action={deleteAnnouncement}><input type="hidden" name="id" value={p.id} /><button className="text-sm text-mut hover:text-acc">Delete</button></form>}
+            <div>{p.pinned && <span className="pill text-bronze">Pinned</span>}<h2 className="text-xl font-bold text-ink">{p.title}</h2></div>
+            {admin && <form action={deleteAnnouncement}><input type="hidden" name="id" value={p.id} /><button className="text-sm text-mut hover:text-bronze">Delete</button></form>}
           </div>
           {p.body && <p className="mt-1 whitespace-pre-wrap">{p.body}</p>}
           <p className="mt-2 text-[13px] text-mut">{fmtDateTime(p.created_at)}</p>

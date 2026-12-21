@@ -30,9 +30,9 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
         <h1 className="h-page">Payments</h1>
         <p className="mt-1 text-mut">Employee payments are compensation records. QuickBooks Online Payroll remains the system of record. This page does not calculate pay.</p>
         <Flash sp={sp} />
-        <div className="mt-6 flex flex-wrap gap-1">
+        <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
           {TABS.map(([id, label]) => (
-            <Link key={id} href={`/office/payments?tab=${id}`} className={tab === id ? "btn-navy" : "btn"}>{label}</Link>
+            <Link key={id} href={`/office/payments?tab=${id}`} className={`tab ${tab === id ? "tab-on" : ""}`}>{label}</Link>
           ))}
         </div>
         <PayrollMfa />
@@ -77,9 +77,9 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
         <Kpi label="Vendor payments" value={String(payments.filter((p) => p.payment_kind === "Vendor payment").length)} />
         <Kpi label="Employee payments" value={aal2 ? String(payments.filter((p) => p.payment_kind === "Employee payment").length) : "2FA"} />
       </KpiRow>
-      <div className="mt-6 flex flex-wrap gap-1">
+      <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
         {TABS.map(([id, label]) => (
-          <Link key={id} href={`/office/payments?tab=${id}`} className={tab === id ? "btn-navy" : "btn"}>{label}</Link>
+          <Link key={id} href={`/office/payments?tab=${id}`} className={`tab ${tab === id ? "tab-on" : ""}`}>{label}</Link>
         ))}
       </div>
       <form className="mt-4 flex flex-wrap items-end gap-2">
@@ -102,7 +102,7 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
           <label className="label lg:col-span-2">Memo<input name="memo" className="input" /></label>
           <label className="label">Source system<input name="source_system" className="input" placeholder="quickbooks" /></label>
           <label className="label">Source id<input name="source_id" className="input" /></label>
-          <div className="flex items-end"><button className="btn-navy">Save payment</button></div>
+          <div className="flex items-end"><button className="btn-ink">Save payment</button></div>
         </form>
       )}
 
@@ -117,14 +117,14 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
           <label className="label">Employee<select name="employee_id" className="input"><option value="">None</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
           <label className="label">Project<select name="project_id" className="input"><option value="">None</option>{(jobs ?? []).map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>
           <label className="label">Method<select name="method" className="input">{PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</select></label>
-          <div className="flex items-end"><button className="btn-navy">Save payment</button></div>
+          <div className="flex items-end"><button className="btn-ink">Save payment</button></div>
         </form>
       )}
 
       <div className="mt-4 space-y-3">{filtered.map((p) => (
         <article key={p.id} className="card">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <span><b className="text-navy">{p.payment_kind}</b> <span className="text-[13px] text-mut">{fmtDate(p.paid_on)} · {p.method}{p.reference ? ` · ${p.reference}` : ""}</span></span>
+            <span><b className="text-ink">{p.payment_kind}</b> <span className="text-[13px] text-mut">{fmtDate(p.paid_on)} · {p.method}{p.reference ? ` · ${p.reference}` : ""}</span></span>
             <span>{p.direction === "In" ? "+" : "−"}{money(moneyValue(p.amount))}</span>
           </div>
           <p className="mt-1 text-[15px]">{vendorName(p.vendor_id)} · {person(p.employee_id)} · {jobName(p.project_id)}{p.memo ? ` · ${p.memo}` : ""}</p>
