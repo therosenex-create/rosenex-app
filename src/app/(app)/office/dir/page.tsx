@@ -9,6 +9,8 @@ import {
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import OfficeFileAttach from "@/components/OfficeFileAttach";
+import { ModuleFileLink } from "@/components/CatalogFileLink";
+import { isStoredObjectPath } from "@/lib/driveLinks";
 import { saveDirCase, saveEcpr, saveRegistration } from "./actions";
 
 const TABS = [
@@ -38,7 +40,7 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
   const shownRegs = registrations.filter((r) => matchesQuery(q, r.registration_no, r.legal_name, r.status, r.notes) && (!status || r.status === status));
   const shownEcpr = submissions.filter((r) => matchesQuery(q, r.status, r.confirmation_ref, r.filing_ref, r.notes, jobName(r.project_id)) && (!status || r.status === status));
   const shownCases = caseRows.filter((r) => matchesQuery(q, r.case_number, r.agency, r.status, r.summary, jobName(r.project_id)) && (!status || r.status === status));
-  const paths = [...registrations, ...submissions, ...caseRows].map((r) => r.storage_path).filter(Boolean) as string[];
+  const paths = [...registrations, ...submissions, ...caseRows].map((r) => r.storage_path).filter(isStoredObjectPath);
   const signed = paths.length ? (await supabase.storage.from("dir-docs").createSignedUrls(paths, 120)).data ?? [] : [];
   const fileUrl = (path: string | null) => (path ? signed.find((x) => x.path === path)?.signedUrl : null);
   const companyPaths = companyDir.map((d) => d.path).filter(Boolean) as string[];
@@ -92,8 +94,8 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
                   <span className={exp.tone}>{r.status}{r.expires_on ? ` · ${exp.text} · ${fmtDate(r.expires_on)}` : ""}</span>
                 </div>
                 <p className="mt-1 text-[15px]">{r.legal_name ?? "Rosenex"}{r.notes ? ` · ${r.notes}` : ""}</p>
-                {fileUrl(r.storage_path) ? <a className="mt-2 inline-block font-semibold text-steel underline" href={fileUrl(r.storage_path)!} target="_blank" rel="noreferrer">Open {r.file_name}</a>
-                  : <OfficeFileAttach bucket="dir-docs" table="dir_registrations" id={r.id} pathPrefix={`registrations/${r.id}`} />}
+                <ModuleFileLink path={r.storage_path} name={r.file_name ?? "registration"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
+                  missing={<OfficeFileAttach bucket="dir-docs" table="dir_registrations" id={r.id} pathPrefix={`registrations/${r.id}`} />} />
               </article>
             );
           })}{!shownRegs.length && <p className="text-mut">No registrations match.</p>}</div>
@@ -127,7 +129,8 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
             <thead><tr><th>Week ending</th><th>Project</th><th>Status</th><th>Confirmation</th><th>Filing</th><th>File</th></tr></thead>
             <tbody>{shownEcpr.map((r) => (
               <tr key={r.id}><td>{fmtDate(r.week_ending)}</td><td>{jobName(r.project_id)}</td><td>{r.status}</td><td>{r.confirmation_ref ?? "—"}</td><td>{r.filing_ref ?? "—"}</td>
-                <td>{fileUrl(r.storage_path) ? <a className="underline" href={fileUrl(r.storage_path)!} target="_blank" rel="noreferrer">Open</a> : <OfficeFileAttach bucket="dir-docs" table="dir_ecpr_submissions" id={r.id} pathPrefix={`ecpr/${r.id}`} />}</td></tr>
+                <td><ModuleFileLink path={r.storage_path} name={r.file_name ?? "eCPR"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
+                  missing={<OfficeFileAttach bucket="dir-docs" table="dir_ecpr_submissions" id={r.id} pathPrefix={`ecpr/${r.id}`} />} /></td></tr>
             ))}{!shownEcpr.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No eCPR submissions match.</td></tr>}</tbody>
           </table></div>
         </>
@@ -157,8 +160,8 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
               </div>
               <p className="mt-1 text-[15px]">{c.summary ?? "No summary"} </p>
               <p className="mt-1 text-[13px] text-mut">Notice {fmtDate(c.notice_date)} · response due {fmtDate(c.response_due)} · filed {fmtDate(c.response_date)}</p>
-              {fileUrl(c.storage_path) ? <a className="mt-2 inline-block font-semibold text-steel underline" href={fileUrl(c.storage_path)!} target="_blank" rel="noreferrer">Open {c.file_name}</a>
-                : <OfficeFileAttach bucket="dir-docs" table="dir_compliance_cases" id={c.id} pathPrefix={`cases/${c.id}`} />}
+              <ModuleFileLink path={c.storage_path} name={c.file_name ?? "case"} fields={[c.summary]} signedUrl={fileUrl(c.storage_path)}
+                missing={<OfficeFileAttach bucket="dir-docs" table="dir_compliance_cases" id={c.id} pathPrefix={`cases/${c.id}`} />} />
             </article>
           ))}{!shownCases.length && <p className="text-mut">No cases match.</p>}</div>
         </>

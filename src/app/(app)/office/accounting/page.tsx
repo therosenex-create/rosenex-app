@@ -8,6 +8,8 @@ import {
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import OfficeFileAttach from "@/components/OfficeFileAttach";
+import { ModuleFileLink } from "@/components/CatalogFileLink";
+import { isStoredObjectPath } from "@/lib/driveLinks";
 import { saveAccount, saveBill, saveReport, saveTransaction, saveVendor } from "./actions";
 
 const TABS = [
@@ -51,8 +53,8 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
   const shownReports = reportRows.filter((r) => matchesQuery(q, r.report_type, r.source_id) && (!type || r.report_type === type));
   const shownVendors = vendorRows.filter((v) => matchesQuery(q, v.name, v.email, v.phone, v.notes));
   const openBills = billRows.filter((b) => b.status === "Open" || b.status === "Partial").reduce((t, b) => t + moneyValue(b.balance), 0);
-  const reportPaths = reportRows.map((r) => r.storage_path).filter(Boolean) as string[];
-  const billPaths = billRows.map((b) => b.storage_path).filter(Boolean) as string[];
+  const reportPaths = reportRows.map((r) => r.storage_path).filter(isStoredObjectPath);
+  const billPaths = billRows.map((b) => b.storage_path).filter(isStoredObjectPath);
   const signed = [...reportPaths, ...billPaths].length
     ? (await supabase.storage.from("finance-docs").createSignedUrls([...reportPaths, ...billPaths], 120)).data ?? []
     : [];
@@ -159,8 +161,8 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
                 <span>{money(moneyValue(b.amount))} · balance {money(moneyValue(b.balance))}</span>
               </div>
               <p className="mt-1 text-[13px] text-mut">Billed {fmtDate(b.bill_date)}{b.due_date ? ` · due ${fmtDate(b.due_date)}` : ""}{b.memo ? ` · ${b.memo}` : ""}</p>
-              {fileUrl(b.storage_path) ? <a className="mt-2 inline-block font-semibold text-steel underline" href={fileUrl(b.storage_path)!} target="_blank" rel="noreferrer">Open {b.file_name}</a>
-                : <OfficeFileAttach bucket="finance-docs" table="vendor_bills" id={b.id} pathPrefix={`bills/${b.id}`} />}
+              <ModuleFileLink path={b.storage_path} name={b.file_name ?? "bill"} fields={[b.memo, b.notes]} signedUrl={fileUrl(b.storage_path)}
+                missing={<OfficeFileAttach bucket="finance-docs" table="vendor_bills" id={b.id} pathPrefix={`bills/${b.id}`} />} />
             </article>
           ))}{!shownBills.length && <p className="text-mut">No bills match.</p>}</div>
         </>
@@ -186,8 +188,8 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
                 <span className="text-[13px] text-mut">{r.as_of ? `As of ${fmtDate(r.as_of)}` : `${fmtDate(r.period_start)} – ${fmtDate(r.period_end)}`}</span>
               </div>
               <pre className="mt-2 overflow-x-auto text-[13px] text-mut">{JSON.stringify(r.snapshot, null, 2)}</pre>
-              {fileUrl(r.storage_path) ? <a className="mt-2 inline-block font-semibold text-steel underline" href={fileUrl(r.storage_path)!} target="_blank" rel="noreferrer">Open {r.file_name}</a>
-                : <OfficeFileAttach bucket="finance-docs" table="financial_reports" id={r.id} pathPrefix={`reports/${r.id}`} />}
+              <ModuleFileLink path={r.storage_path} name={r.file_name ?? "report"} fields={[r.notes, r.memo, r.description]} signedUrl={fileUrl(r.storage_path)}
+                missing={<OfficeFileAttach bucket="finance-docs" table="financial_reports" id={r.id} pathPrefix={`reports/${r.id}`} />} />
             </article>
           ))}{!shownReports.length && <p className="text-mut">No report snapshots match.</p>}</div>
         </>

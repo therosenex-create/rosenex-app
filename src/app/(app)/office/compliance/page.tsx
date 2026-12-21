@@ -1,4 +1,4 @@
-import { OFFICE, requireRole } from "@/lib/auth";
+import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
@@ -12,7 +12,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
   const { supabase } = await requireRole(OFFICE);
   const [{ data }, { data: people }, uploaded] = await Promise.all([
     supabase.from("company_documents").select("*").order("expires_on", { ascending: true, nullsFirst: false }),
-    supabase.from("profiles").select("id,full_name,email,active,access_state").neq("role", "customer").order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
     supabase.from("employee_documents").select("id, owner_id, category, name, issuer, document_number, issued_on, expires_on, storage_path, file_name, status, replaces_id, review_note, created_at").order("created_at", { ascending: false }),
   ]);
   const docs = (data ?? []) as CompanyDoc[];
@@ -26,7 +26,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
   const url = (p: string | null) => (p ? signed.data?.find((x) => x.path === p)?.signedUrl ?? null : null);
   const personalUrl = (p: string) => personalSigned.data?.find((x) => x.path === p)?.signedUrl ?? null;
   const person = (id: string | null) => { if (!id) return "Company"; const p = people?.find((x) => x.id === id); return p?.full_name || p?.email || "Former staff"; };
-  const list = people?.filter((p) => p.active !== false && p.access_state !== "former").map((p) => ({ id: p.id, label: p.full_name || p.email })) ?? [];
+  const list = people?.filter(isAssignableStaff).map((p) => ({ id: p.id, label: p.full_name || p.email })) ?? [];
   const left = docs.map((d) => daysLeft(d.expires_on));
   const expired = left.filter((d) => d != null && d < 0).length;
   const soon = left.filter((d) => d != null && d >= 0 && d <= 30).length;

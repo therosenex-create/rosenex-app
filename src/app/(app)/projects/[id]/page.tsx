@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isAdmin, isOffice, requireRole, ROLE_LABEL, STAFF, type Role } from "@/lib/auth";
+import { isAdmin, isOffice, isAssignableStaff, requireRole, ROLE_LABEL, STAFF, type Role } from "@/lib/auth";
+import CatalogFileLink from "@/components/CatalogFileLink";
+import { catalogKindFromPath, isStoredObjectPath } from "@/lib/driveLinks";
 import { fmtDate, fmtDateTime, money } from "@/lib/format";
 import { MEMBER_ROLES, PROJECT_STATUSES, TASK_STATUSES, type DailyReport, type Project, type ProjectFile, type Task } from "@/lib/projects";
 import { serverNow, workedMs, type Entry } from "@/lib/time";
@@ -20,12 +22,13 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const p = data as Project;
   const [{ data: members }, { data: staff }, { data: tasks }, { data: reports }, { data: files }, { data: time }] = await Promise.all([
     supabase.from("project_members").select("*").eq("project_id", id),
-    supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
     supabase.from("tasks").select("*").eq("project_id", id).order("status").order("due_date", { ascending: true, nullsFirst: false }),
     supabase.from("daily_reports").select("*").eq("project_id", id).order("report_date", { ascending: false }).limit(60),
     supabase.from("project_files").select("*").eq("project_id", id).order("created_at", { ascending: false }),
     isOffice(profile.role) ? supabase.from("time_entries").select("*").is("voided_at", null).eq("job_id", id) : Promise.resolve({ data: [] }),
   ]);
+  const assignable = (staff ?? []).filter(isAssignableStaff);
   const name = (uid: string | null) => { const x = staff?.find((y) => y.id === uid); return x ? x.full_name || x.email : "—"; };
   const office = isOffice(profile.role);
   const canManageTeam = isAdmin(profile.role) || profile.role === "project_manager" || [p.pm_id, p.super_id].includes(profile.id);
@@ -35,7 +38,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const laborHours = ((time ?? []) as Entry[]).reduce((t, e) => t + workedMs(e, serverNow()), 0) / 36e5;
   const teamIds = new Set([...(members ?? []).map((m) => m.user_id), p.pm_id, p.super_id].filter(Boolean) as string[]);
-  const signed = fileList.length ? (await supabase.storage.from("project-files").createSignedUrls(fileList.map((f) => f.path), 3600)).data ?? [] : [];
+  const storedPaths = fileList.map((f) => f.path).filter(isStoredObjectPath);
+  const signed = storedPaths.length ? (await supabase.storage.from("project-files").createSignedUrls(storedPaths, 3600)).data ?? [] : [];
   const url = (path: string) => signed.find((x) => x.path === path)?.signedUrl ?? null;
 
   return (
@@ -81,8 +85,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <label className="label">Job / contract no.<input name="job_no" defaultValue={p.job_no ?? ""} className="input" /></label>
               <label className="label">Client / agency<input name="client" defaultValue={p.client ?? ""} className="input" /></label>
               <label className="label">Location<input name="location" defaultValue={p.location ?? ""} className="input" /></label>
-              <label className="label">Project manager<select name="pm_id" defaultValue={p.pm_id ?? ""} className="input"><option value="">—</option>{staff?.filter((x) => x.role !== "employee").map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
-              <label className="label">Superintendent / foreman<select name="super_id" defaultValue={p.super_id ?? ""} className="input"><option value="">—</option>{staff?.map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
+              <label className="label">Project manager<select name="pm_id" defaultValue={p.pm_id ?? ""} className="input"><option value="">—</option>{assignable.filter((x) => x.role !== "employee").map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
+              <label className="label">Superintendent / foreman<select name="super_id" defaultValue={p.super_id ?? ""} className="input"><option value="">—</option>{assignable.map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="label">Contract ($)<input name="contract_value" defaultValue={p.contract_value ?? ""} inputMode="decimal" className="input" /></label>
                 <label className="label">Budget ($)<input name="budget" defaultValue={p.budget ?? ""} inputMode="decimal" className="input" /></label>
@@ -107,7 +111,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <form action={createTask} className="card grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_150px_130px_auto]">
             <input type="hidden" name="project_id" value={p.id} />
             <label className="label">New task<input name="title" required maxLength={200} className="input" placeholder="Pothole repair at entrance, 3 locations" /></label>
-            <label className="label">Assign to<select name="assignee_id" className="input" defaultValue=""><option value="">Unassigned</option>{staff?.filter((x) => office || teamIds.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
+            <label className="label">Assign to<select name="assignee_id" className="input" defaultValue=""><option value="">Unassigned</option>{assignable.filter((x) => office || teamIds.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
             <label className="label">Due<input type="date" name="due_date" className="input" /></label>
             <label className="label">Priority<select name="priority" defaultValue="Normal" className="input">{["Low", "Normal", "High", "Urgent"].map((x) => <option key={x}>{x}</option>)}</select></label>
             <button className="btn-acc">Add task</button>
@@ -145,9 +149,9 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <section className="card"><h2 className="h-sec">Upload</h2><div className="mt-3"><FileUploader projectId={p.id} userId={profile.id} /></div></section>
           <div className="overflow-x-auto"><table className="tbl min-w-[760px]">
             <thead><tr><th>File</th><th>Category</th><th>Uploaded</th><th>By</th><th className="num">Size</th><th></th></tr></thead>
-            <tbody>{fileList.map((f) => { const u = url(f.path); return (
+            <tbody>{fileList.map((f) => { const catalog = catalogKindFromPath(f.path); const u = catalog ? null : url(f.path); return (
               <tr key={f.id}>
-                <td className="break-all">{u ? <a href={u} target="_blank" rel="noreferrer" className="font-semibold text-steel underline">{f.name}</a> : f.name}{f.daily_report_id && <Link href={`/projects/${p.id}/reports/${f.daily_report_id}`} className="ml-2 text-[13px] text-mut underline">daily report</Link>}</td>
+                <td className="break-all">{catalog ? <CatalogFileLink path={f.path} name={f.name} fields={[f.description]} /> : u ? <a href={u} target="_blank" rel="noopener noreferrer" className="font-semibold text-steel underline">{f.name}</a> : f.name}{f.daily_report_id && <Link href={`/projects/${p.id}/reports/${f.daily_report_id}`} className="ml-2 text-[13px] text-mut underline">daily report</Link>}</td>
                 <td>{f.category}</td><td className="whitespace-nowrap">{fmtDateTime(f.created_at)}</td><td>{name(f.uploaded_by)}</td>
                 <td className="num">{f.size ? `${(f.size / 1048576).toFixed(1)} MB` : "—"}</td>
                 <td>{(office || f.uploaded_by === profile.id) && <form action={deleteFile}><input type="hidden" name="id" value={f.id} /><button className="text-sm text-mut underline hover:text-acc">Delete</button></form>}</td>
@@ -176,7 +180,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <form action={addMember} className="card grid content-start gap-3">
               <h2 className="h-sec">Add to team</h2>
               <input type="hidden" name="project_id" value={p.id} />
-              <label className="label">Person<select name="user_id" required className="input" defaultValue="">{[<option key="" value="" disabled>Select…</option>, ...(staff ?? []).filter((x) => !teamIds.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)]}</select></label>
+              <label className="label">Person<select name="user_id" required className="input" defaultValue="">{[<option key="" value="" disabled>Select…</option>, ...assignable.filter((x) => !teamIds.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)]}</select></label>
               <label className="label">Role on project<select name="role" defaultValue="Crew" className="input">{MEMBER_ROLES.map((r) => <option key={r}>{r}</option>)}</select></label>
               <button className="btn-navy">Add</button>
               <p className="text-[13px] text-mut">They get a notification and can open the project from their dashboard.</p>

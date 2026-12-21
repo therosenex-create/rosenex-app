@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isAdmin, OFFICE, requireRole } from "@/lib/auth";
+import { isAdmin, OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, fmtDateTime, money } from "@/lib/format";
 import { LEAD_STATUSES, PRIORITIES, type Lead } from "@/lib/leads";
 import StatusPill from "@/components/StatusPill";
@@ -17,8 +17,9 @@ export default async function Inquiry({ params }: PageProps<"/office/inquiries/[
   const l = data as Lead;
   const [{ data: acts }, { data: staff }] = await Promise.all([
     supabase.from("lead_activity").select("*").eq("lead_id", id).order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
   ]);
+  const assignable = (staff ?? []).filter(isAssignableStaff);
   const name = (uid: string | null) => { const p = staff?.find((x) => x.id === uid); return p ? p.full_name || p.email : uid ? "Former staff" : "Website"; };
   return (
     <div className="max-w-6xl">
@@ -68,7 +69,7 @@ export default async function Inquiry({ params }: PageProps<"/office/inquiries/[
             <h2 className="h-sec">Manage</h2>
             <input type="hidden" name="id" value={l.id} />
             <label className="label">Status<select name="status" defaultValue={l.status} className="input">{LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
-            <label className="label">Owner<select name="assigned_to" defaultValue={l.assigned_to ?? ""} className="input"><option value="">Unassigned</option>{staff?.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
+            <label className="label">Owner<select name="assigned_to" defaultValue={l.assigned_to ?? ""} className="input"><option value="">Unassigned</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
             <label className="label">Priority<select name="priority" defaultValue={l.priority} className="input">{PRIORITIES.map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="label">Next follow-up<input type="date" name="follow_up" defaultValue={l.follow_up ?? ""} className="input" /></label>
             <label className="label">Bid / decision date<input type="date" name="bid_due" defaultValue={l.bid_due ?? ""} className="input" /></label>

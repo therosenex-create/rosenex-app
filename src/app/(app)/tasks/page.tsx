@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isOffice, requireRole, STAFF } from "@/lib/auth";
+import { isOffice, requireRole, STAFF, isAssignableStaff } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { TASK_STATUSES, type Task } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
@@ -14,7 +14,7 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   const [{ data }, { data: projects }, { data: staff }] = await Promise.all([
     supabase.from("tasks").select("*").order("due_date", { ascending: true, nullsFirst: false }).limit(1000),
     supabase.from("jobs").select("id,name,active").order("name"),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
   ]);
   let rows = (data ?? []) as Task[];
   if (view === "mine") rows = rows.filter((t) => t.assignee_id === profile.id);
@@ -23,6 +23,7 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   else if (status !== "all") rows = rows.filter((t) => t.status === status);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const pname = (id: string | null) => projects?.find((x) => x.id === id)?.name ?? "General";
+  const assignable = (staff ?? []).filter(isAssignableStaff);
   const name = (id: string | null) => { const x = staff?.find((y) => y.id === id); return x ? x.full_name || x.email : "—"; };
   const tabs: [string, string][] = [["mine", "Assigned to me"], ["created", "Created by me"], ...(office ? [["all", "All tasks"] as [string, string]] : [])];
   return (
@@ -36,7 +37,7 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
         <form action={createTask} className="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.3fr_1fr_150px_120px_auto]">
           <label className="label">Title<input name="title" required maxLength={200} className="input" /></label>
           <label className="label">Project<select name="project_id" className="input" defaultValue=""><option value="">General (no project)</option>{projects?.filter((x) => x.active).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-          <label className="label">Assign to<select name="assignee_id" className="input" defaultValue={office ? "" : profile.id}>{office && <option value="">Unassigned</option>}{(office ? staff ?? [] : (staff ?? []).filter((x) => x.id === profile.id)).map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
+          <label className="label">Assign to<select name="assignee_id" className="input" defaultValue={office ? "" : profile.id}>{office && <option value="">Unassigned</option>}{(office ? assignable : assignable.filter((x) => x.id === profile.id)).map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
           <label className="label">Due<input type="date" name="due_date" className="input" /></label>
           <label className="label">Priority<select name="priority" defaultValue="Normal" className="input">{["Low", "Normal", "High", "Urgent"].map((x) => <option key={x}>{x}</option>)}</select></label>
           <button className="btn-acc">Add</button>

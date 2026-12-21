@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { PROJECT_TYPES } from "@/lib/company";
 import { MANUAL_SOURCES } from "@/lib/leads";
 import { createInquiry } from "../../actions";
 
 export default async function NewInquiry() {
   const { supabase, profile } = await requireRole(OFFICE);
-  const { data: staff } = await supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name");
+  const { data: staffRows } = await supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name");
+  const staff = (staffRows ?? []).filter(isAssignableStaff);
   return (
     <div className="max-w-3xl">
       <Link href="/office/inquiries" className="text-sm font-semibold text-steel">← Inquiries</Link>

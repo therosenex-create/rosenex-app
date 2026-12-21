@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, fmtDateTime, money } from "@/lib/format";
 import { LEAD_STATUSES, OPEN_LEAD, todayKey, type Lead } from "@/lib/leads";
 import StatusPill from "@/components/StatusPill";
@@ -11,7 +11,7 @@ export default async function Inquiries({ searchParams }: PageProps<"/office/inq
   const { supabase, profile } = await requireRole(OFFICE);
   const [{ data }, { data: staff }] = await Promise.all([
     supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(1000),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
   ]);
   const today = todayKey();
   let rows = (data ?? []) as Lead[];
@@ -22,6 +22,7 @@ export default async function Inquiries({ searchParams }: PageProps<"/office/inq
   else if (owner === "none") rows = rows.filter((l) => !l.assigned_to);
   else if (owner) rows = rows.filter((l) => l.assigned_to === owner);
   if (q) rows = rows.filter((l) => [l.first_name, l.last_name, l.organization, l.email, l.project_type, l.description, l.location].join(" ").toLowerCase().includes(q));
+  const assignable = (staff ?? []).filter(isAssignableStaff);
   const name = (id: string | null) => { const p = staff?.find((x) => x.id === id); return p ? p.full_name || p.email : "—"; };
   const total = rows.reduce((t, l) => t + Number(l.estimated_value ?? 0), 0);
   return (
@@ -33,7 +34,7 @@ export default async function Inquiries({ searchParams }: PageProps<"/office/inq
       <form className="card mt-5 grid items-end gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_180px_200px_200px_auto]">
         <label className="label">Search<input name="q" defaultValue={q} className="input" placeholder="Name, agency, scope, location" /></label>
         <label className="label">Status<select name="status" defaultValue={status} className="input"><option value="">Open (all stages)</option>{LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
-        <label className="label">Owner<select name="owner" defaultValue={owner} className="input"><option value="">Anyone</option><option value="me">Me</option><option value="none">Unassigned</option>{staff?.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
+        <label className="label">Owner<select name="owner" defaultValue={owner} className="input"><option value="">Anyone</option><option value="me">Me</option><option value="none">Unassigned</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
         <label className="label">Show<select name="view" defaultValue={view} className="input"><option value="">Open inquiries</option><option value="action">Needs action (new or follow-up due)</option><option value="all">All, including closed</option></select></label>
         <button className="btn-navy">Filter</button>
       </form>

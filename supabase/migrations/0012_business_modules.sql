@@ -397,7 +397,8 @@ create index if not exists safety_form_archives_project on public.safety_form_ar
 
 -- ---------- updated_at ----------
 create or replace function public.touch_updated_at() returns trigger
-language plpgsql as $$
+language plpgsql
+set search_path = public as $$
 begin
   new.updated_at := now();
   return new;
@@ -923,7 +924,7 @@ revoke all on function public.is_books_officer() from public;
 revoke all on function public.is_comp_officer() from public;
 revoke all on function public.business_filename(text) from public;
 revoke all on function public.touch_updated_at() from public;
-revoke all on function public.office_file_employee_document(uuid, text, text, text, text, text, date, date) from public;
+revoke execute on function public.office_file_employee_document(uuid, text, text, text, text, text, date, date) from public, anon;
 grant execute on function public.is_books_officer(), public.is_comp_officer(), public.business_filename(text) to authenticated;
 grant execute on function public.office_file_employee_document(uuid, text, text, text, text, text, date, date) to authenticated;
 grant execute on function public.guard_employee_document(), public.on_employee_document() to authenticated;

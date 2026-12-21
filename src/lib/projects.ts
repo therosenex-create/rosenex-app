@@ -14,7 +14,7 @@ export type DailyReport = {
 };
 export type ProjectFile = {
   id: string; project_id: string; daily_report_id: string | null; task_id: string | null; path: string; name: string;
-  size: number | null; category: string; uploaded_by: string | null; created_at: string;
+  size: number | null; category: string; uploaded_by: string | null; created_at: string; description?: string | null;
 };
 export const PROJECT_STATUSES = ["Pre-construction", "Active", "On hold", "Complete", "Closed"];
 export const TASK_STATUSES = ["To do", "In progress", "Blocked", "Done"];

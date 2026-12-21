@@ -9,6 +9,8 @@ import {
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import OfficeFileAttach from "@/components/OfficeFileAttach";
+import { ModuleFileLink } from "@/components/CatalogFileLink";
+import { isStoredObjectPath } from "@/lib/driveLinks";
 import SafetyArchiveForm from "./SafetyArchiveForm";
 import { saveIncident, saveInspection, saveTraining } from "./actions";
 
@@ -45,7 +47,7 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
   const shownTraining = trainingRows.filter((r) => matchesQuery(q, r.course, r.provider, r.notes, person(r.employee_id)));
   const shownInspections = inspectionRows.filter((r) => matchesQuery(q, r.inspection_type, r.result, r.inspector, r.findings, jobName(r.project_id)));
   const shownArchive = archiveRows.filter((r) => matchesQuery(q, r.form_type, r.description, r.file_name, jobName(r.project_id)));
-  const paths = [...incidentRows, ...trainingRows, ...inspectionRows, ...archiveRows].map((r) => r.storage_path).filter(Boolean) as string[];
+  const paths = [...incidentRows, ...trainingRows, ...inspectionRows, ...archiveRows].map((r) => r.storage_path).filter(isStoredObjectPath);
   const signed = paths.length ? (await supabase.storage.from("safety-archive").createSignedUrls(paths, 120)).data ?? [] : [];
   const fileUrl = (path: string | null) => (path ? signed.find((x) => x.path === path)?.signedUrl : null);
 
@@ -95,8 +97,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
               </div>
               <p className="mt-1 text-[15px]">{r.description}</p>
               <p className="mt-1 text-[13px] text-mut">{jobName(r.project_id)} · {person(r.employee_id)}{r.corrective_action ? ` · ${r.corrective_action}` : ""}</p>
-              {fileUrl(r.storage_path) ? <a className="mt-2 inline-block font-semibold text-steel underline" href={fileUrl(r.storage_path)!} target="_blank" rel="noreferrer">Open {r.file_name}</a>
-                : <OfficeFileAttach bucket="safety-archive" table="safety_incidents" id={r.id} pathPrefix={`incidents/${r.id}`} />}
+              <ModuleFileLink path={r.storage_path} name={r.file_name ?? "incident"} fields={[r.description]} signedUrl={fileUrl(r.storage_path)}
+                missing={<OfficeFileAttach bucket="safety-archive" table="safety_incidents" id={r.id} pathPrefix={`incidents/${r.id}`} />} />
             </article>
           ))}{!shownIncidents.length && <p className="text-mut">No incidents match.</p>}</div>
         </>
@@ -118,7 +120,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
             <thead><tr><th>Employee</th><th>Course</th><th>Completed</th><th>Expires</th><th>File</th></tr></thead>
             <tbody>{shownTraining.map((r) => (
               <tr key={r.id}><td>{person(r.employee_id)}</td><td>{r.course}{r.provider ? ` · ${r.provider}` : ""}</td><td>{fmtDate(r.completed_on)}</td><td>{fmtDate(r.expires_on)}</td>
-                <td>{fileUrl(r.storage_path) ? <a className="underline" href={fileUrl(r.storage_path)!} target="_blank" rel="noreferrer">Open</a> : <OfficeFileAttach bucket="safety-archive" table="safety_training_records" id={r.id} pathPrefix={`training/${r.id}`} />}</td></tr>
+                <td><ModuleFileLink path={r.storage_path} name={r.file_name ?? "training"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
+                  missing={<OfficeFileAttach bucket="safety-archive" table="safety_training_records" id={r.id} pathPrefix={`training/${r.id}`} />} /></td></tr>
             ))}{!shownTraining.length && <tr><td colSpan={5} className="py-6 text-center text-mut">No training records match.</td></tr>}</tbody>
           </table></div>
         </>
@@ -143,8 +146,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
                 <span className="text-[13px] text-mut">{fmtDate(r.inspection_date)} · {r.result} · {jobName(r.project_id)}</span>
               </div>
               <p className="mt-1 text-[15px]">{r.findings ?? "No findings recorded"}{r.inspector ? ` · ${r.inspector}` : ""}</p>
-              {fileUrl(r.storage_path) ? <a className="mt-2 inline-block font-semibold text-steel underline" href={fileUrl(r.storage_path)!} target="_blank" rel="noreferrer">Open {r.file_name}</a>
-                : <OfficeFileAttach bucket="safety-archive" table="safety_inspections" id={r.id} pathPrefix={`inspections/${r.id}`} />}
+              <ModuleFileLink path={r.storage_path} name={r.file_name ?? "inspection"} fields={[r.notes, r.description, r.findings]} signedUrl={fileUrl(r.storage_path)}
+                missing={<OfficeFileAttach bucket="safety-archive" table="safety_inspections" id={r.id} pathPrefix={`inspections/${r.id}`} />} />
             </article>
           ))}{!shownInspections.length && <p className="text-mut">No inspections match.</p>}</div>
         </>
@@ -160,8 +163,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
                 <span className="text-[13px] text-mut">{fmtDate(r.form_date)} · {jobName(r.project_id)}</span>
               </div>
               <p className="mt-1 text-[15px]">{r.description ?? r.file_name}</p>
-              {fileUrl(r.storage_path) ? <a className="mt-2 inline-block font-semibold text-steel underline" href={fileUrl(r.storage_path)!} target="_blank" rel="noreferrer">Open {r.file_name}</a>
-                : <span className="text-mut">File not available</span>}
+              <ModuleFileLink path={r.storage_path} name={r.file_name} fields={[r.description]} signedUrl={fileUrl(r.storage_path)}
+                missing={<span className="text-mut">File not available</span>} />
             </article>
           ))}{!shownArchive.length && <p className="text-mut">No archived signed forms match.</p>}</div>
         </>

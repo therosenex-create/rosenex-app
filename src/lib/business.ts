@@ -41,16 +41,16 @@ export type LedgerTxn = {
 export type VendorBill = {
   id: string; vendor_id: string; project_id: string | null; bill_date: string; due_date: string | null;
   invoice_no: string | null; amount: number; balance: number; status: string; memo: string | null;
-  storage_path: string | null; file_name: string | null;
+  notes?: string | null; storage_path: string | null; file_name: string | null;
 };
 export type FinancialReport = {
   id: string; report_type: string; period_start: string | null; period_end: string | null; as_of: string | null;
   snapshot: Record<string, unknown>; storage_path: string | null; file_name: string | null; created_at: string;
-  source_system: string | null; source_id: string | null;
+  source_system: string | null; source_id: string | null; notes?: string | null; memo?: string | null; description?: string | null;
 };
 export type Payment = {
   id: string; payment_kind: string; direction: string; paid_on: string; amount: number; method: string;
-  reference: string | null; memo: string | null; vendor_id: string | null; employee_id: string | null;
+  reference: string | null; memo: string | null; notes?: string | null; vendor_id: string | null; employee_id: string | null;
   project_id: string | null; storage_path: string | null; file_name: string | null;
 };
 export type DirRegistration = {
@@ -78,7 +78,7 @@ export type SafetyTraining = {
 };
 export type SafetyInspection = {
   id: string; project_id: string | null; inspection_date: string; inspector: string | null;
-  inspection_type: string; result: string; findings: string | null;
+  inspection_type: string; result: string; findings: string | null; notes?: string | null; description?: string | null;
   storage_path: string | null; file_name: string | null;
 };
 export type SafetyArchive = {

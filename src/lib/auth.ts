@@ -10,7 +10,16 @@ export type Profile = {
   /** Set by migration 0008. Missing until that file is applied. */
   access_state?: "staff" | "former" | "disabled";
   worker_class?: "w2" | "contractor";
+  employment_status?: string | null;
 };
+
+/** Current staff who can still be assigned work. Former employees stay on People and Documents. */
+export function isAssignableStaff(p: { active?: boolean | null; access_state?: string | null; employment_status?: string | null }) {
+  if (p.active === false) return false;
+  if (p.access_state === "former" || p.access_state === "disabled") return false;
+  if (p.employment_status === "Former" || p.employment_status === "Terminated") return false;
+  return true;
+}
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: "Administrator", executive: "Executive", project_manager: "Project manager", finance: "Finance", employee: "Field employee", customer: "Customer",

@@ -16,7 +16,7 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount }: {
   const week = weekStart(0).toISOString();
   const monday = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(weekStart(0));
   const [schedules, reports, photos, corrections, batches, weekEntries, weekSheets] = await Promise.all([
-    supabase.from("schedules").select("id, user_id, project_id, work_date, start_time").eq("work_date", today).not("published_at", "is", null),
+    supabase.from("schedules").select("id, user_id, project_id, work_date, start_time, report_time").eq("work_date", today).not("published_at", "is", null),
     supabase.from("daily_reports").select("id, project_id, author_id, report_date, status, work_performed").eq("report_date", today),
     supabase.from("project_files").select("id, project_id, name, created_at, uploaded_by, daily_report_id").eq("category", "Photo").order("created_at", { ascending: false }).limit(8),
     supabase.from("time_corrections").select("id, user_id, kind, status, created_at").eq("status", "Pending").order("created_at", { ascending: false }).limit(12),
@@ -37,7 +37,7 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount }: {
     <div className="mt-8 grid gap-6 lg:grid-cols-3">
       <Panel title="Today's schedule" href="/office/schedule">
         {shifts.slice(0, 8).map((s) => (
-          <li key={s.id} className="py-2"><b>{name(s.user_id)}</b><span className="block text-[13px] text-mut">{jobName(s.project_id)} · report {String(s.start_time).slice(0, 5)}</span></li>
+          <li key={s.id} className="py-2"><b>{name(s.user_id)}</b><span className="block text-[13px] text-mut">{jobName(s.project_id)} · report {String(s.report_time ?? s.start_time).slice(0, 5)}</span></li>
         ))}
         {!shifts.length && <Empty>{schedules.error ? "Schedule is not available yet." : "No published shifts today."}</Empty>}
       </Panel>

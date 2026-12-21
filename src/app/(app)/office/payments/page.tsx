@@ -5,6 +5,8 @@ import { PAYMENT_KINDS, PAYMENT_METHODS, matchesQuery, moneyValue, type Payment,
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import OfficeFileAttach from "@/components/OfficeFileAttach";
+import { ModuleFileLink } from "@/components/CatalogFileLink";
+import { isStoredObjectPath } from "@/lib/driveLinks";
 import PayrollMfa from "../payroll/PayrollMfa";
 import { savePayment } from "./actions";
 
@@ -58,7 +60,7 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
   });
   const out = payments.filter((p) => p.direction === "Out").reduce((t, p) => t + moneyValue(p.amount), 0);
   const inn = payments.filter((p) => p.direction === "In").reduce((t, p) => t + moneyValue(p.amount), 0);
-  const paths = filtered.map((p) => p.storage_path).filter(Boolean) as string[];
+  const paths = filtered.map((p) => p.storage_path).filter(isStoredObjectPath);
   const signed = paths.length ? (await supabase.storage.from("finance-docs").createSignedUrls(paths, 120)).data ?? [] : [];
   const fileUrl = (path: string | null) => (path ? signed.find((x) => x.path === path)?.signedUrl : null);
   const defaultKind = tab === "employees" ? "Employee payment" : tab === "receipts" ? "Receipt" : "Vendor payment";
@@ -126,8 +128,8 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
             <span>{p.direction === "In" ? "+" : "−"}{money(moneyValue(p.amount))}</span>
           </div>
           <p className="mt-1 text-[15px]">{vendorName(p.vendor_id)} · {person(p.employee_id)} · {jobName(p.project_id)}{p.memo ? ` · ${p.memo}` : ""}</p>
-          {fileUrl(p.storage_path) ? <a className="mt-2 inline-block font-semibold text-steel underline" href={fileUrl(p.storage_path)!} target="_blank" rel="noreferrer">Open {p.file_name}</a>
-            : <OfficeFileAttach bucket="finance-docs" table="payments" id={p.id} pathPrefix={`payments/${p.id}`} />}
+          <ModuleFileLink path={p.storage_path} name={p.file_name ?? "receipt"} fields={[p.memo, p.notes]} signedUrl={fileUrl(p.storage_path)}
+            missing={<OfficeFileAttach bucket="finance-docs" table="payments" id={p.id} pathPrefix={`payments/${p.id}`} />} />
         </article>
       ))}{!filtered.length && <p className="text-mut">No payments match.</p>}</div>
     </div>

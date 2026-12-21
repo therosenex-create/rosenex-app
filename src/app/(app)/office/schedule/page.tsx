@@ -1,4 +1,4 @@
-import { OFFICE, requireRole } from "@/lib/auth";
+import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import Flash from "@/components/Flash";
 import { publishShift } from "../actions";
@@ -8,10 +8,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
   const { supabase } = await requireRole(OFFICE);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const [{ data: people }, { data: jobs }, { data: rows, error }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
+    supabase.from("profiles").select("id, full_name, email, active, access_state, employment_status").neq("role", "customer").order("full_name"),
     supabase.from("jobs").select("id, name").eq("active", true).order("name"),
     supabase.from("schedules").select("id, user_id, project_id, work_date, start_time, end_time, published_at, notes").gte("work_date", today).order("work_date").limit(40),
   ]);
+  const assignable = (people ?? []).filter(isAssignableStaff);
   const name = (id: string) => people?.find((p) => p.id === id)?.full_name || people?.find((p) => p.id === id)?.email || "Person";
   const job = (id: string | null) => jobs?.find((j) => j.id === id)?.name ?? "No job";
   return (
@@ -20,7 +21,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
       <p className="mt-1 text-mut">Publish a shift and the employee sees the reporting time, place, and supervisor on their phone. Only the job&apos;s project manager, superintendent, or an administrator can save it.</p>
       <Flash sp={sp} />
       <form action={publishShift} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="label">Employee<select name="user_id" required className="input" defaultValue=""><option value="" disabled>Choose</option>{(people ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
+        <label className="label">Employee<select name="user_id" required className="input" defaultValue=""><option value="" disabled>Choose</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
         <label className="label">Job<select name="project_id" required className="input" defaultValue=""><option value="" disabled>Choose</option>{(jobs ?? []).map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>
         <label className="label">Date<input type="date" name="work_date" required defaultValue={today} className="input" /></label>
         <label className="label">Report by<input type="time" name="report_time" required defaultValue="06:30" className="input" /></label>
