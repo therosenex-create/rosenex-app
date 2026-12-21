@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildMonthSeries, parseApAging, parseArAging, parseBalanceSheet, parseProfitAndLoss,
+  latestReport, payablesFromReports, receivablesFromReports, taskProgress,
+} from "./dashboard.ts";
+
+const arAging = {
+  detail: { summary: { totalOverdue: 94869.37, overdueInvoiceCount: 4 } },
+};
+const apAging = {
+  detail: { summary: { totalOwed: 829.46, overdueCount: 2 } },
+};
+const profitAndLoss = {
+  report: { netIncome: 178391.76 },
+};
+const balanceSheet = {
+  report: {
+    summary: {
+      totalAssets: 412000.12,
+      totalLiabilities: 98000.5,
+      totalEquity: 313999.62,
+      assetBreakdown: { cash: 54000.25, accountsReceivable: 94869.37 },
+      liabilityBreakdown: { accountsPayable: 829.46 },
+    },
+    ratios: { workingCapital: 120000.4 },
+  },
+};
+
+test("QBO A/R aging snapshot reads detail.summary.totalOverdue", () => {
+  assert.deepEqual(parseArAging(arAging), { total: 94869.37, overdueInvoiceCount: 4 });
+  assert.equal(receivablesFromReports(arAging, balanceSheet).value, 94869.37);
+  assert.equal(receivablesFromReports(arAging, balanceSheet).source, "ar");
+});
+
+test("A/R falls back to the balance sheet receivable, never a guessed invoice sum", () => {
+  assert.equal(receivablesFromReports({ detail: { summary: {} } }, balanceSheet).value, 94869.37);
+  assert.equal(receivablesFromReports({ detail: { summary: {} } }, balanceSheet).source, "balance-sheet");
+  assert.equal(receivablesFromReports({ note: "no figures" }, { note: "no figures" }).value, null);
+});
+
+test("QBO A/P aging snapshot reads detail.summary.totalOwed", () => {
+  assert.deepEqual(parseApAging(apAging), { total: 829.46, overdueCount: 2 });
+  assert.equal(payablesFromReports(apAging, balanceSheet).value, 829.46);
+  assert.equal(payablesFromReports({ detail: {} }, balanceSheet).value, 829.46);
+});
+
+test("QBO P&L and balance sheet snapshots read the live report paths", () => {
+  assert.equal(parseProfitAndLoss(profitAndLoss).netIncome, 178391.76);
+  assert.deepEqual(parseBalanceSheet(balanceSheet), {
+    totalAssets: 412000.12,
+    totalLiabilities: 98000.5,
+    totalEquity: 313999.62,
+    cash: 54000.25,
+    workingCapital: 120000.4,
+    accountsReceivable: 94869.37,
+    accountsPayable: 829.46,
+  });
+});
+
+test("month series uses recorded ledger and payment rows", () => {
+  const series = buildMonthSeries(
+    [
+      { txn_type: "Invoice", txn_date: "2026-11-04", amount: 100 },
+      { txn_type: "Expense", txn_date: "2026-12-02", amount: 40 },
+    ],
+    [{ direction: "In", paid_on: "2026-12-10", amount: 25 }],
+    3,
+    new Date("2026-12-21T18:00:00Z"),
+  );
+  assert.equal(series.length, 3);
+  assert.equal(series[1].revenue, 100);
+  assert.equal(series[2].expenses, 40);
+  assert.equal(series[2].cashIn, 25);
+});
+
+test("latest financial report prefers a newer as_of over a newer created_at", () => {
+  const picked = latestReport([
+    { report_type: "P&L", as_of: "2025-12-31", period_end: "2025-12-31", created_at: "2026-12-20T18:00:01Z" },
+    { report_type: "P&L", as_of: "2026-12-20", period_end: "2026-12-20", created_at: "2026-12-20T18:00:00Z" },
+    { report_type: "Balance Sheet", as_of: "2025-12-31", period_end: "2025-12-31", created_at: "2026-12-20T18:00:01Z" },
+    { report_type: "Balance Sheet", as_of: "2026-12-20", period_end: "2026-12-20", created_at: "2026-12-20T18:00:00Z" },
+  ], "P&L");
+  assert.equal(picked?.as_of, "2026-12-20");
+  assert.equal(latestReport([
+    { report_type: "Balance Sheet", as_of: "2025-12-31", period_end: "2025-12-31", created_at: "2026-12-20T18:00:01Z" },
+    { report_type: "Balance Sheet", as_of: "2026-12-20", period_end: "2026-12-20", created_at: "2026-12-20T18:00:00Z" },
+  ], "Balance Sheet")?.as_of, "2026-12-20");
+});
+
+test("task progress stays honest when a project has no tasks", () => {
+  assert.deepEqual(taskProgress(0, 0), { pct: null, label: "No tasks yet" });
+  assert.equal(taskProgress(2, 4).pct, 50);
+});

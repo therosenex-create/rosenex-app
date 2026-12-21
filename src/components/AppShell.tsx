@@ -1,33 +1,48 @@
-import ShellFrame, { type NavSection } from "@/components/ShellFrame";
+import ShellFrame, { type NavSection, type NoteItem, type PendingItem, type SearchHit } from "@/components/ShellFrame";
 import { ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 
 function officeSections(role: Role): NavSection[] {
   const finance = role === "admin" || role === "executive" || role === "finance";
-  const books = finance;
   const adminish = role === "admin" || role === "executive";
   const sections: NavSection[] = [
-    { id: "overview", label: "Overview", href: "/dashboard", icon: "overview", links: [] },
+    { id: "overview", label: "Executive Overview", href: "/dashboard", icon: "overview", links: [] },
     {
       id: "projects",
       label: "Projects",
       href: "/office/projects",
       icon: "projects",
       links: [
-        { href: "/office/projects", label: "Projects", match: ["/projects"] },
+        { href: "/office/projects", label: "All projects", match: ["/projects"] },
         { href: "/tasks", label: "Tasks" },
-        { href: "/office/bids", label: "Bid Desk" },
-        ...(role === "finance" ? [] : [{ href: "/office/inquiries", label: "Inquiries" }]),
         { href: "/office/requests", label: "Portal requests" },
       ],
     },
     {
+      id: "bids",
+      label: "Bids & Estimating",
+      href: role === "finance" ? "/office/bids" : "/office/inquiries",
+      icon: "bids",
+      links: [
+        ...(role === "finance" ? [] : [
+          { href: "/office/inquiries", label: "Inquiries" },
+          { href: "/office/inquiries?status=Quoting", label: "Quoting" },
+          { href: "/office/inquiries?status=Won", label: "Awarded inquiries" },
+        ]),
+        { href: "/office/bids", label: "Bid Desk" },
+        { href: "/office/bids?show=open", label: "Active bids" },
+        { href: "/office/bids?show=Submitted", label: "Submitted" },
+        { href: "/office/bids?show=Awarded", label: "Awarded" },
+      ],
+    },
+    {
       id: "field",
-      label: "Field",
+      label: "Field Operations",
       href: "/office/schedule",
       icon: "field",
       links: [
         { href: "/office/schedule", label: "Schedule" },
         { href: "/office/time", label: "Crew time" },
+        { href: "/tasks", label: "Tasks" },
         { href: "/office/timesheets", label: "Timesheets" },
         { href: "/approvals", label: "Approvals" },
         { href: "/crew", label: "My time clock" },
@@ -37,12 +52,11 @@ function officeSections(role: Role): NavSection[] {
     {
       id: "finance",
       label: "Finance",
-      href: books ? "/office/accounting" : "/office/finance",
+      href: finance ? "/office/accounting" : "/office/finance",
       icon: "finance",
       links: [
-        ...(books ? [{ href: "/office/accounting", label: "Accounting" }, { href: "/office/payments", label: "Payments" }] : []),
+        ...(finance ? [{ href: "/office/accounting", label: "Accounting" }, { href: "/office/payments", label: "Payments" }, { href: "/office/payroll", label: "Payroll" }] : []),
         { href: "/office/finance", label: "Job finance" },
-        ...(books ? [{ href: "/office/payroll", label: "Payroll files" }] : []),
       ],
     },
     {
@@ -51,21 +65,49 @@ function officeSections(role: Role): NavSection[] {
       href: finance ? "/office/dir" : "/office/safety",
       icon: "compliance",
       links: [
-        ...(adminish || role === "finance" ? [{ href: "/office/compliance", label: "Compliance" }] : []),
         ...(finance ? [{ href: "/office/dir", label: "DIR" }] : []),
         { href: "/office/safety", label: "Safety" },
+        ...(adminish || role === "finance" || role === "project_manager" ? [{ href: "/office/compliance", label: "Company compliance" }] : []),
       ],
     },
     {
       id: "people",
-      label: "People",
+      label: "People & HR",
       href: "/office/people",
       icon: "people",
       links: [
         { href: "/office/people", label: role === "project_manager" || role === "finance" ? "Directory" : "People" },
         { href: "/board", label: "Board" },
         ...(adminish ? [{ href: "/office/communications", label: "Phone & messages" }, { href: "/office/audit", label: "Audit log" }] : []),
+      ],
+    },
+    {
+      id: "docs",
+      label: "Documents",
+      href: "/documents",
+      icon: "docs",
+      links: [
         { href: "/documents", label: "My documents" },
+        { href: "/office/compliance", label: "Company documents" },
+      ],
+    },
+    {
+      id: "reports",
+      label: "Reports",
+      href: finance ? "/office/accounting?tab=reports" : "/office/finance",
+      icon: "reports",
+      links: finance
+        ? [{ href: "/office/accounting?tab=reports", label: "Financial reports" }, { href: "/office/audit", label: "Audit log" }].filter((l) => l.href !== "/office/audit" || adminish)
+        : [{ href: "/office/finance", label: "Job finance" }],
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      href: "/account",
+      icon: "settings",
+      links: [
+        { href: "/account", label: "Profile & password" },
+        { href: "/notifications", label: "Notifications" },
       ],
     },
   ];
@@ -99,7 +141,18 @@ const FORMER: NavSection[] = [
   { id: "docs", label: "Documents", href: "/documents", icon: "docs", links: [] },
 ];
 
-export default function AppShell({ profile, unread, children }: { profile: Profile; unread: number; children: React.ReactNode }) {
+export default function AppShell({
+  profile, unread, children, searchHits = [], notes = [], pending = [], mfa = "none",
+}: {
+  profile: Profile;
+  unread: number;
+  children: React.ReactNode;
+  searchHits?: SearchHit[];
+  notes?: NoteItem[];
+  pending?: PendingItem[];
+  mfa?: "aal2" | "aal1" | "none";
+}) {
+  const office = profile.access_state !== "former" && profile.role !== "customer" && profile.role !== "employee";
   const sections = profile.access_state === "former"
     ? FORMER
     : profile.role === "customer"
@@ -108,11 +161,25 @@ export default function AppShell({ profile, unread, children }: { profile: Profi
         ? EMPLOYEE
         : officeSections(profile.role);
   const roleLabel = profile.role === "customer" ? "Customer portal" : ROLE_LABEL[profile.role];
+  const finance = profile.role === "admin" || profile.role === "executive" || profile.role === "finance";
+  const actions = office
+    ? [
+        ...(profile.role === "finance" ? [] : [{ href: "/office/inquiries/new", label: "New inquiry" }]),
+        { href: "/office/projects", label: "New project" },
+        { href: "/office/schedule", label: "Schedule" },
+        ...(finance ? [{ href: "/office/accounting", label: "Accounting" }] : []),
+      ]
+    : [];
   return (
     <ShellFrame
-      profile={{ role: profile.role, full_name: profile.full_name, email: profile.email, roleLabel }}
+      profile={{ role: profile.role, full_name: profile.full_name, email: profile.email, roleLabel, mfa }}
       unread={unread}
       sections={sections}
+      office={office}
+      searchHits={searchHits}
+      notes={notes}
+      pending={pending}
+      actions={actions}
     >
       {children}
     </ShellFrame>
