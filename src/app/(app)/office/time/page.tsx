@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isAdmin, OFFICE, requireRole } from "@/lib/auth";
+import { isAdmin, OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { addPunch, adminEditEntry, decideCorrection } from "../actions";
@@ -14,7 +14,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
   const we = new Date(ws.getTime() + 7 * 864e5);
   const [{ data: entries }, { data: people }, { data: jobs }, { data: corrections }] = await Promise.all([
     supabase.from("time_entries").select("*").gte("clock_in", ws.toISOString()).lt("clock_in", we.toISOString()).order("clock_in"),
-    supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer"),
+    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer"),
     supabase.rpc("clock_jobs"),
     supabase.from("time_corrections").select("id, user_id, kind, reason, status, created_at").eq("status", "Pending").order("created_at"),
   ]);
@@ -24,7 +24,8 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
   const list = all.filter((e) => !e.voided_at);
   const days = weekDays(ws);
   const now = serverNow();
-  const staff = (people ?? []).filter((p) => p.role === "employee" || list.some((e) => e.user_id === p.id));
+  const assignable = (people ?? []).filter(isAssignableStaff);
+  const staff = assignable.filter((p) => p.role === "employee" || list.some((e) => e.user_id === p.id));
   const name = (id: string) => { const p = people?.find((x) => x.id === id); return p?.full_name || p?.email || "Unknown"; };
   const grid = staff.map((p) => {
     const mine = list.filter((e) => e.user_id === p.id);
@@ -73,7 +74,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           <summary className="cursor-pointer font-semibold text-navy">Add a missing punch</summary>
           <form action={addPunch} className="mt-3 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr_1fr_90px_1fr_auto]">
             <input type="hidden" name="w" value={back} />
-            <label className="label">Employee<select name="user_id" className="input" required defaultValue=""><option value="" disabled>Choose</option>{(people ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
+            <label className="label">Employee<select name="user_id" className="input" required defaultValue=""><option value="" disabled>Choose</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
             <label className="label">Job<select name="job_id" className="input" defaultValue=""><option value="">No job</option>{(jobs ?? []).map((j: { id: string; name: string }) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>
             <label className="label">In<input type="datetime-local" name="clock_in" className="input" required /></label>
             <label className="label">Out<input type="datetime-local" name="clock_out" className="input" required /></label>

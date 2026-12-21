@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ADMIN, requireRole, ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { disableEmployee, releaseEmployee, saveStaffProfile, setWorkerClass } from "../../actions";
+import type { EmployeeDoc } from "@/lib/employeeDocs";
+import PersonnelFileForm from "../PersonnelFileForm";
 
 const ROLES: Role[] = ["employee", "project_manager", "finance", "executive", "admin", "customer"];
 
@@ -13,6 +15,13 @@ export default async function Person({ params }: PageProps<"/office/people/[id]"
   if (!data) notFound();
   const p = data as Profile;
   const self = p.id === me.id;
+  const { data: docs } = await supabase.from("employee_documents")
+    .select("id, owner_id, category, name, issuer, document_number, issued_on, expires_on, storage_path, file_name, status, replaces_id, review_note, created_at")
+    .eq("owner_id", p.id).order("created_at", { ascending: false });
+  const files = (docs ?? []) as EmployeeDoc[];
+  const paths = files.map((d) => d.storage_path);
+  const signed = paths.length ? (await supabase.storage.from("employee-docs").createSignedUrls(paths, 60)).data ?? [] : [];
+  const fileUrl = (path: string) => signed.find((x) => x.path === path)?.signedUrl;
   return (
     <div className="max-w-3xl">
       <Link href="/office/people" className="text-sm font-semibold text-steel">← People</Link>
@@ -61,6 +70,23 @@ export default async function Person({ params }: PageProps<"/office/people/[id]"
           <button className="btn">Disable sign-in</button>
         </form>
       </div>
+      <section className="mt-8">
+        <h2 className="h-sec">Employee documents</h2>
+        <p className="mt-1 text-[15px] text-mut">Certifications, identification, forms, contracts, onboarding packets, and personnel records. A former employee can still open their own entitled files.</p>
+        <ul className="mt-3 divide-y divide-line">
+          {files.map((d) => {
+            const href = fileUrl(d.storage_path);
+            return (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span><b>{d.name}</b> <span className="text-[13px] text-mut">{d.category} · {d.status}{d.expires_on ? ` · expires ${fmtDate(d.expires_on)}` : ""}</span></span>
+                {href ? <a className="btn" href={href} target="_blank" rel="noreferrer">Open</a> : <span className="text-mut">File not uploaded</span>}
+              </li>
+            );
+          })}
+          {!files.length && <li className="py-2 text-mut">No documents on file yet.</li>}
+        </ul>
+      </section>
+      {p.role !== "customer" && <PersonnelFileForm ownerId={p.id} />}
     </div>
   );
 }

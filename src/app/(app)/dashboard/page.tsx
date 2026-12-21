@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OFFICE, requireRole, ROLE_LABEL, type Profile } from "@/lib/auth";
+import { OFFICE, requireRole, ROLE_LABEL, isAssignableStaff, type Profile } from "@/lib/auth";
 import { calc, OPEN, WON, type Bid } from "@/lib/bid";
 import { daysTo, fmtDate, fmtDateTime, fmtTime, money } from "@/lib/format";
 import { serverNow, weekStart, workedMs, type Entry } from "@/lib/time";
@@ -18,7 +18,7 @@ async function load(supabase: SupabaseClient) {
     supabase.from("time_entries").select("*").is("voided_at", null).is("clock_out", null),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", weekStart(0).toISOString()),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", weekStart(1).toISOString()).lt("clock_in", weekStart(0).toISOString()),
-    supabase.from("profiles").select("id,full_name,email,role,active"),
+    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status"),
     supabase.from("jobs").select("id,name,active,status,pm_id,super_id,contract_value,end_date"),
     supabase.from("tasks").select("id,title,project_id,assignee_id,due_date,status").neq("status", "Done"),
     supabase.from("timesheets").select("id,user_id,week_start,status").in("status", ["Submitted", "Approved"]),
@@ -197,7 +197,7 @@ export default async function Dashboard() {
         </Panel>
         <Panel title="Team" href="/office/people">
           {(["executive", "project_manager", "finance", "employee"] as const).map((r) => (
-            <li key={r} className="flex justify-between py-2"><span>{ROLE_LABEL[r]}</span><span className="num">{d.people.filter((p) => p.role === r && p.active).length}</span></li>))}
+            <li key={r} className="flex justify-between py-2"><span>{ROLE_LABEL[r]}</span><span className="num">{d.people.filter((p) => p.role === r && isAssignableStaff(p)).length}</span></li>))}
         </Panel>
       </div>
     </div>

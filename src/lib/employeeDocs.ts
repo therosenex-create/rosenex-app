@@ -1,6 +1,15 @@
 /** Personal documents an employee uploads. Pay files stay in payroll_documents. */
 
-export const PERSONAL_DOC_CATEGORIES = ["Certification", "Identification", "Form"] as const;
+export const PERSONAL_DOC_CATEGORIES = [
+  "Certification", "Identification", "Form",
+  "Employment Agreement / Contract", "Onboarding", "Personnel Record",
+] as const;
+export const OFFICE_PERSONNEL_CATEGORIES = [
+  "Employment Agreement / Contract", "Onboarding", "Personnel Record",
+] as const;
+export const RESTRICTED_DOC_CATEGORIES = [
+  "Identification", "Employment Agreement / Contract", "Onboarding", "Personnel Record",
+] as const;
 export type PersonalDocCategory = (typeof PERSONAL_DOC_CATEGORIES)[number];
 
 const SSN = /^[0-9]{3}-?[0-9]{2}-?[0-9]{4}$/;

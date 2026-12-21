@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isOffice, requireRole, STAFF } from "@/lib/auth";
+import { isOffice, requireRole, STAFF, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { TASK_STATUSES, type Task } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
@@ -14,9 +14,10 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
   const t = data as Task;
   const [{ data: comments }, { data: staff }, { data: project }] = await Promise.all([
     supabase.from("task_comments").select("*").eq("task_id", id).order("created_at"),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
     t.project_id ? supabase.from("jobs").select("id,name").eq("id", t.project_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const assignable = (staff ?? []).filter(isAssignableStaff);
   const name = (uid: string | null) => { const x = staff?.find((y) => y.id === uid); return x ? x.full_name || x.email : "—"; };
   const canEdit = isOffice(profile.role) || t.created_by === profile.id;
   return (
@@ -44,7 +45,7 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
             <form action={saveTask} className="card grid gap-3"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="status" value={t.status} />
               <h2 className="h-sec">Edit</h2>
               <label className="label">Title<input name="title" defaultValue={t.title} required className="input" /></label>
-              <label className="label">Assign to<select name="assignee_id" defaultValue={t.assignee_id ?? ""} className="input"><option value="">Unassigned</option>{staff?.map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
+              <label className="label">Assign to<select name="assignee_id" defaultValue={t.assignee_id ?? ""} className="input"><option value="">Unassigned</option>{assignable.map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
               <label className="label">Due<input type="date" name="due_date" defaultValue={t.due_date ?? ""} className="input" /></label>
               <label className="label">Priority<select name="priority" defaultValue={t.priority} className="input">{["Low", "Normal", "High", "Urgent"].map((x) => <option key={x}>{x}</option>)}</select></label>
               <label className="label">Details<textarea name="description" rows={4} defaultValue={t.description ?? ""} className="input" /></label>

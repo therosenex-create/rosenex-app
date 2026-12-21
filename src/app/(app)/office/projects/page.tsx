@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, money } from "@/lib/format";
 import { PROJECT_STATUSES, type Project } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
@@ -12,7 +12,7 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   const { supabase } = await requireRole(OFFICE);
   const [{ data }, { data: staff }, { data: tasks }] = await Promise.all([
     supabase.from("jobs").select("*").order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id,full_name,email,role").neq("role", "customer").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer").order("full_name"),
     supabase.from("tasks").select("project_id,status,due_date").neq("status", "Done"),
   ]);
   let rows = (data ?? []) as Project[];
@@ -22,7 +22,8 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   const name = (id: string | null) => { const p = staff?.find((x) => x.id === id); return p ? p.full_name || p.email : "—"; };
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const openTasks = (pid: string) => (tasks ?? []).filter((t) => t.project_id === pid);
-  const managers = (staff ?? []).filter((p) => p.role !== "employee");
+  const assignable = (staff ?? []).filter(isAssignableStaff);
+  const managers = assignable.filter((p) => p.role !== "employee");
   return (
     <div>
       <h1 className="h-page">Projects</h1>
@@ -36,7 +37,7 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
           <label className="label">Client / agency<input name="client" className="input" /></label>
           <label className="label">Location<input name="location" className="input" /></label>
           <label className="label">Project manager<select name="pm_id" className="input" defaultValue=""><option value="">—</option>{managers.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
-          <label className="label">Superintendent / foreman<select name="super_id" className="input" defaultValue=""><option value="">—</option>{staff?.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
+          <label className="label">Superintendent / foreman<select name="super_id" className="input" defaultValue=""><option value="">—</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
           <label className="label">Contract value ($)<input name="contract_value" inputMode="decimal" className="input" /></label>
           <label className="label">Cost budget ($)<input name="budget" inputMode="decimal" className="input" /></label>
           <label className="label">Start<input type="date" name="start_date" className="input" /></label>

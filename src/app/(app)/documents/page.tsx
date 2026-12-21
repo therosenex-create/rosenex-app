@@ -69,7 +69,7 @@ export default async function Documents({ searchParams }: PageProps<"/documents"
         {!docs.length && !error && <li className="py-3 text-mut">Nothing has been published for you yet.</li>}
       </ul>
 
-      <h2 className="h-sec mt-8">Certifications, identification, and forms</h2>
+      <h2 className="h-sec mt-8">Certifications, identification, forms, contracts, and personnel records</h2>
       <ul className="mt-3 divide-y divide-line">
         {mine.map((d) => {
           const u = myUrl(d.storage_path);
@@ -90,7 +90,7 @@ export default async function Documents({ searchParams }: PageProps<"/documents"
             </li>
           );
         })}
-        {!mine.length && !personal.error && <li className="py-3 text-mut">You have not uploaded a certification, ID, or form yet.</li>}
+        {!mine.length && !personal.error && <li className="py-3 text-mut">You have not uploaded a certification, ID, form, contract, or personnel record yet.</li>}
       </ul>
       {canUpload && <EmployeeUpload userId={profile.id} renewals={renewals} />}
     </div>

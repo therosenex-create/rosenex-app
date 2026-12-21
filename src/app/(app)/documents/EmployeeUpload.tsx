@@ -24,7 +24,7 @@ export default function EmployeeUpload({ userId, renewals }: { userId: string; r
     const replaces = String(f.get("replaces_id") ?? "");
     const file = f.get("file") as File | null;
     if (!name) return setError("Enter the document name.");
-    if (!PERSONAL_DOC_CATEGORIES.includes(category)) return setError("Choose a certification, identification, or a form.");
+    if (!PERSONAL_DOC_CATEGORIES.includes(category)) return setError("Choose a certification, identification, form, contract, onboarding packet, or personnel record.");
     if (looksLikeSsn(name) || (issuer && looksLikeSsn(issuer)) || (number && looksLikeSsn(number))) {
       return setError("Do not type a Social Security number. Upload a photo or PDF of the document.");
     }
@@ -60,7 +60,7 @@ export default function EmployeeUpload({ userId, renewals }: { userId: string; r
 
   return (
     <form onSubmit={submit} className="card mt-6 grid gap-3 sm:grid-cols-2">
-      <h2 className="h-sec sm:col-span-2">Upload a certification, ID, or form</h2>
+      <h2 className="h-sec sm:col-span-2">Upload a certification, ID, form, contract, or personnel record</h2>
       <p className="text-[15px] text-mut sm:col-span-2">This is your own file. Pay statements and tax forms are published by the office from QuickBooks. Do not type a Social Security number.</p>
       <label className="label">Name<input name="name" required maxLength={200} className="input" placeholder="OSHA 30 card, driver license, W-4" /></label>
       <label className="label">Kind

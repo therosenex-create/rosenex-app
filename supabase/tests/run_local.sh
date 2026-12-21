@@ -33,7 +33,7 @@ run_one() {
     echo "FAIL $f"
     exit 1
   fi
-  if grep -q 'ALL CREW TESTS PASSED\|ALL CREW FIELD TESTS PASSED\|ALL CREW DOCUMENT TESTS PASSED' <<<"$out"; then
+  if grep -q 'ALL CREW TESTS PASSED\|ALL CREW FIELD TESTS PASSED\|ALL CREW DOCUMENT TESTS PASSED\|ALL BUSINESS MODULE TESTS PASSED' <<<"$out"; then
     echo "PASS $f"
     return
   fi
@@ -54,4 +54,5 @@ run_one supabase/tests/phase5_compliance_messaging_test.sql
 run_one supabase/tests/0007_crew_foundation_test.sql
 run_one supabase/tests/0008_crew_field_test.sql
 run_one supabase/tests/0010_employee_documents_test.sql
+run_one supabase/tests/0012_business_modules_test.sql
 echo "all migration tests passed"
