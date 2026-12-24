@@ -4,6 +4,7 @@ import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { addPunch, adminEditEntry, decideCorrection } from "../actions";
 import Flash from "@/components/Flash";
+import HoursDownload from "@/components/HoursDownload";
 
 export default async function CrewTime({ searchParams }: PageProps<"/office/time">) {
   const sp = await searchParams;
@@ -43,7 +44,8 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
         <div className="flex flex-wrap gap-2">
           <Link href={`/office/time?w=${back + 1}`} className="btn">← Previous week</Link>
           {back > 0 && <Link href={`/office/time?w=${back - 1}`} className="btn">Next week →</Link>}
-          <a className="btn-ink" download={`rosenex_time_${days[0]}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Export CSV</a>
+          <HoursDownload from={days[0]} to={days[6]} />
+          <a className="btn" download={`rosenex_time_${days[0]}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Export CSV</a>
         </div>
       </div>
       <Flash sp={sp} />

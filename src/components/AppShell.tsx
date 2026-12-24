@@ -41,6 +41,7 @@ function officeSections(role: Role): NavSection[] {
       icon: "field",
       links: [
         { href: "/office/schedule", label: "Schedule" },
+        { href: "/office/attendance", label: "Attendance" },
         { href: "/office/time", label: "Crew time" },
         { href: "/tasks", label: "Tasks" },
         { href: "/office/timesheets", label: "Timesheets" },

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, Card, Choice, s } from '@/components/ui';
 import { clockIn, getJobs, getOpenShift, getRecentShifts, type Job, type Shift } from '@/lib/clock';
-import { loadProfile, syncQueued, toggleRest, type CrewProfile } from '@/lib/field';
+import { loadProfile, loadSchedule, syncQueued, toggleRest, type CrewProfile } from '@/lib/field';
 import { supabase } from '@/lib/supabase';
 import { isNetworkError, upsertQueue, type ShiftItem } from '@/lib/offline';
 import { loadQueue, saveQueue } from '@/lib/queueStore';
-import { formatTime, hoursBetween, paidHours, pacificWeekStart } from '@/lib/meal';
+import { formatTime, hoursBetween, paidHours, pacificDate, pacificWeekStart } from '@/lib/meal';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 
@@ -23,6 +23,8 @@ export default function Home() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [job, setJob] = useState<Job | null>(null);
   const [picking, setPicking] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +35,21 @@ export default function Home() {
     setError(null);
     try {
       const { data: user } = await supabase.auth.getUser();
-      const [p, o, w, j, q] = await Promise.all([
+      const today = pacificDate(new Date());
+      const [p, o, w, j, q, sched] = await Promise.all([
         user.user ? loadProfile(user.user.id) : Promise.resolve(null),
         getOpenShift(), getRecentShifts(pacificWeekStart(new Date())), getJobs(), loadQueue(),
+        loadSchedule(today, today).catch(() => []),
       ]);
       setProfile(p); setOpen(o); setWeek(w); setJobs(j);
+      setJob((current) => {
+        if (current) return current;
+        const scheduled = sched.find((s) => s.project_id && j.some((job) => job.id === s.project_id));
+        if (scheduled?.project_id) return j.find((job) => job.id === scheduled.project_id) ?? null;
+        const last = w.find((sh) => sh.job_id);
+        if (last?.job_id) return j.find((job) => job.id === last.job_id) ?? null;
+        return j[0] ?? null;
+      });
       setQueued(q.punches.length + q.photos.length + q.reports.length + q.documents.length);
       if (q.punches.length || q.photos.length || q.reports.length || q.documents.length) {
         const notes = await syncQueued();
@@ -60,7 +72,7 @@ export default function Home() {
     setError(null);
     try {
       try {
-        await clockIn(job);
+        await clockIn(job, note);
       } catch (e) {
         if (!isNetworkError(e)) throw e;
         const { data: user } = await supabase.auth.getUser();
@@ -115,7 +127,7 @@ export default function Home() {
             <Text style={s.muted}>On the clock{open.job_name ? ` · ${open.job_name}` : ''}</Text>
             <Text style={[s.h1, { fontSize: 34 }]}>{fmtH(hoursBetween(new Date(open.clock_in), new Date(now)))}</Text>
             <Text style={s.muted}>Since {formatTime(new Date(open.clock_in))}. Meal 12:00 to 12:30 is confirmed when you clock out.</Text>
-            <Button title="Clock out" kind="clock" onPress={() => router.push('/clock-out')} />
+            <Button title="CHECK OUT" kind="clock" onPress={() => router.push('/clock-out')} />
             <Button title="Rest break" kind="ghost" onPress={async () => {
               setRestNote(null);
               try { setRestNote((await toggleRest(open.id)) === 'started' ? 'Rest break started.' : 'Rest break ended.'); }
@@ -131,14 +143,22 @@ export default function Home() {
               <Choice key={j.id} label={j.name} detail={[j.job_no, j.location].filter(Boolean).join(' · ')}
                 selected={job?.id === j.id} onPress={() => setJob(j)} />
             ))}
-            <Button title="Clock in now" kind="clock" onPress={doClockIn} busy={busy} />
+            <Button title="CHECK IN" kind="clock" onPress={doClockIn} busy={busy} />
             <Button title="Cancel" kind="ghost" onPress={() => setPicking(false)} />
           </>
         ) : (
           <>
-            <Text style={s.muted}>You’re off the clock</Text>
-            <Button title="Clock in" kind="clock" onPress={() => (jobs.length ? setPicking(true) : doClockIn())} busy={busy} />
-            <Text style={s.muted}>Your time is set by the server, and your location is saved only at clock in and clock out.</Text>
+            <Text style={s.muted}>You’re checked out · {pacificDate(new Date())}</Text>
+            <Text onPress={() => setPicking(true)} style={s.body}>
+              Project: {job ? `${job.name}${job.job_no ? ` · ${job.job_no}` : ''}` : 'No project'} · tap to change
+            </Text>
+            {noteOpen ? (
+              <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={setNote} />
+            ) : (
+              <Text onPress={() => setNoteOpen(true)} style={s.muted}>Add note</Text>
+            )}
+            <Button title="CHECK IN" kind="clock" onPress={doClockIn} busy={busy} />
+            <Text style={s.muted}>Your time is set by the server, and your location is saved only at check-in and check-out.</Text>
           </>
         )}
       </Card>

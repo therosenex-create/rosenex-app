@@ -69,12 +69,13 @@ export async function getRecentShifts(since: Date): Promise<Shift[]> {
   return (data ?? []) as Shift[];
 }
 
-export async function clockIn(job: Job | null): Promise<void> {
+export async function clockIn(job: Job | null, note?: string): Promise<void> {
   const id = await uid();
   const { lat, lng } = await here();
   // clock_in is set by the database to server time; the phone's clock is never trusted.
   const { error } = await supabase.from('time_entries').insert({
     user_id: id, job_id: job?.id ?? null, job_name: job?.name ?? null, in_lat: lat, in_lng: lng,
+    note: note?.trim() || null, source: 'App',
   });
   if (error) throw new Error(error.code === '23505' ? "You're already clocked in." : error.message);
 }
@@ -101,6 +102,8 @@ export async function clockOut(open: Shift, a: ClockOutAnswer): Promise<ClockOut
     p_meal_end: a.mealEnd?.toISOString() ?? null,
     p_rest_ok: a.restOk !== false,
     p_note: a.note ?? null,
+    p_out_lat: lat,
+    p_out_lng: lng,
   });
   if (!error) return { shift: data as Shift, mealSaved: true };
   if (error.code !== 'PGRST202') throw new Error(error.message);

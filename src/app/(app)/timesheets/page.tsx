@@ -5,6 +5,7 @@ import { dayKey, serverNow, workedMs, type Entry } from "@/lib/time";
 import { daysOf, isMonday, mondayKey, otSplit, weekRange, type Timesheet } from "@/lib/approvals";
 import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
+import HoursDownload from "@/components/HoursDownload";
 import { submitTimesheet } from "./actions";
 
 export default async function Timesheets({ searchParams }: PageProps<"/timesheets">) {
@@ -49,6 +50,7 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
           <tbody><tr>{perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-bronze" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}<td className="num font-bold">{total.toFixed(2)}</td></tr></tbody>
         </table></div>
         <p className="mt-3 text-[15px]">Regular <b>{split.regular.toFixed(2)}</b> · Overtime (1.5x) <b>{split.overtime.toFixed(2)}</b> · Double time <b>{split.double.toFixed(2)}</b></p>
+        <div className="mt-3"><HoursDownload from={days[0]} to={days[6]} employee={profile.id} label="Download my Excel" /></div>
         {sheet?.review_note && <p className={`mt-3 rounded-lg border px-3 py-2 ${status === "Approved" ? "border-ok/40 text-ok" : "border-bronze/40 text-bronze"}`}><b>Note from office:</b> {sheet.review_note}</p>}
         {sheet?.submitted_at && <p className="mt-2 text-[13px] text-mut">Submitted {fmtDateTime(sheet.submitted_at)}{sheet.reviewed_at ? ` · reviewed ${fmtDateTime(sheet.reviewed_at)}` : ""}{sheet.locked_at ? ` · payroll locked ${fmtDateTime(sheet.locked_at)}` : ""}</p>}
 
@@ -70,7 +72,7 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
           <tr key={e.id}><td className="whitespace-nowrap">{fmtDate(dayKey(e.clock_in))}</td><td>{e.job_name ?? "—"}</td><td>{fmtTime(e.clock_in)}</td><td>{e.clock_out ? fmtTime(e.clock_out) : "open"}</td><td className="num">{e.break_minutes}m</td><td className="num">{(workedMs(e, now) / 36e5).toFixed(2)}</td></tr>
         ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No punches this week.</td></tr>}</tbody>
       </table></div>
-      <p className="mt-2 text-[13px] text-mut">Missing or wrong punch? Ask your supervisor to correct it before you submit.</p>
+      <p className="mt-2 text-[13px] text-mut">Missing or wrong punch? <Link href="/crew/correction" className="font-semibold text-bronze-deep underline">Report it</Link> before you submit. Hours include confirmed meal deductions and the California 7th-day rule.</p>
     </div>
   );
 }
