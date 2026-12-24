@@ -51,3 +51,19 @@ export function isoToPacificInput(iso: string | null) {
 
 /** Current time for server components (request time). */
 export const serverNow = () => Date.now();
+
+/** Excel-friendly Pacific timestamp, for example 2026-12-14 7:00 AM PT. */
+export function pacificStamp(iso: string | null | undefined) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleString("en-US", {
+    timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "numeric", minute: "2-digit",
+  }) + " PT";
+}
+
+/** Project label that does not repeat a job number already in the name. */
+export function projectLabel(name: string | null | undefined, jobNo?: string | null) {
+  if (!name) return "No project";
+  if (jobNo && !name.includes(jobNo)) return `${name} · ${jobNo}`;
+  return name;
+}

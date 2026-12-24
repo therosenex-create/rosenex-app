@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { clockIn, clockOut, toggleBreak } from "./actions";
-import { workedMs, type Entry } from "@/lib/time";
+import { projectLabel, workedMs, type Entry } from "@/lib/time";
 import { defaultFitsShift, mealRequired, suggestedMealStatus, type MealStatus } from "@/lib/meal";
 
 type Job = { id: string; name: string; location: string | null; job_no?: string | null };
@@ -80,13 +80,13 @@ export default function TimeClock({
       {!shift && (
         <div className="mt-5">
           <button type="button" onClick={() => setPicking((v) => !v)} className="text-left text-[15px] underline decoration-bronze/40">
-            Project: {selected ? `${selected.name}${selected.job_no ? ` · ${selected.job_no}` : ""}` : "No project"} · tap to change
+            Project: {selected ? projectLabel(selected.name, selected.job_no) : "No project"} · tap to change
           </button>
           {picking && (
             <label className="label mt-3">Project
               <select name="job_id" className="input" value={jobId} onChange={(e) => { setJobId(e.target.value); setPicking(false); }}>
                 <option value="">No specific project</option>
-                {jobs.map((j) => <option key={j.id} value={j.id}>{j.name}{j.job_no ? ` · ${j.job_no}` : ""}{j.location ? ` · ${j.location}` : ""}</option>)}
+                {jobs.map((j) => <option key={j.id} value={j.id}>{projectLabel(j.name, j.job_no)}{j.location ? ` · ${j.location}` : ""}</option>)}
               </select>
             </label>
           )}

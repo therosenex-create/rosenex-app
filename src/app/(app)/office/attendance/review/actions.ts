@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { PAYROLL_ROLES } from "@/lib/approvals";
 import { back } from "@/lib/flash";
 import { isIsoDate } from "@/lib/payPeriods";
-import { buildTimesheetWorkbook, loadReportInput } from "@/lib/timesheetReport";
+import { buildApprovedHoursWorkbook, loadReportInput } from "@/lib/timesheetReport";
 import { sha256Hex } from "@/lib/xlsx";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -40,7 +40,7 @@ export async function approvePeriod(form: FormData) {
   const from = s(form, "from"), to = s(form, "to");
   if (!isIsoDate(from) || !isIsoDate(to)) back(path(form), "error", "Choose a valid period.");
   const input = await loadReportInput(supabase, { from, to, employee: "all", includeQboIds: true, selfId: profile.id, office: true });
-  const bytes = buildTimesheetWorkbook(input);
+  const bytes = buildApprovedHoursWorkbook(input);
   const hash = await sha256Hex(bytes);
   const { error } = await supabase.rpc("approve_pay_period", { p_from: from, p_to: to, p_sha256: hash, p_note: s(form, "note") || null });
   if (error) back(path(form), "error", error.message);

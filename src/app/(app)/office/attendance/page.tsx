@@ -18,7 +18,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const week = weekDays(weekStart(0));
   const choicesRpc = await supabase.rpc("list_pay_period_choices");
   const choices = ((choicesRpc.data ?? []) as PayPeriodChoice[]);
-  const fallback = defaultPeriod(choices, today);
+  const { data: recentPunches } = await supabase.from("time_entries").select("clock_in").is("voided_at", null).order("clock_in", { ascending: false }).limit(400);
+  const punchDays = [...new Set((recentPunches ?? []).map((e) => dayKey(e.clock_in)))];
+  const fallback = defaultPeriod(choices, today, punchDays);
   const from = typeof sp.from === "string" && isIsoDate(sp.from) ? sp.from : fallback.period_start;
   const to = typeof sp.to === "string" && isIsoDate(sp.to) ? sp.to : fallback.period_end;
   const periodNote = choices.length

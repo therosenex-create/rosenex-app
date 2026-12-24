@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { isIsoDate } from "@/lib/payPeriods";
-import { buildApprovedHoursSheet, loadReportInput } from "@/lib/timesheetReport";
-import { buildXlsx } from "@/lib/xlsx";
+import { buildApprovedHoursWorkbook, loadReportInput } from "@/lib/timesheetReport";
+import { sha256Hex } from "@/lib/xlsx";
 
 export async function GET(request: Request) {
   const { supabase, user, profile } = await getSession();
@@ -26,15 +26,11 @@ export async function GET(request: Request) {
   const input = await loadReportInput(supabase, {
     from, to, employee: "all", includeQboIds: true, selfId: profile.id, office: true,
   });
-  const bytes = buildXlsx([
-    buildApprovedHoursSheet(input),
-    { name: "About", rows: [
-      ["Hours only", "Accounting enters these approved hours in QuickBooks Online Payroll."],
-      ["Pay", "Wages, taxes, and net pay are calculated only in QuickBooks."],
-      ["Period", `${from} to ${to}`],
-      ["Approved file hash", review.export_sha256 ?? ""],
-    ] },
-  ]);
+  const bytes = buildApprovedHoursWorkbook(input);
+  const hash = await sha256Hex(bytes);
+  if (review.export_sha256 && review.export_sha256 !== hash) {
+    return NextResponse.json({ error: "The approved hours file no longer matches the hash recorded at approval. Review the period again." }, { status: 409 });
+  }
   return new NextResponse(bytes, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

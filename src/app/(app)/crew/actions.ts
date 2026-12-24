@@ -71,15 +71,22 @@ export async function clockOut(form: FormData) {
 }
 
 export async function requestCorrection(form: FormData) {
-  const { supabase } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF);
   const kind = String(form.get("kind") ?? "");
   const reason = String(form.get("reason") ?? "").trim();
   const day = String(form.get("day") ?? "");
   const start = String(form.get("start") ?? "");
   const end = String(form.get("end") ?? "");
+  const timeEntryId = String(form.get("time_entry_id") ?? "") || null;
   if (reason.length < 3) throw new Error("Say what was wrong, in a sentence.");
+  if (kind !== "Missing punch" && !timeEntryId) throw new Error("Choose the punch that needs correcting.");
+  if (timeEntryId) {
+    const { data: punch } = await supabase.from("time_entries").select("id,user_id,voided_at").eq("id", timeEntryId).maybeSingle();
+    if (!punch || punch.user_id !== profile.id) throw new Error("Choose one of your own punches.");
+    if (punch.voided_at) throw new Error("That punch was already replaced by a correction.");
+  }
   const { error } = await supabase.from("time_corrections").insert({
-    time_entry_id: String(form.get("time_entry_id") ?? "") || null,
+    time_entry_id: timeEntryId,
     kind,
     requested_clock_in: day && start ? pacificToIso(`${day}T${start}`) : null,
     requested_clock_out: day && end ? pacificToIso(`${day}T${end}`) : null,

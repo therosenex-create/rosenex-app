@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { STAFF, requireRole } from "@/lib/auth";
 import { fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
-import { dayKey, serverNow, workedMs, type Entry } from "@/lib/time";
+import { dayKey, serverNow, unpaidMinutes, workedMs, type Entry } from "@/lib/time";
 import { daysOf, isMonday, mondayKey, otSplit, weekRange, type Timesheet } from "@/lib/approvals";
 import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
@@ -67,9 +67,9 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
 
       <h2 className="h-sec mt-8">Punches</h2>
       <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[560px]">
-        <thead><tr><th>Date</th><th>Job</th><th>In</th><th>Out</th><th className="num">Break</th><th className="num">Hours</th></tr></thead>
+        <thead><tr><th>Date</th><th>Job</th><th>In</th><th>Out</th><th className="num">Unpaid</th><th className="num">Hours</th></tr></thead>
         <tbody>{list.map((e) => (
-          <tr key={e.id}><td className="whitespace-nowrap">{fmtDate(dayKey(e.clock_in))}</td><td>{e.job_name ?? "—"}</td><td>{fmtTime(e.clock_in)}</td><td>{e.clock_out ? fmtTime(e.clock_out) : "open"}</td><td className="num">{e.break_minutes}m</td><td className="num">{(workedMs(e, now) / 36e5).toFixed(2)}</td></tr>
+          <tr key={e.id}><td className="whitespace-nowrap">{fmtDate(dayKey(e.clock_in))}</td><td>{e.job_name ?? "—"}</td><td>{fmtTime(e.clock_in)}</td><td>{e.clock_out ? fmtTime(e.clock_out) : "open"}</td><td className="num">{unpaidMinutes(e)}m{e.meal_minutes ? ` · ${e.meal_minutes}m meal` : ""}</td><td className="num">{(workedMs(e, now) / 36e5).toFixed(2)}</td></tr>
         ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No punches this week.</td></tr>}</tbody>
       </table></div>
       <p className="mt-2 text-[13px] text-mut">Missing or wrong punch? <Link href="/crew/correction" className="font-semibold text-bronze-deep underline">Report it</Link> before you submit. Hours include confirmed meal deductions and the California 7th-day rule.</p>

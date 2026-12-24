@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { daysOf } from "@/lib/approvals";
 import { periodOtSplit } from "@/lib/overtime";
-import { dayKey, workedMs, type Entry } from "@/lib/time";
+import { dayKey, pacificStamp, workedMs, type Entry } from "@/lib/time";
 import { buildXlsx, type Sheet } from "@/lib/xlsx";
 
 export type ReportPerson = {
@@ -120,14 +120,14 @@ export function buildTimesheetSheets(input: ReportInput, now = Date.now()): Shee
       daily.push([
         person.full_name || person.email || "Unknown", person.employee_no ?? "", dayKey(e.clock_in),
         e.job_name ?? job?.name ?? "", job?.job_no ?? "", job?.location ?? "",
-        e.clock_in, e.clock_out ?? "", e.break_minutes, e.meal_minutes ?? 0, Number(hours(e, now).toFixed(2)),
+        pacificStamp(e.clock_in), pacificStamp(e.clock_out), e.break_minutes, e.meal_minutes ?? 0, Number(hours(e, now).toFixed(2)),
         e.meal_status ?? "", e.source ?? "", e.note ?? "",
       ]);
       const key = `${e.job_id ?? "none"}|${person.id}`;
       projectHours.set(key, (projectHours.get(key) ?? 0) + hours(e, now));
       meals.push([
         person.full_name || person.email || "Unknown", dayKey(e.clock_in), "Meal",
-        e.meal_start ?? "", e.meal_end ?? "", e.meal_minutes ?? 0, e.meal_status ?? "", e.meal_premium ? "Yes" : "No", e.source ?? "",
+        pacificStamp(e.meal_start), pacificStamp(e.meal_end), e.meal_minutes ?? 0, e.meal_status ?? "", e.meal_premium ? "Yes" : "No", e.source ?? "",
       ]);
     }
 
@@ -153,7 +153,7 @@ export function buildTimesheetSheets(input: ReportInput, now = Date.now()): Shee
 
   for (const b of input.breaks.filter((x) => input.employeeFilter === "all" || x.user_id === input.employeeFilter)) {
     const mins = b.ended_at ? Math.round((new Date(b.ended_at).getTime() - new Date(b.started_at).getTime()) / 60000) : "";
-    meals.push([nameOf(input.people, b.user_id), dayKey(b.started_at), b.kind, b.started_at, b.ended_at ?? "", mins, "", "", b.source]);
+    meals.push([nameOf(input.people, b.user_id), dayKey(b.started_at), b.kind, pacificStamp(b.started_at), pacificStamp(b.ended_at), mins, "", "", b.source]);
   }
 
   for (const x of input.exceptions.filter((e) => input.employeeFilter === "all" || e.user_id === input.employeeFilter)) {
@@ -162,8 +162,8 @@ export function buildTimesheetSheets(input: ReportInput, now = Date.now()): Shee
 
   for (const c of input.corrections.filter((x) => input.employeeFilter === "all" || x.user_id === input.employeeFilter)) {
     history.push([
-      nameOf(input.people, c.user_id), c.kind, c.status, c.reason, c.requested_clock_in ?? "", c.requested_clock_out ?? "",
-      c.created_at, c.reviewed_by ? nameOf(input.people, c.reviewed_by) : "", c.reviewed_at ?? "", c.review_note ?? "",
+      nameOf(input.people, c.user_id), c.kind, c.status, c.reason, pacificStamp(c.requested_clock_in), pacificStamp(c.requested_clock_out),
+      pacificStamp(c.created_at), c.reviewed_by ? nameOf(input.people, c.reviewed_by) : "", pacificStamp(c.reviewed_at), c.review_note ?? "",
       c.time_entry_id ?? "", c.result_entry_id ?? "",
     ]);
   }
@@ -178,7 +178,7 @@ export function buildTimesheetSheets(input: ReportInput, now = Date.now()): Shee
   for (const person of individual) {
     const rows: (string | number)[][] = [["Date", "Project", "Check-in", "Check-out", "Paid hours", "Meal status", "Note"]];
     for (const e of punches.filter((x) => x.user_id === person.id)) {
-      rows.push([dayKey(e.clock_in), e.job_name ?? "", e.clock_in, e.clock_out ?? "", Number(hours(e, now).toFixed(2)), e.meal_status ?? "", e.note ?? ""]);
+      rows.push([dayKey(e.clock_in), e.job_name ?? "", pacificStamp(e.clock_in), pacificStamp(e.clock_out), Number(hours(e, now).toFixed(2)), e.meal_status ?? "", e.note ?? ""]);
     }
     sheets.push({ name: (person.full_name || person.email || "Employee").slice(0, 31), rows });
   }
@@ -189,7 +189,6 @@ export function buildTimesheetSheets(input: ReportInput, now = Date.now()): Shee
     { name: "Missing punches", rows: missing },
     { name: "Correction history", rows: history },
     { name: "About", rows: [
-      ["Generated", input.generatedAt],
       ["Timezone", "America/Los_Angeles"],
       ["Period start", input.from],
       ["Period end", input.to],
@@ -203,6 +202,19 @@ export function buildTimesheetSheets(input: ReportInput, now = Date.now()): Shee
 
 export function buildTimesheetWorkbook(input: ReportInput, now = Date.now()) {
   return buildXlsx(buildTimesheetSheets(input, now));
+}
+
+export function buildApprovedHoursWorkbook(input: ReportInput, now = Date.now()) {
+  return buildXlsx([
+    buildApprovedHoursSheet(input, now),
+    { name: "About", rows: [
+      ["Hours only", "Accounting enters these approved hours in QuickBooks Online Payroll."],
+      ["Pay", "Wages, taxes, and net pay are calculated only in QuickBooks."],
+      ["Period start", input.from],
+      ["Period end", input.to],
+      ["Timezone", "America/Los_Angeles"],
+    ] },
+  ]);
 }
 
 export function buildApprovedHoursSheet(input: ReportInput, now = Date.now()): Sheet {

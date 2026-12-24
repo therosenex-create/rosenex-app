@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { otSplit, periodOtSplit } from "./overtime.ts";
 import { unpaidMinutes, workedMs, type Entry } from "./time.ts";
 import { defaultPeriod, customPeriod } from "./payPeriods.ts";
+import { pacificStamp, projectLabel } from "./time.ts";
 import { mealRequired, suggestedMealStatus } from "./meal.ts";
 import { buildXlsx } from "./xlsx.ts";
 
@@ -46,13 +47,24 @@ test("period split applies the weekly rule across two weeks", () => {
   assert.equal(split.overtime, 5);
 });
 
-test("pay period default uses known batch dates and does not invent a frequency", () => {
-  const chosen = defaultPeriod([
-    { period_start: "2026-11-28", period_end: "2026-12-11", pay_date: "2026-12-18", source: "Payroll batch", status: "Open" },
-  ], "2026-12-24");
-  assert.equal(chosen.period_start, "2026-11-28");
+test("pay period default uses the current period or the newest period with punches", () => {
+  const choices = [
+    { period_start: "2026-11-23", period_end: "2026-11-29", pay_date: "2026-12-04", source: "Payroll batch", status: "Open" },
+    { period_start: "2026-12-12", period_end: "2026-12-25", pay_date: "2026-12-31", source: "Payroll batch", status: "Open" },
+  ];
+  assert.equal(defaultPeriod(choices, "2026-12-24").period_start, "2026-12-12");
+  assert.equal(defaultPeriod(choices.slice(0, 1), "2026-12-24", ["2026-12-16"]).period_start, "2026-12-24");
+  assert.equal(defaultPeriod(choices.slice(0, 1), "2026-12-24", ["2026-11-24"]).period_start, "2026-11-23");
   assert.equal(customPeriod("2026-12-01", "2026-12-15")?.source, "Custom range");
   assert.equal(defaultPeriod([], "2026-12-24").period_start, "2026-12-24");
+});
+
+test("Pacific stamps and project labels stay readable", () => {
+  assert.match(pacificStamp("2026-12-14T15:00:00+00:00"), /12\/14\/2026/);
+  assert.match(pacificStamp("2026-12-14T15:00:00+00:00"), /PT$/);
+  assert.doesNotMatch(pacificStamp("2026-12-14T15:00:00+00:00"), /T15:00:00/);
+  assert.equal(projectLabel("School 24-118", "24-118"), "School 24-118");
+  assert.equal(projectLabel("School", "24-118"), "School · 24-118");
 });
 
 test("meal confirmation is required only after 5 hours", () => {

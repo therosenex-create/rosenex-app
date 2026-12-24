@@ -17,10 +17,15 @@ export function customPeriod(from: string, to: string): PayPeriodChoice | null {
   return { period_start: from, period_end: to, pay_date: null, source: "Custom range", status: "Open" };
 }
 
-/** Prefer the most recent known period. Do not invent biweekly or semi-monthly dates. */
-export function defaultPeriod(choices: PayPeriodChoice[], today: string): PayPeriodChoice {
-  const known = [...choices].sort((a, b) => b.period_end.localeCompare(a.period_end) || b.period_start.localeCompare(a.period_start));
-  if (known[0]) return known[0];
+const newest = (rows: PayPeriodChoice[]) =>
+  [...rows].sort((a, b) => b.period_end.localeCompare(a.period_end) || b.period_start.localeCompare(a.period_start))[0];
+
+/** Prefer the period that contains today, otherwise the newest period that has punches. */
+export function defaultPeriod(choices: PayPeriodChoice[], today: string, punchDays: string[] = []): PayPeriodChoice {
+  const current = newest(choices.filter((c) => c.period_start <= today && today <= c.period_end));
+  if (current) return current;
+  const withPunches = newest(choices.filter((c) => punchDays.some((d) => d >= c.period_start && d <= c.period_end)));
+  if (withPunches) return withPunches;
   return { period_start: today, period_end: today, pay_date: null, source: "Custom range", status: "Open" };
 }
 
