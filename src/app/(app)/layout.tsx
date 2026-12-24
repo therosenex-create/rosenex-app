@@ -73,6 +73,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...(profile.role === "finance" ? [] : [{ id: "mod-inquiries", label: "Bids & Estimating", hint: "Inquiries and pipeline", href: "/office/inquiries", group: "Module" }]),
     { id: "mod-bids", label: "Bid Desk", hint: "Estimates and due dates", href: "/office/bids", group: "Module" },
     { id: "mod-schedule", label: "Schedule", hint: "Field operations", href: "/office/schedule", group: "Module" },
+    { id: "mod-attendance", label: "Attendance", hint: "Checked in, hours, missing punches", href: "/office/attendance", group: "Module" },
     { id: "mod-time", label: "Crew time", hint: "Clock and corrections", href: "/office/time", group: "Module" },
     { id: "mod-tasks", label: "Tasks", hint: "Open work", href: "/tasks", group: "Module" },
     ...(finance ? [

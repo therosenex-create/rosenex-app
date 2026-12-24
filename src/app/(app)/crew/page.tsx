@@ -10,14 +10,15 @@ export default async function Crew() {
   const { supabase, profile } = await requireRole(STAFF);
   const ws = weekStart(0);
   const since = weekStart(1);
-  const [{ data: jobs }, { data: entries }, { data: posts }, { data: myTasks }, { data: myMemberships }] = await Promise.all([
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+  const [{ data: jobs }, { data: entries }, { data: posts }, { data: myTasks }, { data: myMemberships }, schedule] = await Promise.all([
     supabase.rpc("clock_jobs"),
     supabase.from("time_entries").select("*").is("voided_at", null).eq("user_id", profile.id).gte("clock_in", since.toISOString()).order("clock_in", { ascending: false }),
     supabase.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(6),
     supabase.from("tasks").select("*").eq("assignee_id", profile.id).neq("status", "Done").order("due_date", { ascending: true, nullsFirst: false }).limit(20),
     supabase.from("jobs").select("id,name,location,status,pm_id,super_id").eq("active", true).order("name"),
+    supabase.rpc("my_schedule", { p_from: today, p_to: today }),
   ]);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const tasks = (myTasks ?? []) as Task[];
   const projects = myMemberships ?? [];
   const list = (entries ?? []) as Entry[];
@@ -28,13 +29,20 @@ export default async function Crew() {
   list.filter((e) => new Date(e.clock_in) >= ws).forEach((e) => { const k = dayKey(e.clock_in); if (k in byDay) byDay[k] += workedMs(e, now); });
   const weekH = Object.values(byDay).reduce((a, b) => a + b, 0) / 36e5;
   const maxH = Math.max(8, ...Object.values(byDay).map((v) => v / 36e5));
+  const jobList = (jobs ?? []) as { id: string; name: string; location: string | null; job_no?: string | null }[];
+  const scheduledId = ((schedule.data ?? []) as { project_id: string | null }[]).find((s) => s.project_id)?.project_id ?? null;
+  const lastJobId = list.find((e) => e.job_id)?.job_id ?? null;
+  const defaultJobId = (scheduledId && jobList.some((j) => j.id === scheduledId) ? scheduledId : null)
+    ?? (lastJobId && jobList.some((j) => j.id === lastJobId) ? lastJobId : null)
+    ?? jobList[0]?.id
+    ?? null;
 
   return (
     <div>
       <h1 className="h-page">My work</h1>
-      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Clock in at the job, take breaks, clock out when you leave. <Link href="/documents" className="font-semibold text-bronze-deep underline">Pay, tax, and your own documents</Link> are on My documents.</p>
+      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Check in at the job and check out when you leave. <Link href="/documents" className="font-semibold text-bronze-deep underline">Pay, tax, and your own documents</Link> are on My documents.</p>
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <TimeClock shift={shift} jobs={jobs ?? []} />
+        <TimeClock shift={shift} jobs={jobList} defaultJobId={defaultJobId} employeeName={profile.full_name || "Crew"} />
         <section className="card">
           <div className="flex items-baseline justify-between"><h2 className="h-sec">This week</h2><b className="font-display text-3xl tabular-nums">{weekH.toFixed(2)} h</b></div>
           <ul className="mt-3 space-y-2">
@@ -67,13 +75,24 @@ export default async function Crew() {
         </section>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <section>
+      <div className="mt-8 grid min-w-0 gap-6 lg:grid-cols-[1.2fr_1fr]">
+        <section className="min-w-0 max-w-full">
           <h2 className="h-sec">Recent shifts</h2>
-          <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[560px]">
+          <div className="mt-3 grid gap-2 md:hidden">
+            {list.map((e) => (
+              <article key={e.id} className="card min-w-0">
+                <b>{fmtDate(dayKey(e.clock_in))}</b>
+                <p className="text-[15px]">{e.job_name ?? "No job"}</p>
+                <p className="text-[15px]">{fmtTime(e.clock_in)} – {e.clock_out ? fmtTime(e.clock_out) : "open"} · {(workedMs(e, now) / 36e5).toFixed(2)} h</p>
+                <p className="text-[13px] text-mut">{Math.max(e.break_minutes, e.meal_minutes ?? 0)}m unpaid{e.meal_minutes ? ` · ${e.meal_minutes}m meal` : ""}</p>
+              </article>
+            ))}
+            {!list.length && <p className="text-mut">No shifts in the last two weeks.</p>}
+          </div>
+          <div className="mt-3 hidden max-w-full overflow-x-auto md:block"><table className="tbl w-full">
             <thead><tr><th>Date</th><th>Job</th><th>In</th><th>Out</th><th className="num">Break</th><th className="num">Hours</th></tr></thead>
             <tbody>{list.map((e) => (
-              <tr key={e.id}><td className="whitespace-nowrap">{fmtDate(dayKey(e.clock_in))}</td><td>{e.job_name ?? "—"}</td><td>{fmtTime(e.clock_in)}</td><td>{e.clock_out ? fmtTime(e.clock_out) : "open"}</td><td className="num">{e.break_minutes}m</td><td className="num">{(workedMs(e, now) / 36e5).toFixed(2)}</td></tr>
+              <tr key={e.id}><td className="whitespace-nowrap">{fmtDate(dayKey(e.clock_in))}</td><td>{e.job_name ?? "—"}</td><td>{fmtTime(e.clock_in)}</td><td>{e.clock_out ? fmtTime(e.clock_out) : "open"}</td><td className="num">{Math.max(e.break_minutes, e.meal_minutes ?? 0)}m{e.meal_minutes ? ` · ${e.meal_minutes}m meal` : ""}</td><td className="num">{(workedMs(e, now) / 36e5).toFixed(2)}</td></tr>
             ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No shifts in the last two weeks.</td></tr>}</tbody>
           </table></div>
         </section>

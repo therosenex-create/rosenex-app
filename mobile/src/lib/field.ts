@@ -283,10 +283,11 @@ export async function loadTimesheet(userId: string, week: string) {
 
 export async function requestCorrection(input: {
   timeEntryId: string | null; kind: string; clockIn: string | null; clockOut: string | null; jobId: string | null; reason: string;
+  breakMinutes?: number | null;
 }): Promise<void> {
   const { error } = await supabase.from('time_corrections').insert({
     time_entry_id: input.timeEntryId, kind: input.kind, requested_clock_in: input.clockIn, requested_clock_out: input.clockOut,
-    requested_job_id: input.jobId, reason: input.reason,
+    requested_job_id: input.jobId, requested_break_minutes: input.breakMinutes ?? null, reason: input.reason,
   });
   if (error) throw new Error(error.message);
 }

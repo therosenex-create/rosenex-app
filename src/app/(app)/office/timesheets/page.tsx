@@ -5,6 +5,7 @@ import { dayKey, serverNow, workedMs, type Entry } from "@/lib/time";
 import { PAYROLL_ROLES, TIME_APPROVERS, daysOf, isMonday, mondayKey, otSplit, weekRange, type Timesheet } from "@/lib/approvals";
 import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
+import HoursDownload from "@/components/HoursDownload";
 import { approveAll, lockWeek, reopenTimesheet, reviewTimesheet } from "./actions";
 
 const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
@@ -55,7 +56,8 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
         <div className="flex flex-wrap gap-2">
           <Link href={`/office/timesheets?week=${prev}`} className="btn">← Previous week</Link>
           {next <= current && <Link href={`/office/timesheets?week=${next}`} className="btn">Next week →</Link>}
-          {paid.length > 0 && <a className="btn-ink" download={`rosenex_payroll_${week}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Payroll CSV ({paid.length})</a>}
+          <HoursDownload from={days[0]} to={days[6]} />
+          {paid.length > 0 && <a className="btn" download={`rosenex_payroll_${week}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Hours CSV ({paid.length})</a>}
         </div>
       </div>
       <Flash sp={sp} />
@@ -80,7 +82,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
           </tr>
         ))}{!rows.length && <tr><td colSpan={12} className="py-6 text-center text-mut">No staff time this week.</td></tr>}</tbody>
       </table></div>
-      <p className="mt-2 text-[13px] text-mut">California rules: over 8 h a day is overtime, over 12 h is double time, regular hours over 40 a week are overtime. Hours by job are in the payroll CSV.</p>
+      <p className="mt-2 text-[13px] text-mut">California rules: over 8 h a day is overtime, over 12 h is double time, regular hours over 40 a week are overtime, and a 7th consecutive day is overtime for the first 8 hours. Hours by job are in the Excel download.</p>
 
       <h2 className="h-sec mt-10">Review</h2>
       <div className="mt-3 space-y-3">

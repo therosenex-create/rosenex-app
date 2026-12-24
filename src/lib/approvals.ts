@@ -1,5 +1,6 @@
 import type { Role } from "@/lib/auth";
 import { weekDays, weekStart } from "@/lib/time";
+import { otSplit as californiaOtSplit, periodOtSplit as californiaPeriodOtSplit } from "@/lib/overtime";
 
 export type Timesheet = {
   id: string; user_id: string; week_start: string; status: "Draft" | "Submitted" | "Approved" | "Rejected" | "Locked";
@@ -43,10 +44,7 @@ export function weekRange(monday: string) {
   return { from: new Date(start.getTime() - 864e5).toISOString(), to: new Date(start.getTime() + 8 * 864e5).toISOString() };
 }
 
-/** California daily/weekly overtime split for display; mirrors public.week_hours(). */
-export function otSplit(perDay: number[]) {
-  const reg = perDay.reduce((t, h) => t + Math.min(h, 8), 0);
-  const ot = perDay.reduce((t, h) => t + Math.max(Math.min(h, 12) - 8, 0), 0);
-  const dt = perDay.reduce((t, h) => t + Math.max(h - 12, 0), 0);
-  return { regular: Math.min(reg, 40), overtime: ot + Math.max(reg - 40, 0), double: dt };
-}
+/** California daily/weekly overtime split for display; mirrors public.week_hours(), including the 7th day. */
+export const otSplit = californiaOtSplit;
+/** Apply the weekly California split to each Monday-Sunday week that overlaps a date range. */
+export const periodOtSplit = californiaPeriodOtSplit;

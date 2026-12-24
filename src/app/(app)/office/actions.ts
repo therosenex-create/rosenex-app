@@ -286,14 +286,20 @@ export async function disableEmployee(form: FormData) {
 
 export async function decideCorrection(form: FormData) {
   const { supabase } = await office();
-  const { error } = await supabase.rpc("review_time_correction", {
-    p_id: s(form, "id"), p_approve: form.get("approve") === "yes", p_note: s(form, "note") || null,
+  const approve = form.get("approve") === "yes";
+  const { data, error } = await supabase.rpc("review_time_correction", {
+    p_id: s(form, "id"), p_approve: approve, p_note: s(form, "note") || null,
   });
   const w = s(form, "w");
   const to = w ? `/office/time?w=${w}` : "/office/time";
   if (error) back(to, "error", error.message);
   revalidatePath("/office/time");
-  back(to, "ok", "Correction decided. The original punch is kept and marked void, and a replacement punch was added.");
+  if (!approve) back(to, "ok", "Correction declined. The original punch was not changed.");
+  const decided = (Array.isArray(data) ? data[0] : data) as { result_entry_id?: string | null } | null;
+  if (!decided?.result_entry_id) {
+    back(to, "error", "The correction was marked decided, but no replacement punch was created.");
+  }
+  back(to, "ok", "Correction approved. The original punch is kept and marked void, and a replacement punch was added.");
 }
 
 export async function reviewReport(form: FormData) {
