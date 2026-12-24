@@ -17,7 +17,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
     supabase.from("time_entries").select("*").gte("clock_in", ws.toISOString()).lt("clock_in", we.toISOString()).order("clock_in"),
     supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer"),
     supabase.rpc("clock_jobs"),
-    supabase.from("time_corrections").select("id, user_id, kind, reason, status, created_at").eq("status", "Pending").order("created_at"),
+    supabase.from("time_corrections").select("id, user_id, kind, reason, status, created_at, requested_break_minutes").eq("status", "Pending").order("created_at"),
   ]);
   type Punch = Entry & { voided_at?: string | null; void_reason?: string | null; replaces_entry_id?: string | null };
   const all = (entries ?? []) as Punch[];
@@ -61,7 +61,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
       <div className="mt-3 space-y-2">{(corrections ?? []).map((c) => (
         <form key={c.id} action={decideCorrection} className="card flex flex-wrap items-end gap-3">
           <input type="hidden" name="id" value={c.id} /><input type="hidden" name="w" value={back} />
-          <div className="min-w-[220px]"><b>{name(c.user_id)}</b><div className="text-[13px] text-mut">{c.kind} · {c.reason}</div></div>
+          <div className="min-w-[220px]"><b>{name(c.user_id)}</b><div className="text-[13px] text-mut">{c.kind} · {c.reason}{c.requested_break_minutes != null ? ` · ${c.requested_break_minutes} min break` : ""}</div></div>
           <input name="note" placeholder="Note" className="input min-w-[180px]" />
           <button name="approve" value="yes" className="btn-ink">Approve</button>
           <button name="approve" value="no" className="btn">Decline</button>

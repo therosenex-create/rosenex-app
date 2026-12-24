@@ -21,6 +21,7 @@ export default function Correction() {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [reason, setReason] = useState('');
+  const [breakMinutes, setBreakMinutes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,12 +43,16 @@ export default function Correction() {
     try {
       if (reason.trim().length < 3) throw new Error('Say what was wrong, in a sentence.');
       if (needsPunch && !punchId) throw new Error('Choose the punch that needs correcting.');
+      if (kind === 'Missed break' && (breakMinutes.trim() === '' || Number(breakMinutes) < 0 || !Number.isFinite(Number(breakMinutes)))) {
+        throw new Error('Enter the break minutes that should have been recorded.');
+      }
       await requestCorrection({
         timeEntryId: punchId,
         kind,
         clockIn: day && start ? pacificInstant(day, start).toISOString() : null,
         clockOut: day && end ? pacificInstant(day, end).toISOString() : null,
         jobId: punches.find((p) => p.id === punchId)?.job_id ?? null,
+        breakMinutes: kind === 'Missed break' ? Math.round(Number(breakMinutes)) : null,
         reason: reason.trim(),
       });
       setDone(true);
@@ -71,6 +76,9 @@ export default function Correction() {
       <TextInput style={s.input} placeholder="Date YYYY-MM-DD" value={day} onChangeText={setDay} autoCapitalize="none" />
       <TextInput style={s.input} placeholder="Start HH:MM (24-hour Pacific)" value={start} onChangeText={setStart} autoCapitalize="none" />
       <TextInput style={s.input} placeholder="End HH:MM (optional)" value={end} onChangeText={setEnd} autoCapitalize="none" />
+      {kind === 'Missed break' ? (
+        <TextInput style={s.input} placeholder="Break minutes that should have been recorded" value={breakMinutes} onChangeText={setBreakMinutes} keyboardType="number-pad" />
+      ) : null}
       <TextInput style={[s.input, { height: 90 }]} multiline placeholder="What happened" value={reason} onChangeText={setReason} />
       {error ? <Text style={s.error}>{error}</Text> : null}
       <Button title="Send to supervisor" kind="clock" busy={busy} onPress={send} />

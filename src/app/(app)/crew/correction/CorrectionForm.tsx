@@ -58,6 +58,11 @@ export default function CorrectionForm({ jobs, punches }: { jobs: { id: string; 
           {jobs.map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
         </select>
       </label>
+      {kind === "Missed break" && (
+        <label className="label">Break minutes that should have been recorded
+          <input name="break_minutes" inputMode="numeric" required min={0} className="input" placeholder="30" />
+        </label>
+      )}
       <label className="label">What was wrong<textarea name="reason" required minLength={3} maxLength={2000} className="input min-h-24" /></label>
       {error && <p className="font-semibold text-bronze">{error}</p>}
       <button className="btn-ink" disabled={pending}>{pending ? "Sending…" : "Send to supervisor"}</button>

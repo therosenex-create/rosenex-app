@@ -78,8 +78,12 @@ export async function requestCorrection(form: FormData) {
   const start = String(form.get("start") ?? "");
   const end = String(form.get("end") ?? "");
   const timeEntryId = String(form.get("time_entry_id") ?? "") || null;
+  const breakMinutes = String(form.get("break_minutes") ?? "").trim();
   if (reason.length < 3) throw new Error("Say what was wrong, in a sentence.");
   if (kind !== "Missing punch" && !timeEntryId) throw new Error("Choose the punch that needs correcting.");
+  if (kind === "Missed break" && (breakMinutes === "" || Number(breakMinutes) < 0 || !Number.isFinite(Number(breakMinutes)))) {
+    throw new Error("Enter the break minutes that should have been recorded.");
+  }
   if (timeEntryId) {
     const { data: punch } = await supabase.from("time_entries").select("id,user_id,voided_at").eq("id", timeEntryId).maybeSingle();
     if (!punch || punch.user_id !== profile.id) throw new Error("Choose one of your own punches.");
@@ -91,6 +95,7 @@ export async function requestCorrection(form: FormData) {
     requested_clock_in: day && start ? pacificToIso(`${day}T${start}`) : null,
     requested_clock_out: day && end ? pacificToIso(`${day}T${end}`) : null,
     requested_job_id: String(form.get("job_id") ?? "") || null,
+    requested_break_minutes: kind === "Missed break" ? Math.round(Number(breakMinutes)) : null,
     reason,
   });
   if (error) throw new Error(error.message);
