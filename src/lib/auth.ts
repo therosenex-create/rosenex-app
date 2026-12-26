@@ -30,7 +30,7 @@ export const ADMIN: Role[] = ["admin", "executive"];
 /** Office staff: estimating, inquiries, jobs, crew time. */
 export const OFFICE: Role[] = ["admin", "executive", "project_manager", "finance"];
 /** Books, payments, and DIR case files. Field employees and customers stay out. */
-export const FINANCE: Role[] = ["admin", "executive", "finance"];
+export const FINANCE: Role[] = ["admin"];
 /** Everyone who works for Rosenex. */
 export const STAFF: Role[] = [...OFFICE, "employee"];
 export const EVERYONE: Role[] = [...STAFF, "customer"];
@@ -45,20 +45,30 @@ export async function getSession() {
 }
 
 /** Use at the top of every protected page and server action. */
-export async function requireRole(roles: Role[]) {
+export async function sessionAal2(supabase: { auth: { mfa: { getAuthenticatorAssuranceLevel: () => Promise<{ data: { currentLevel?: string | null } | null }> } } }) {
+  const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  return assurance.data?.currentLevel === "aal2";
+}
+
+export async function requireRole(roles: Role[], opts?: { skipMfa?: boolean }) {
   const { supabase, user, profile } = await getSession();
   if (!supabase || !user || !profile) redirect("/login");
   if (!profile.active || profile.access_state === "disabled") redirect("/inactive");
   if (profile.access_state === "former") redirect("/documents");
   if (!roles.includes(profile.role)) redirect(homeFor(profile.role));
+  if (!opts?.skipMfa && OFFICE.includes(profile.role) && !(await sessionAal2(supabase))) {
+    redirect("/account?mfa=required");
+  }
   return { supabase, user, profile };
 }
 
 export function homeFor(role: Role) {
   if (role === "customer") return "/portal";
-  if (role === "employee") return "/crew";
+  if (role === "employee") return "/mobile-continue";
   return "/dashboard";
 }
+
+export const isFinanceRole = (r: Role) => FINANCE.includes(r);
 
 export const isAdmin = (r: Role) => ADMIN.includes(r);
 export const isOffice = (r: Role) => OFFICE.includes(r);

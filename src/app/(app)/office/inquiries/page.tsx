@@ -3,6 +3,7 @@ import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, fmtDateTime, money } from "@/lib/format";
 import { LEAD_STATUSES, OPEN_LEAD, todayKey, type Lead } from "@/lib/leads";
 import StatusPill from "@/components/StatusPill";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function Inquiries({ searchParams }: PageProps<"/office/inquiries">) {
   const sp = await searchParams;
@@ -11,7 +12,7 @@ export default async function Inquiries({ searchParams }: PageProps<"/office/inq
   const { supabase, profile } = await requireRole(OFFICE);
   const [{ data }, { data: staff }] = await Promise.all([
     supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(1000),
-    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
   ]);
   const today = todayKey();
   let rows = (data ?? []) as Lead[];

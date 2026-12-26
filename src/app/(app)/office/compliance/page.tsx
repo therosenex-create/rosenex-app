@@ -1,18 +1,21 @@
 import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
+import { CONFIDENTIAL_DOCS_RESTRICTED, EMPLOYEE_DOC_VISIBILITY } from "@/lib/crewAccess";
 import { fmtDate } from "@/lib/format";
 import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import DocForm from "./DocForm";
 import { deleteDoc, reviewEmployeeDocument, runReminders } from "./actions";
-import type { EmployeeDoc } from "@/lib/employeeDocs";
+import { RESTRICTED_DOC_CATEGORIES, type EmployeeDoc } from "@/lib/employeeDocs";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function Compliance({ searchParams }: PageProps<"/office/compliance">) {
   const sp = await searchParams;
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  const canWrite = profile.role === "admin";
   const [{ data }, { data: people }, uploaded] = await Promise.all([
     supabase.from("company_documents").select("*").order("expires_on", { ascending: true, nullsFirst: false }),
-    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("employee_documents").select("id, owner_id, category, name, issuer, document_number, issued_on, expires_on, storage_path, file_name, status, replaces_id, review_note, created_at").order("created_at", { ascending: false }),
   ]);
   const docs = (data ?? []) as CompanyDoc[];
@@ -26,7 +29,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
   const url = (p: string | null) => (p ? signed.data?.find((x) => x.path === p)?.signedUrl ?? null : null);
   const personalUrl = (p: string) => personalSigned.data?.find((x) => x.path === p)?.signedUrl ?? null;
   const person = (id: string | null) => { if (!id) return "Company"; const p = people?.find((x) => x.id === id); return p?.full_name || p?.email || "Former staff"; };
-  const list = people?.filter(isAssignableStaff).map((p) => ({ id: p.id, label: p.full_name || p.email })) ?? [];
+  const list = people?.filter(isAssignableStaff).map((p) => ({ id: p.id, label: p.full_name || p.email || "Staff" })) ?? [];
   const left = docs.map((d) => daysLeft(d.expires_on));
   const expired = left.filter((d) => d != null && d < 0).length;
   const soon = left.filter((d) => d != null && d >= 0 && d <= 30).length;
@@ -38,6 +41,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
         <form action={runReminders}><button className="btn">Send due reminders now</button></form>
       </div>
       <Flash sp={sp} />
+      {profile.role === "admin" ? (
       <KpiRow>
         <Kpi label="Documents" value={String(docs.length)} />
         <Kpi label="Expired" value={String(expired)} tone={expired ? "bronze" : undefined} />
@@ -46,9 +50,10 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
         <Kpi label="Company documents" value={String(docs.filter((d) => !d.holder_id).length)} />
         <Kpi label="Missing a file" value={String(docs.filter((d) => !d.path).length)} />
       </KpiRow>
+      ) : <p className="mt-4 text-[15px] text-mut">{CONFIDENTIAL_DOCS_RESTRICTED}</p>}
       <section className="mt-8">
         <h2 className="h-sec">Uploaded by employees</h2>
-        <p className="mt-1 text-[15px] text-mut">Certifications and forms are visible to the office. Identification, contracts, onboarding packets, and personnel records are visible to finance and administrators. The file is not edited; a new copy replaces it.</p>
+        <p className="mt-1 text-[15px] text-mut">{EMPLOYEE_DOC_VISIBILITY}</p>
         {uploaded.error && <p className="mt-3 font-semibold text-bronze">{uploaded.error.message}</p>}
         <div className="mt-4 space-y-3">
           {personal.map((d) => {
@@ -65,7 +70,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
                   {d.issuer && <span>Issuer: {d.issuer}</span>}
                   {d.review_note && <span className="text-mut">{d.review_note}</span>}
                 </div>
-                {d.status !== "Withdrawn" && (
+                {d.status !== "Withdrawn" && (!RESTRICTED_DOC_CATEGORIES.includes(d.category as (typeof RESTRICTED_DOC_CATEGORIES)[number]) || profile.role === "admin") && (
                   <form action={reviewEmployeeDocument} className="mt-4 flex flex-wrap items-end gap-3">
                     <input type="hidden" name="id" value={d.id} />
                     <label className="label">Decision
@@ -82,27 +87,27 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
               </article>
             );
           })}
-          {!personal.length && !uploaded.error && <p className="text-mut">No employee uploads yet.</p>}
+          {!personal.length && !uploaded.error && <p className="text-mut">{profile.role === "admin" ? "No employee uploads yet." : "No certification or form uploads are visible. Identification, contracts, onboarding packets, and personnel records are restricted to the CEO with two-factor."}</p>}
         </div>
       </section>
-      <details className="card mt-6" open={!docs.length}>
+      {canWrite && <details className="card mt-6" open={!docs.length}>
         <summary className="cursor-pointer font-semibold text-ink">Add a document</summary>
         <div className="mt-4"><DocForm people={list} /></div>
-      </details>
+      </details>}
       <div className="mt-6 space-y-3">{docs.map((d, i) => { const e = expiryLabel(left[i]); return (
         <details key={d.id} className="card">
           <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3">
-            <span><b className="text-ink">{d.name}</b> <span className="text-[13px] text-mut">{d.category} · {person(d.holder_id)}{d.number ? ` · #${d.number}` : ""}</span></span>
+            <span><b className="text-ink">{d.name}</b> <span className="text-[13px] text-mut">{d.category} · {person(d.holder_id)}{d.number ? ` · #${d.number}` : ""} · v{(d as CompanyDoc & { version_no?: number }).version_no ?? 1} · {(d as CompanyDoc & { signature_status?: string }).signature_status ?? "Not required"}</span></span>
             <span className={e.tone}>{e.text}{d.expires_on ? ` · ${fmtDate(d.expires_on)}` : ""}</span>
           </summary>
           <div className="mt-4 flex flex-wrap gap-3 text-[15px]">
             {url(d.path) ? <a href={url(d.path)!} target="_blank" rel="noreferrer" className="font-semibold text-bronze-deep underline">Open {d.file_name}</a> : <span className="text-mut">No file attached</span>}
             {d.issuer && <span>Issuer: {d.issuer}</span>}{d.issued_on && <span>Issued {fmtDate(d.issued_on)}</span>}
           </div>
-          <div className="mt-4"><DocForm people={list} doc={d} /></div>
-          <form action={deleteDoc} className="mt-3 flex items-center gap-2"><input type="hidden" name="id" value={d.id} /><label className="text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button className="btn min-h-9">Delete document</button></form>
+          {canWrite && <div className="mt-4"><DocForm people={list} doc={d} /></div>}
+          {canWrite && <form action={deleteDoc} className="mt-3 flex items-center gap-2"><input type="hidden" name="id" value={d.id} /><label className="text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button className="btn min-h-9">Delete document</button></form>}
         </details>); })}
-        {!docs.length && <p className="text-mut">No documents yet. Start with your CSLB license, DIR registration, general liability and workers&apos; comp certificates.</p>}
+        {!docs.length && <p className="text-mut">{profile.role === "admin" ? "No documents yet. Start with your CSLB license, DIR registration, general liability and workers' comp certificates." : "No company documents are visible with this role."}</p>}
       </div>
     </div>
   );

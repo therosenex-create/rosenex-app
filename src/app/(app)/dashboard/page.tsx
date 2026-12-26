@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FINANCE, OFFICE, requireRole, ROLE_LABEL, isAssignableStaff, type Profile } from "@/lib/auth";
+import { ATTENDANCE_RESTRICTED, BOOKS_RESTRICTED, canReviewCrewTime, canSeeSchedules } from "@/lib/crewAccess";
 import { calc, OPEN, WON, type Bid } from "@/lib/bid";
 import { daysTo, fmtDate, fmtDateTime, fmtTime, money } from "@/lib/format";
 import { dayKey, serverNow, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
@@ -13,8 +14,10 @@ import { FinancialChart, Funnel, HoursChart, ProportionBar, Ring, Sparkline } fr
 import Portfolio from "@/components/dashboard/Portfolio";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
-  latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, taskProgress,
+  latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
+  snapshotFreshness, taskProgress,
 } from "@/lib/dashboard";
+import { loadDirectory, loadExcludedPunchIds, markExcluded } from "@/lib/directory";
 import { moneyValue, type FinancialReport } from "@/lib/business";
 
 type JobRow = {
@@ -24,22 +27,22 @@ type JobRow = {
 type TaskRow = { id: string; title: string; project_id: string | null; assignee_id: string | null; due_date: string | null; status: string };
 type PersonRow = { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null };
 
-async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) {
+async function load(supabase: SupabaseClient, finance: boolean, admin: boolean, ceo: boolean) {
   const week = weekStart(0).toISOString();
   const last = weekStart(1).toISOString();
   const [
     bids, leads, reqs, open, weekEntries, lastWeek, people, jobs, tasks, allTasks, sheets, approvals,
     txns, payments, reports, bills, corrections, batches, cases, incidents, inspections, training,
-    audit, activity, docs, files, reportsRecent,
+    audit, activity, docs, files, reportsRecent, todaySchedule, todayReports,
   ] = await Promise.all([
     supabase.from("bids").select("*"),
     supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(500),
     supabase.from("bid_requests").select("id,project_name,status,created_at,bid_due,quote_amount").order("created_at", { ascending: false }).limit(200),
-    supabase.from("time_entries").select("*").is("voided_at", null).is("clock_out", null),
+    supabase.from("time_entries_effective").select("*").is("clock_out", null),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", week),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", last).lt("clock_in", week),
-    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status"),
-    supabase.from("jobs").select("id,name,active,status,pm_id,super_id,contract_value,end_date,client,job_no"),
+    loadDirectory(supabase).then((data) => ({ data })),
+    supabase.from("jobs").select("id,name,active,status,pm_id,super_id,end_date,client,job_no"),
     supabase.from("tasks").select("id,title,project_id,assignee_id,due_date,status").neq("status", "Done"),
     supabase.from("tasks").select("id,project_id,status"),
     supabase.from("timesheets").select("id,user_id,week_start,status").in("status", ["Submitted", "Approved"]),
@@ -54,19 +57,21 @@ async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) 
     supabase.from("safety_incidents").select("id,incident_date,incident_type,severity,status").order("incident_date", { ascending: false }).limit(8),
     supabase.from("safety_inspections").select("id,inspection_date,inspection_type,result").order("inspection_date", { ascending: false }).limit(8),
     supabase.from("safety_training_records").select("id,course,expires_on").order("completed_on", { ascending: false }).limit(8),
-    admin ? supabase.from("audit_log").select("id,actor_id,action,table_name,row_id,created_at").order("created_at", { ascending: false }).limit(12) : Promise.resolve({ data: [] }),
+    ceo ? supabase.from("audit_log").select("id,actor_id,action,table_name,row_id,created_at").order("created_at", { ascending: false }).limit(12) : Promise.resolve({ data: [] }),
     supabase.from("lead_activity").select("id,lead_id,author_id,kind,body,created_at").order("created_at", { ascending: false }).limit(12),
     supabase.from("company_documents").select("id,name,category,created_at,holder_id").order("created_at", { ascending: false }).limit(8),
     supabase.from("project_files").select("id,project_id,name,created_at,category").order("created_at", { ascending: false }).limit(8),
     supabase.from("daily_reports").select("id,project_id,author_id,report_date,status,created_at").order("created_at", { ascending: false }).limit(8),
+    supabase.from("schedules").select("user_id,project_id,work_date,published_at,report_time,start_time").eq("work_date", todayKey()).not("published_at", "is", null),
+    supabase.from("daily_reports").select("author_id,project_id,report_date").eq("report_date", todayKey()),
   ]);
   return {
     bids: (bids.data ?? []) as Bid[],
     leads: (leads.data ?? []) as Lead[],
     reqs: reqs.data ?? [],
-    open: (open.data ?? []) as Entry[],
-    week: (weekEntries.data ?? []) as Entry[],
-    lastWeek: (lastWeek.data ?? []) as Entry[],
+    open: markExcluded((open.data ?? []) as Entry[], await loadExcludedPunchIds(supabase)),
+    week: markExcluded((weekEntries.data ?? []) as Entry[], await loadExcludedPunchIds(supabase)),
+    lastWeek: markExcluded((lastWeek.data ?? []) as Entry[], await loadExcludedPunchIds(supabase)),
     people: (people.data ?? []) as PersonRow[],
     jobs: (jobs.data ?? []) as JobRow[],
     tasks: (tasks.data ?? []) as TaskRow[],
@@ -88,6 +93,8 @@ async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) 
     docs: docs.data ?? [],
     files: files.data ?? [],
     reportsRecent: reportsRecent.data ?? [],
+    todaySchedule: (todaySchedule.data ?? []) as { user_id: string; project_id: string | null; report_time?: string | null; start_time?: string | null }[],
+    todayReports: (todayReports.data ?? []) as { author_id: string; project_id: string }[],
   };
 }
 
@@ -120,8 +127,15 @@ function greeting(p: Profile) {
 export default async function Dashboard() {
   const { supabase, profile } = await requireRole(OFFICE);
   const finance = FINANCE.includes(profile.role);
+  const crewTime = canReviewCrewTime(profile.role);
+  const scheduleVisible = canSeeSchedules(profile.role);
   const admin = profile.role === "admin" || profile.role === "executive";
-  const d = await load(supabase, finance, admin);
+  const d = await load(supabase, finance, admin, profile.role === "admin");
+  if (finance) {
+    const moneyRows = await supabase.rpc("job_contract_list");
+    const byId = new Map(((moneyRows.data ?? []) as { id: string; contract_value: number | null }[]).map((r) => [r.id, r.contract_value]));
+    d.jobs = d.jobs.map((j) => ({ ...j, contract_value: byId.has(j.id) ? byId.get(j.id) ?? null : null }));
+  }
   const assurance = finance ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : null;
   const aal2 = assurance?.data?.currentLevel === "aal2";
   const now = serverNow();
@@ -129,10 +143,23 @@ export default async function Dashboard() {
   const hrs = (list: Entry[]) => list.reduce((t, e) => t + workedMs(e, now), 0) / 36e5;
   const openBids = d.bids.filter((b) => OPEN.includes(b.status));
   const wonBids = d.bids.filter((b) => WON.includes(b.status));
-  const sumBids = (a: Bid[]) => a.reduce((t, b) => t + calc(b).total, 0);
   const openLeads = d.leads.filter((l) => OPEN_LEAD.includes(l.status));
   const wonLeads = d.leads.filter((l) => l.status === "Won");
   const today = todayKey();
+  const punchedToday = new Set([...d.open, ...d.week].filter((e) => dayKey(e.clock_in) === today && !e.excluded_from_hours).map((e) => e.user_id));
+  const nowHm = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const notCheckedIn = crewTime ? d.todaySchedule
+    .filter((s) => {
+      const due = String(s.start_time || s.report_time || "23:59").slice(0, 5);
+      return nowHm >= due && !punchedToday.has(s.user_id);
+    })
+    .map((s) => d.people.find((p) => p.id === s.user_id))
+    .filter((p, i, arr): p is PersonRow => !!p && arr.findIndex((x) => x?.id === p.id) === i) : [];
+  const reportDue = (s: { report_time?: string | null; start_time?: string | null }) => {
+    const due = String(s.report_time || s.start_time || "23:59").slice(0, 5);
+    return nowHm >= due;
+  };
+  const missingReports = crewTime ? d.todaySchedule.filter((s) => s.project_id && punchedToday.has(s.user_id) && reportDue(s) && !d.todayReports.some((r) => r.author_id === s.user_id && r.project_id === s.project_id)) : [];
   const needAction = openLeads.filter((l) => l.status === "New" || (l.follow_up && l.follow_up <= today));
   const upcomingLeads = openLeads.filter((l) => l.bid_due && (daysTo(l.bid_due) ?? -1) >= 0).sort((a, b) => a.bid_due!.localeCompare(b.bid_due!));
   const upcomingBids = openBids.filter((b) => b.due_date && (daysTo(b.due_date) ?? -1) >= 0).sort((a, b) => a.due_date!.localeCompare(b.due_date!));
@@ -140,9 +167,13 @@ export default async function Dashboard() {
   const staff = d.people.filter((p) => p.role !== "customer" && isAssignableStaff(p));
   const activeJobs = d.jobs.filter((j) => j.active || j.status === "Active" || j.status === "Pre-construction");
   const contractJobs = d.jobs.filter((j) => j.contract_value != null);
-  const contractSum = contractJobs.reduce((t, j) => t + Number(j.contract_value ?? 0), 0);
-  const awardedLeadValue = wonLeads.reduce((t, l) => t + Number(l.estimated_value ?? 0), 0);
-  const pipeline = openLeads.reduce((t, l) => t + Number(l.estimated_value ?? 0), 0) + sumBids(openBids);
+  const contractRecorded = recordedMoney(contractJobs.map((j) => Number(j.contract_value)));
+  const pipelineRecorded = recordedMoney([
+    ...openLeads.map((l) => l.estimated_value == null ? null : Number(l.estimated_value)),
+    ...openBids.filter((b) => (b.items ?? []).some((item) => Number(item.qty) && Number(item.cost))).map((b) => calc(b).total),
+  ]);
+  const contractSum = contractRecorded.value;
+  const pipeline = pipelineRecorded.value;
   const arReport = latestReport(d.reports, "A/R aging");
   const apReport = latestReport(d.reports, "A/P aging");
   const plReport = latestReport(d.reports, "P&L");
@@ -153,15 +184,18 @@ export default async function Dashboard() {
   const payables = payablesInfo.value;
   const pl = parseProfitAndLoss(plReport?.snapshot);
   const bs = parseBalanceSheet(bsReport?.snapshot);
-  const receivablesHint = receivablesInfo.source === "ar"
-    ? `A/R snapshot${arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}${receivablesInfo.overdueInvoiceCount != null ? ` · ${receivablesInfo.overdueInvoiceCount} overdue` : ""}`
-    : receivablesInfo.source === "balance-sheet"
-      ? "Balance sheet accounts receivable"
-      : "No A/R snapshot yet";
+  const overdueHint = receivablesOverdueHint(receivablesInfo.overdueStatus ?? null, receivablesInfo.overdueInvoiceCount);
+  const receivablesHint = !finance
+    ? "Books are restricted to the CEO"
+    : receivablesInfo.source === "ar"
+      ? `A/R snapshot${arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}${overdueHint ? ` · ${overdueHint}` : ""}`
+      : receivablesInfo.source === "balance-sheet"
+        ? "Balance sheet accounts receivable"
+        : "No A/R snapshot yet";
   const openBillBalance = d.bills.reduce((t, b) => t + moneyValue(b.balance), 0);
   const weekHours = hrs(d.week);
   const lastHours = hrs(d.lastWeek);
-  const pendingActions = d.corrections.length + d.tasks.length + d.batches.length + d.cases.length;
+  const pendingActions = (crewTime ? d.corrections.length : 0) + d.tasks.length + (finance ? d.batches.length + d.cases.length : 0);
   const months = buildMonthSeries(d.txns, d.payments, "all");
   const days = weekDays(weekStart(0));
   const hourDays = hoursByDay(d.week, days, workedMs, dayKey, now);
@@ -226,35 +260,39 @@ export default async function Dashboard() {
       <div className="min-w-0 space-y-6">
         {header}
         <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
-          <KpiTile label="Crew hours this week" value={weekHours.toFixed(1)} hint={d.lastWeek.length ? `Last week ${lastHours.toFixed(1)} h` : "No prior period"} href="/office/time" spark={hourDays.map((x) => x.hours)} />
-          <KpiTile label="People over 40 h" value={String([...byPerson.values()].filter((h) => h > 40).length)} hint="Current week from time entries" />
-          <KpiTile label="Awarded contract value" value={money(contractSum || sumBids(wonBids), 0)} hint={`${contractJobs.length || wonBids.length} recorded contracts`} />
-          <KpiTile label="Open bills" value={money(openBillBalance)} hint={`${d.bills.length} open vendor bills`} href="/office/accounting?tab=bills" />
-          <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={receivablesHint} href="/office/accounting?tab=reports" />
+          <KpiTile label="Crew hours this week" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? (d.lastWeek.length ? `Last week ${lastHours.toFixed(1)} h` : "No prior period") : ATTENDANCE_RESTRICTED} href="/office/time" spark={crewTime ? hourDays.map((x) => x.hours) : undefined} />
+          <KpiTile label="People over 40 h" value={crewTime ? String([...byPerson.values()].filter((h) => h > 40).length) : "—"} hint={crewTime ? "Current week from time entries" : ATTENDANCE_RESTRICTED} />
+          <KpiTile label="Awarded contract value" value={finance ? (contractSum != null ? money(contractSum, 0) : "Not entered") : "—"} hint={finance ? (contractJobs.length ? `${contractJobs.length} recorded contracts` : "No contract values entered") : BOOKS_RESTRICTED} />
+          <KpiTile label="Open bills" value={finance ? money(openBillBalance) : "—"} hint={finance ? `${d.bills.length} open vendor bills` : "Books are restricted to the CEO"} href={finance ? "/office/accounting?tab=bills" : undefined} />
+          <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={receivablesHint} href={finance ? "/office/accounting?tab=reports" : undefined} />
           <KpiTile label="Accepted portal quotes" value={money(accepted.reduce((t, r) => t + Number(r.quote_amount ?? 0), 0), 0)} hint={`${accepted.length} accepted`} href="/office/requests" />
           <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total jobs`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} />
-          <KpiTile label="Pending actions" value={String(pendingActions)} hint="Corrections, tasks, payroll, DIR" />
+          <KpiTile label="Pending actions" value={String(pendingActions)} hint="Tasks on file" />
         </div>
         {finance && (
           <section className="card">
             <h2 className="h-sec">Monthly financial performance</h2>
+            <p className="mt-1 text-[13px] text-mut">Partial ledger from imported transactions. This chart does not reconcile to the QuickBooks P&amp;L.</p>
             <div className="mt-3"><FinancialChart series={months} /></div>
           </section>
         )}
-        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} />
+        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} scheduleVisible={scheduleVisible} />
         <div className="grid gap-6 lg:grid-cols-3">
           <Panel title="Hours by job, this week" href="/office/time" linkLabel="Export CSV">
-            {[...byJob.entries()].sort((a, b) => b[1] - a[1]).map(([job, h]) => <li key={job} className="flex justify-between py-2"><span>{job}</span><span className="num">{h.toFixed(2)} h</span></li>)}
-            {!byJob.size && <Empty>No hours logged this week.</Empty>}
+            {crewTime ? [...byJob.entries()].sort((a, b) => b[1] - a[1]).map(([job, h]) => <li key={job} className="flex justify-between py-2"><span>{job}</span><span className="num">{h.toFixed(2)} h</span></li>) : null}
+            {crewTime && !byJob.size && <Empty>No hours logged this week.</Empty>}
+            {!crewTime && <Empty>{ATTENDANCE_RESTRICTED}</Empty>}
           </Panel>
           <Panel title="Hours by person, this week">
-            {[...byPerson.entries()].sort((a, b) => b[1] - a[1]).map(([id, h]) => <li key={id} className="flex justify-between py-2"><span>{name(id)}</span><span className={`num ${h > 40 ? "font-semibold text-bronze" : ""}`}>{h.toFixed(2)} h</span></li>)}
-            {!byPerson.size && <Empty>No hours logged this week.</Empty>}
+            {crewTime ? [...byPerson.entries()].sort((a, b) => b[1] - a[1]).map(([id, h]) => <li key={id} className="flex justify-between py-2"><span>{name(id)}</span><span className={`num ${h > 40 ? "font-semibold text-bronze" : ""}`}>{h.toFixed(2)} h</span></li>) : null}
+            {crewTime && !byPerson.size && <Empty>No hours logged this week.</Empty>}
+            {!crewTime && <Empty>{ATTENDANCE_RESTRICTED}</Empty>}
           </Panel>
           <Panel title="On the clock now" href="/office/time" linkLabel="Crew time">
-            {d.open.map((e) => (
-              <li key={e.id} className="flex justify-between gap-3 py-2"><span><b>{name(e.user_id)}</b><span className="block text-[13px] text-mut">{e.job_name ?? "No job"}{e.break_started ? " · on break" : ""}</span></span><span className="whitespace-nowrap">since {fmtTime(e.clock_in)}</span></li>))}
-            {!d.open.length && <Empty>Nobody is clocked in.</Empty>}
+            {crewTime ? d.open.map((e) => (
+              <li key={e.id} className="flex justify-between gap-3 py-2"><span><b>{name(e.user_id)}</b><span className="block text-[13px] text-mut">{e.job_name ?? "No job"}{e.break_started ? " · on break" : ""}</span></span><span className="whitespace-nowrap">since {fmtTime(e.clock_in)}</span></li>)) : null}
+            {crewTime && !d.open.length && <Empty>Nobody is clocked in.</Empty>}
+            {!crewTime && <Empty>{ATTENDANCE_RESTRICTED}</Empty>}
           </Panel>
         </div>
       </div>
@@ -273,9 +311,9 @@ export default async function Dashboard() {
           <KpiTile label="Unassigned inquiries" value={String(unassigned.length)} hint="Need an owner" href="/office/inquiries?owner=none" />
           <KpiTile label="Open bids" value={String(openBids.length)} hint={nextDeadline ? `Next due ${fmtDate(nextDeadline)}` : "No upcoming deadline"} href="/office/bids" />
           <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} />
-          <KpiTile label="Crew on the clock" value={String(d.open.length)} hint={`${weekHours.toFixed(1)} h this week`} href="/office/time" />
+          <KpiTile label="Crew on the clock" value={crewTime ? String(d.open.length) : "—"} hint={crewTime ? `${weekHours.toFixed(1)} h this week` : ATTENDANCE_RESTRICTED} href="/office/time" />
         </div>
-        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} />
+        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} scheduleVisible={scheduleVisible} />
         <div className="grid gap-6 lg:grid-cols-3">
           <Panel title="My inquiries" href="/office/inquiries?owner=me">{mine.slice(0, 8).map(leadRow)}{!mine.length && <Empty>No open inquiries assigned to you.</Empty>}</Panel>
           <Panel title="My projects" href="/office/projects">
@@ -293,9 +331,10 @@ export default async function Dashboard() {
             {!upcomingBids.length && <Empty>No upcoming bid dates.</Empty>}
           </Panel>
           <Panel title="On the clock now" href="/office/time" linkLabel="Crew time">
-            {d.open.map((e) => (
-              <li key={e.id} className="flex justify-between gap-3 py-2"><span><b>{name(e.user_id)}</b><span className="block text-[13px] text-mut">{e.job_name ?? "No job"}{e.break_started ? " · on break" : ""}</span></span><span className="whitespace-nowrap">since {fmtTime(e.clock_in)}</span></li>))}
-            {!d.open.length && <Empty>Nobody is clocked in.</Empty>}
+            {crewTime ? d.open.map((e) => (
+              <li key={e.id} className="flex justify-between gap-3 py-2"><span><b>{name(e.user_id)}</b><span className="block text-[13px] text-mut">{e.job_name ?? "No job"}{e.break_started ? " · on break" : ""}</span></span><span className="whitespace-nowrap">since {fmtTime(e.clock_in)}</span></li>)) : null}
+            {crewTime && !d.open.length && <Empty>Nobody is clocked in.</Empty>}
+            {!crewTime && <Empty>{ATTENDANCE_RESTRICTED}</Empty>}
           </Panel>
           <Panel title="Portal requests to review" href="/office/requests">
             {newReqs.slice(0, 6).map((r) => (
@@ -320,14 +359,14 @@ export default async function Dashboard() {
       {header}
 
       <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
-        <KpiTile label="Total contract value" value={money(contractSum || awardedLeadValue || sumBids(wonBids), 0)} hint={`${contractJobs.length} jobs with a contract value · ${wonLeads.length} won inquiries`} href="/office/projects" />
-        <KpiTile label="Open pipeline value" value={money(pipeline, 0)} hint={`${openLeads.length} open inquiries · ${openBids.length} open bids`} href="/office/inquiries" />
+        <KpiTile label="Total contract value" value={finance ? (contractSum != null ? money(contractSum, 0) : "Not entered") : "—"} hint={finance ? (contractJobs.length ? `${contractJobs.length} jobs with a contract value` : "No contract values entered") : BOOKS_RESTRICTED} href="/office/projects" />
+        <KpiTile label="Open pipeline value" value={pipeline != null ? money(pipeline, 0) : "Not entered"} hint={pipeline != null ? `${openLeads.length} open inquiries · ${openBids.length} open bids` : "No verified pipeline amounts entered"} href="/office/inquiries" />
         <KpiTile label="Active bids" value={String(openBids.length + openLeads.filter((l) => l.status === "Quoting").length)} hint={nextDeadline ? `Next deadline ${fmtDate(nextDeadline)}` : "No upcoming deadline on file"} href="/office/bids?show=open" />
-        <KpiTile label="Awarded contracts" value={String(wonBids.length + wonLeads.length)} hint={money(contractSum || awardedLeadValue || sumBids(wonBids), 0)} href="/office/bids?show=Awarded" />
+        <KpiTile label="Awarded contracts" value={wonBids.length + wonLeads.length ? String(wonBids.length + wonLeads.length) : "None recorded"} hint={finance ? (contractSum != null ? money(contractSum, 0) : "No awarded value entered") : BOOKS_RESTRICTED} href="/office/bids?show=Awarded" />
         <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total jobs`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} ring={{ value: activeJobs.length, total: d.jobs.length }} />
-        <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={finance ? receivablesHint : "Finance snapshot"} href={finance ? "/office/accounting?tab=reports" : undefined} />
-        <KpiTile label="Weekly workforce hours" value={weekHours.toFixed(1)} hint={`${staff.length} active crew · ${d.lastWeek.length ? `last week ${lastHours.toFixed(1)} h` : "No prior period"}`} href="/office/time" spark={hourDays.map((x) => x.hours)} />
-        <KpiTile label="Pending actions" value={String(pendingActions)} hint={`${d.corrections.length} corrections · ${d.tasks.length} tasks · ${d.batches.length} payroll · ${d.cases.length} DIR`} href="/tasks" />
+        <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={finance ? receivablesHint : "Books are restricted to the CEO"} href={finance ? "/office/accounting?tab=reports" : undefined} />
+        <KpiTile label="Weekly workforce hours" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? `${staff.length} active crew · ${d.lastWeek.length ? `last week ${lastHours.toFixed(1)} h` : "No prior period"}` : ATTENDANCE_RESTRICTED} href="/office/time" spark={crewTime ? hourDays.map((x) => x.hours) : undefined} />
+        <KpiTile label="Pending actions" value={String(pendingActions)} hint={`${crewTime ? `${d.corrections.length} corrections · ` : ""}${d.tasks.length} tasks${finance ? ` · ${d.batches.length} payroll · ${d.cases.length} DIR` : ""}`} href="/tasks" />
       </div>
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-2">
@@ -336,8 +375,9 @@ export default async function Dashboard() {
             <h2 className="h-sec">Monthly financial performance</h2>
             {finance && <Link href="/office/accounting?tab=ledger" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Ledger</Link>}
           </div>
+          <p className="mt-1 text-[13px] text-mut">Partial ledger from imported transactions. This chart does not reconcile to the QuickBooks P&amp;L.</p>
           <div className="mt-3">
-            {finance ? <FinancialChart series={months} /> : <p className="text-[14px] text-mut">Financial charts are available to finance, executives, and administrators.</p>}
+            {finance ? <FinancialChart series={months} /> : <p className="text-[14px] text-mut">Books are restricted to the CEO.</p>}
           </div>
         </section>
         <section className="card min-w-0">
@@ -359,8 +399,8 @@ export default async function Dashboard() {
             <h2 className="h-sec">Workforce utilization</h2>
             <Link href="/office/time" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Crew time</Link>
           </div>
-          <p className="mt-1 text-[13px] text-mut">Hours this week from time entries, Monday through Sunday.</p>
-          <div className="mt-3"><HoursChart days={hourDays} /></div>
+          <p className="mt-1 text-[13px] text-mut">{crewTime ? "Hours this week from time entries, Monday through Sunday." : ATTENDANCE_RESTRICTED}</p>
+          {crewTime && <div className="mt-3"><HoursChart days={hourDays} /></div>}
         </section>
       </div>
 
@@ -387,7 +427,7 @@ export default async function Dashboard() {
                   </div>
                   <div className="mt-3 flex items-center justify-between text-[12px] text-mut">
                     <span>{progress.label}</span>
-                    <span className="tabular-nums">{j.contract_value != null ? money(Number(j.contract_value), 0) : "No contract value"}{j.end_date ? ` · ${fmtDate(j.end_date)}` : ""}{late ? ` · ${late} late` : ""}</span>
+                    <span className="tabular-nums">{finance && j.contract_value != null ? money(Number(j.contract_value), 0) : finance ? "Not entered" : "Assigned project"}{j.end_date ? ` · ${fmtDate(j.end_date)}` : ""}{late ? ` · ${late} late` : ""}</span>
                   </div>
                   {progress.pct != null && <ProportionBar value={done} total={related.length} />}
                 </Link>
@@ -400,6 +440,13 @@ export default async function Dashboard() {
         <section className="card">
           <h2 className="h-sec">Action center</h2>
           <ul className="mt-3 divide-y divide-line">
+            {!crewTime && <li className="py-2 text-[13px] text-mut">{ATTENDANCE_RESTRICTED}</li>}
+            {notCheckedIn.map((p) => (
+              <li key={`in-${p.id}`} className="py-2 text-[13px]"><Link href="/office/attendance" className="font-medium text-bronze-deep underline">Not checked in</Link><span className="block text-mut">{p.full_name || p.email}</span></li>
+            ))}
+            {missingReports.map((row) => (
+              <li key={`rpt-${row.user_id}-${row.project_id}`} className="py-2 text-[13px]"><Link href="/office/attendance" className="font-medium text-bronze-deep underline">Missing daily report</Link><span className="block text-mut">{name(row.user_id)} · {d.jobs.find((j) => j.id === row.project_id)?.name ?? "Project"}</span></li>
+            ))}
             {d.corrections.slice(0, 4).map((c) => (
               <li key={c.id} className="flex justify-between gap-2 py-2 text-[13px]"><span><b>Time correction</b><span className="block text-mut">{name(c.user_id)} · {c.kind}</span></span><span className="text-bronze-deep">Pending</span></li>
             ))}
@@ -413,7 +460,7 @@ export default async function Dashboard() {
             {d.cases.slice(0, 3).map((c) => (
               <li key={c.id} className="py-2 text-[13px]"><Link href="/office/dir?tab=cases" className="font-medium text-bronze-deep underline">{c.case_number}</Link><span className="block text-mut">{c.agency} · {c.status}</span></li>
             ))}
-            {!d.corrections.length && !d.tasks.length && !d.batches.length && !d.cases.length && <Empty>Nothing waiting. Current period is clear.</Empty>}
+            {crewTime && !notCheckedIn.length && !missingReports.length && !d.corrections.length && !d.tasks.length && !d.batches.length && !d.cases.length && <Empty>Nothing waiting. Current period is clear.</Empty>}
           </ul>
         </section>
       </div>
@@ -440,7 +487,7 @@ export default async function Dashboard() {
         </Panel>
       </div>
 
-      <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} />
+      <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} scheduleVisible={scheduleVisible} />
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <section className="card min-w-0">
@@ -459,15 +506,16 @@ export default async function Dashboard() {
             <h2 className="h-sec">Financial overview</h2>
             {finance && <Link href="/office/accounting?tab=reports" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Reports</Link>}
           </div>
-          {!finance ? <p className="mt-3 text-[14px] text-mut">Books are limited to finance roles.</p> : (
+          {!finance ? <p className="mt-3 text-[14px] text-mut">Books are restricted to the CEO.</p> : (
             <ul className="mt-3 divide-y divide-line text-[13px]">
-              <li className="flex justify-between py-2"><span>P&amp;L net income</span><span className="tabular-nums">{pl.netIncome != null ? money(pl.netIncome) : plReport ? "No net income in snapshot" : "No snapshot"}</span></li>
-              <li className="flex justify-between py-2"><span>Balance sheet assets</span><span className="tabular-nums">{bs.totalAssets != null ? money(bs.totalAssets) : bsReport ? "No asset total in snapshot" : "No snapshot"}</span></li>
-              <li className="flex justify-between py-2"><span>Liabilities / equity</span><span className="tabular-nums">{bs.totalLiabilities != null || bs.totalEquity != null ? `${bs.totalLiabilities != null ? money(bs.totalLiabilities) : "—"} / ${bs.totalEquity != null ? money(bs.totalEquity) : "—"}` : "—"}</span></li>
-              <li className="flex justify-between py-2"><span>Cash / working capital</span><span className="tabular-nums">{bs.cash != null || bs.workingCapital != null ? `${bs.cash != null ? money(bs.cash) : "—"} / ${bs.workingCapital != null ? money(bs.workingCapital) : "—"}` : "—"}</span></li>
-              <li className="flex justify-between py-2"><span>A/R</span><span className="tabular-nums">{receivables != null ? money(receivables) : "No A/R figure"}</span></li>
-              <li className="flex justify-between py-2"><span>A/P</span><span className="tabular-nums">{payables != null ? money(payables) : "No A/P figure"}</span></li>
-              <li className="flex justify-between py-2"><span>Open vendor bills</span><span className="tabular-nums">{money(openBillBalance)}</span></li>
+              <li className="flex justify-between py-2"><span>P&amp;L net income{plReport ? ` · ${fmtDate(plReport.period_start)} to ${fmtDate(plReport.period_end || plReport.as_of)}` : ""}</span><span className="tabular-nums">{pl.netIncome != null ? money(pl.netIncome) : plReport ? "No net income in snapshot" : "No snapshot"}</span></li>
+              <li className="flex justify-between py-2"><span>Balance sheet assets{bsReport?.as_of ? ` · as of ${fmtDate(bsReport.as_of)}` : ""}</span><span className="tabular-nums">{bs.totalAssets != null ? money(bs.totalAssets) : bsReport ? "No asset total in snapshot" : "No snapshot"}</span></li>
+              <li className="flex justify-between py-2"><span>Liabilities / equity</span><span className="tabular-nums">{bs.totalLiabilities != null || bs.totalEquity != null ? `${bs.totalLiabilities != null ? money(bs.totalLiabilities) : "Unavailable"} / ${bs.totalEquity != null ? money(bs.totalEquity) : "Unavailable"}` : "Unavailable"}</span></li>
+              <li className="flex justify-between py-2"><span>Cash / working capital{bsReport?.as_of ? ` · ${fmtDate(bsReport.as_of)}` : ""}</span><span className="tabular-nums">{bs.cash != null || bs.workingCapital != null ? `${bs.cash != null ? money(bs.cash) : "Unavailable"} / ${bs.workingCapital != null ? money(bs.workingCapital) : "Unavailable"}` : "Unavailable"}</span></li>
+              <li className="flex justify-between py-2"><span>A/R{arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}</span><span className="tabular-nums">{receivables != null ? money(receivables) : "No A/R figure"}</span></li>
+              <li className="flex justify-between py-2"><span>A/P{apReport?.as_of ? ` · ${fmtDate(apReport.as_of)}` : ""}</span><span className="tabular-nums">{payables != null ? money(payables) : "No A/P figure"}</span></li>
+              <li className="flex justify-between py-2"><span>Open vendor bills</span><span className="tabular-nums">{d.bills.length ? money(openBillBalance) : "None recorded"}</span></li>
+              {[arReport, apReport, plReport, bsReport].filter(Boolean).map((r) => { const fresh = snapshotFreshness(r); return fresh.stale ? <li key={r!.report_type} className="py-2 text-bronze-deep">{r!.report_type}: {fresh.label}</li> : null; })}
               {d.payments.slice(0, 3).map((p) => <li key={p.id} className="flex justify-between py-2"><span>{p.payment_kind} · {p.direction}</span><span className="tabular-nums">{money(Number(p.amount))}</span></li>)}
               {!aal2 && <li className="py-2 text-mut">Enable two-factor to view payroll and employee compensation.</li>}
               {aal2 && d.batches.map((b) => <li key={b.id} className="py-2"><Link href="/office/payroll" className="text-bronze-deep underline">Payroll {b.doc_type}</Link> · {b.status}</li>)}
@@ -491,9 +539,10 @@ export default async function Dashboard() {
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <Panel title="Inquiries needing action" href="/office/inquiries?view=action">{needAction.slice(0, 8).map(leadRow)}{!needAction.length && <Empty>Nothing new or overdue.</Empty>}</Panel>
         <Panel title="On the clock now" href="/office/time" linkLabel="Crew time">
-          {d.open.map((e) => (
-            <li key={e.id} className="flex justify-between gap-3 py-2"><span><b>{name(e.user_id)}</b><span className="block text-[13px] text-mut">{e.job_name ?? "No job"}{e.break_started ? " · on break" : ""}</span></span><span className="whitespace-nowrap">since {fmtTime(e.clock_in)}</span></li>))}
-          {!d.open.length && <Empty>Nobody is clocked in.</Empty>}
+          {crewTime ? d.open.map((e) => (
+            <li key={e.id} className="flex justify-between gap-3 py-2"><span><b>{name(e.user_id)}</b><span className="block text-[13px] text-mut">{e.job_name ?? "No job"}{e.break_started ? " · on break" : ""}</span></span><span className="whitespace-nowrap">since {fmtTime(e.clock_in)}</span></li>)) : null}
+          {crewTime && !d.open.length && <Empty>Nobody is clocked in.</Empty>}
+          {!crewTime && <Empty>{ATTENDANCE_RESTRICTED}</Empty>}
         </Panel>
         <Panel title="Portal requests to review" href="/office/requests">
           {newReqs.slice(0, 6).map((r) => (

@@ -5,7 +5,7 @@ import { isMonday } from "@/lib/approvals";
 import { back } from "@/lib/flash";
 
 export async function submitTimesheet(form: FormData) {
-  const { supabase } = await requireRole(STAFF);
+  const { supabase } = await requireRole(STAFF, { skipMfa: true });
   const week = String(form.get("week") ?? "");
   const path = `/timesheets?week=${week}`;
   if (!isMonday(week)) back("/timesheets", "error", "Pick a week to submit.");

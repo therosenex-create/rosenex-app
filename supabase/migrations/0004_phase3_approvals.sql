@@ -108,12 +108,12 @@ begin
   return t;
 end $$;
 
--- Finance locks a finished week's approved timesheets once payroll is run. Locked weeks can't change.
+-- The CEO/administrator locks a finished week's approved timesheets once payroll is run. Locked weeks can't change.
 create or replace function public.lock_timesheets(p_week date) returns integer
 language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
-  if not public.has_role(array['finance','executive','admin']) then raise exception 'Only finance or an administrator can lock payroll'; end if;
+  if not public.has_role(array['finance','executive','admin']) then raise exception 'Only the CEO/administrator can lock payroll'; end if;
   if p_week + 7 > (now() at time zone 'America/Los_Angeles')::date then raise exception 'You can lock a week only after it ends'; end if;
   update public.timesheets set status = 'Locked', locked_by = auth.uid(), locked_at = now(), updated_at = now()
   where week_start = p_week and status = 'Approved';
@@ -147,7 +147,7 @@ begin
     select * into t from public.timesheets
       where user_id = coalesce(case when tg_op <> 'DELETE' then new.user_id end, old.user_id) and week_start = w for update;
     if found then
-      if t.status = 'Locked' then raise exception 'Payroll for the week of % is locked. Ask finance to make the correction.', to_char(w, 'Mon DD'); end if;
+      if t.status = 'Locked' then raise exception 'Payroll for the week of % is locked. Ask the CEO/administrator to make the correction.', to_char(w, 'Mon DD'); end if;
       if t.status in ('Submitted','Approved') then
         update public.timesheets set status = 'Draft', updated_at = now(),
           review_note = 'Time changed after ' || lower(t.status) || '; resubmit the week' where id = t.id;

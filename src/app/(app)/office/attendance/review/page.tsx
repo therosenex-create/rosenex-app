@@ -8,6 +8,7 @@ import Flash from "@/components/Flash";
 import HoursDownload from "@/components/HoursDownload";
 import PayrollMfa from "@/app/(app)/office/payroll/PayrollMfa";
 import { approvePeriod, resolveFinding, runReview } from "./actions";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function HoursReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -35,7 +36,7 @@ export default async function HoursReviewPage({ searchParams }: { searchParams: 
   const [{ data: findings }, { data: review }, { data: people }] = await Promise.all([
     supabase.from("attendance_review_findings").select("*").eq("period_start", from).eq("period_end", to).order("created_at", { ascending: false }),
     supabase.from("pay_period_reviews").select("*").eq("period_start", from).eq("period_end", to).maybeSingle(),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer"),
+    loadDirectory(supabase).then((data) => ({ data })),
   ]);
   const name = (id: string | null) => { const p = (people ?? []).find((x) => x.id === id); return p?.full_name || p?.email || "—"; };
   const openHigh = (findings ?? []).filter((f) => f.status === "Open" && f.severity === "High").length;

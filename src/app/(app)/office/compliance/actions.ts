@@ -1,10 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { FINANCE, OFFICE, requireRole } from "@/lib/auth";
 import { back } from "@/lib/flash";
 
 export async function deleteDoc(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const id = String(form.get("id") ?? "");
   const { data } = await supabase.from("company_documents").select("path").eq("id", id).maybeSingle();
   const { error } = await supabase.from("company_documents").delete().eq("id", id);

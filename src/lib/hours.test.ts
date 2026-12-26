@@ -7,6 +7,16 @@ import { pacificStamp, projectLabel } from "./time.ts";
 import { mealRequired, suggestedMealStatus } from "./meal.ts";
 import { buildXlsx } from "./xlsx.ts";
 
+test("an excluded punch does not count toward hours", () => {
+  const entry: Entry = {
+    id: "1", user_id: "u", job_id: null, job_name: null,
+    clock_in: "2026-12-01T15:00:00.000Z", clock_out: "2026-12-01T23:30:00.000Z",
+    break_minutes: 0, break_started: null, note: null, in_lat: null, in_lng: null, meal_minutes: 30,
+    excluded_from_hours: true,
+  };
+  assert.equal(workedMs(entry), 0);
+});
+
 test("confirmed meal minutes are deducted from paid hours", () => {
   const entry: Entry = {
     id: "1", user_id: "u", job_id: null, job_name: null,

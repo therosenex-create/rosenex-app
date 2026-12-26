@@ -1,21 +1,25 @@
 import Link from "next/link";
-import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
+import { FINANCE, OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, money } from "@/lib/format";
 import { PROJECT_STATUSES, type Project } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { createProject } from "../../projects/actions";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function Projects({ searchParams }: PageProps<"/office/projects">) {
   const sp = await searchParams;
   const status = typeof sp.status === "string" ? sp.status : "";
   const q = typeof sp.q === "string" ? sp.q.toLowerCase() : "";
-  const { supabase } = await requireRole(OFFICE);
-  const [{ data }, { data: staff }, { data: tasks }] = await Promise.all([
-    supabase.from("jobs").select("*").order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer").order("full_name"),
+  const { supabase, profile } = await requireRole(OFFICE);
+  const books = FINANCE.includes(profile.role);
+  const [{ data }, { data: staff }, { data: tasks }, moneyRows] = await Promise.all([
+    supabase.from("jobs").select("id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").order("created_at", { ascending: false }),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("tasks").select("project_id,status,due_date").neq("status", "Done"),
+    books ? supabase.rpc("job_contract_list") : Promise.resolve({ data: [] }),
   ]);
-  let rows = (data ?? []) as Project[];
+  const moneyById = new Map(((moneyRows.data ?? []) as { id: string; contract_value: number | null }[]).map((r) => [r.id, r.contract_value]));
+  let rows = ((data ?? []) as Project[]).map((p) => ({ ...p, contract_value: books ? moneyById.get(p.id) ?? null : null }));
   if (status) rows = rows.filter((p) => p.status === status);
   else rows = rows.filter((p) => !["Complete", "Closed"].includes(p.status));
   if (q) rows = rows.filter((p) => [p.name, p.job_no, p.client, p.location].join(" ").toLowerCase().includes(q));
@@ -38,8 +42,8 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
           <label className="label">Location<input name="location" className="input" /></label>
           <label className="label">Project manager<select name="pm_id" className="input" defaultValue=""><option value="">—</option>{managers.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
           <label className="label">Superintendent / foreman<select name="super_id" className="input" defaultValue=""><option value="">—</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
-          <label className="label">Contract value ($)<input name="contract_value" inputMode="decimal" className="input" /></label>
-          <label className="label">Cost budget ($)<input name="budget" inputMode="decimal" className="input" /></label>
+          {books && <label className="label">Contract value ($)<input name="contract_value" inputMode="decimal" className="input" /></label>}
+          {books && <label className="label">Cost budget ($)<input name="budget" inputMode="decimal" className="input" /></label>}
           <label className="label">Start<input type="date" name="start_date" className="input" /></label>
           <label className="label">Finish<input type="date" name="end_date" className="input" /></label>
           <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" name="prevailing_wage" className="h-5 w-5" /> Prevailing wage (public works)</label>
@@ -59,7 +63,7 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
             <td>{p.client || "—"}</td><td>{name(p.pm_id)}</td>
             <td className="whitespace-nowrap">{fmtDate(p.start_date)} – {fmtDate(p.end_date)}</td>
             <td className="num">{t.length}{late > 0 && <span className="ml-1 font-semibold text-bronze">({late} late)</span>}</td>
-            <td className="num">{p.contract_value != null ? money(Number(p.contract_value), 0) : "—"}</td>
+            <td className="num">{books ? (p.contract_value != null ? money(Number(p.contract_value), 0) : "Not entered") : "—"}</td>
             <td><StatusPill status={p.status} /></td>
           </tr>); })}
         {!rows.length && <tr><td colSpan={7} className="py-6 text-center text-mut">No projects match.</td></tr>}</tbody>

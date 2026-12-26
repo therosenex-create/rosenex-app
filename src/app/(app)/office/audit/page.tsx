@@ -1,5 +1,6 @@
-import { ADMIN, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
+import { loadDirectory } from "@/lib/directory";
 
 type Row = { id: number; actor_id: string | null; action: string; table_name: string; row_id: string | null; changes: Record<string, unknown> | null; created_at: string };
 const TABLES: Record<string, string> = { profiles: "Person", staff_invites: "Invitation", leads: "Inquiry", bid_requests: "Portal request", bids: "Bid", jobs: "Job", time_entries: "Time punch", announcements: "Board post" };
@@ -20,10 +21,10 @@ const fmt = (v: unknown) => { const s = v === null || v === undefined ? "empty" 
 export default async function Audit({ searchParams }: PageProps<"/office/audit">) {
   const sp = await searchParams;
   const table = typeof sp.table === "string" && sp.table in TABLES ? sp.table : "";
-  const { supabase } = await requireRole(ADMIN);
+  const { supabase } = await requireRole(["admin"]);
   let q = supabase.from("audit_log").select("*").order("created_at", { ascending: false }).limit(300);
   if (table) q = q.eq("table_name", table);
-  const [{ data }, { data: people }] = await Promise.all([q, supabase.from("profiles").select("id,full_name,email")]);
+  const [{ data }, people] = await Promise.all([q, loadDirectory(supabase)]);
   const who = (id: string | null) => { if (!id) return "Website / system"; const p = people?.find((x) => x.id === id); return p?.full_name || p?.email || "Unknown"; };
   return (
     <div>

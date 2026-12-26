@@ -2,6 +2,8 @@ import Link from "next/link";
 import { isAdmin, requireRole, ROLE_LABEL, STAFF, type Profile, type Role } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { inviteStaff, revokeInvite } from "../actions";
+import { loadDirectory, type DirectoryPerson } from "@/lib/directory";
+import { sessionAal2 } from "@/lib/auth";
 
 const STAFF_ROLES: Role[] = ["employee", "project_manager", "finance", "executive", "admin"];
 
@@ -11,11 +13,14 @@ export default async function People({ searchParams }: PageProps<"/office/people
   const tab = sp.tab === "customers" ? "customers" : "staff";
   const { supabase, profile: me } = await requireRole(STAFF);
   const admin = isAdmin(me.role);
-  const [{ data }, { data: invites }] = await Promise.all([
-    supabase.from("profiles").select("*").order("full_name"),
+  const books = me.role === "admin";
+  const aal2 = books ? await sessionAal2(supabase) : false;
+  const [{ data }, { data: invites }, directory] = await Promise.all([
+    books && aal2 ? supabase.from("profiles").select("*").order("full_name") : Promise.resolve({ data: [] }),
     admin ? supabase.from("staff_invites").select("*").is("accepted_at", null).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+    loadDirectory(supabase),
   ]);
-  const all = (data ?? []) as Profile[];
+  const all = ((books && aal2 ? data : directory) ?? []) as (Profile | DirectoryPerson)[];
   const list = all.filter((p) => (tab === "customers" ? p.role === "customer" : p.role !== "customer"))
     .filter((p) => !q || [p.full_name, p.email, p.company, p.title, p.trade].join(" ").toLowerCase().includes(q));
   const canSeeCustomers = me.role !== "employee";
@@ -23,6 +28,7 @@ export default async function People({ searchParams }: PageProps<"/office/people
     <div>
       <h1 className="h-page">{admin ? "People" : "Directory"}</h1>
       <p className="mt-1 text-mut">{all.filter((p) => p.role !== "customer" && p.active).length} active staff{canSeeCustomers ? ` · ${all.filter((p) => p.role === "customer").length} customer accounts` : ""}</p>
+      {!books && <p className="mt-1 text-[13px] text-mut">This directory shows names and work contact details only. Pay, hire dates, and personnel notes stay with the CEO.</p>}
 
       {admin && (
         <section className="card mt-6">
@@ -64,8 +70,8 @@ export default async function People({ searchParams }: PageProps<"/office/people
             <td>{tab === "customers" ? p.company || "—" : [p.title, p.trade].filter(Boolean).join(" · ") || "—"}</td>
             <td><a href={`mailto:${p.email}`} className="underline">{p.email}</a></td>
             <td>{p.phone ? <a href={`tel:${p.phone}`} className="underline">{p.phone}</a> : "—"}</td>
-            <td><span className="pill">{p.access_state === "former" ? "Former employee" : p.active ? ROLE_LABEL[p.role] : "Inactive"}</span></td>
-            <td className="whitespace-nowrap">{fmtDate(p.hire_date ?? p.created_at)}</td>
+            <td><span className="pill">{p.access_state === "former" ? "Former employee" : p.active ? ROLE_LABEL[p.role as Role] : "Inactive"}</span></td>
+            <td className="whitespace-nowrap">{admin && aal2 && "hire_date" in p ? fmtDate((p as Profile).hire_date ?? (p as Profile).created_at) : "—"}</td>
           </tr>
         ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">Nobody matches.</td></tr>}</tbody>
       </table></div>

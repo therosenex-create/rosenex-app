@@ -13,6 +13,7 @@ import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import SafetyArchiveForm from "./SafetyArchiveForm";
 import { saveIncident, saveInspection, saveTraining } from "./actions";
+import { loadDirectory } from "@/lib/directory";
 
 const TABS = [
   ["incidents", "Incidents"],
@@ -32,7 +33,7 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
     supabase.from("safety_inspections").select("*").order("inspection_date", { ascending: false }).limit(300),
     supabase.from("safety_form_archives").select("*").order("form_date", { ascending: false }).limit(300),
     supabase.from("jobs").select("id,name").order("name"),
-    supabase.from("profiles").select("id,full_name,email,access_state,role").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("safety_forms").select("id, form_type, form_date, description, project_id").order("form_date", { ascending: false }).limit(20),
     supabase.from("toolbox_talks").select("id, topic, talk_date, project_id").order("talk_date", { ascending: false }).limit(20),
   ]);

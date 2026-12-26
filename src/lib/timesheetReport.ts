@@ -3,6 +3,7 @@ import { daysOf } from "@/lib/approvals";
 import { periodOtSplit } from "@/lib/overtime";
 import { dayKey, pacificStamp, workedMs, type Entry } from "@/lib/time";
 import { buildXlsx, type Sheet } from "@/lib/xlsx";
+import { loadDirectory } from "@/lib/directory";
 
 export type ReportPerson = {
   id: string; full_name: string | null; email: string | null; employee_no?: string | null; qbo_employee_id?: string | null; role: string;
@@ -250,10 +251,12 @@ export async function loadReportInput(
   const employee = opts.office ? opts.employee : opts.selfId;
   let punchQ = supabase.from("time_entries").select("*").gte("clock_in", fromIso).lte("clock_in", toIso).order("clock_in");
   if (employee !== "all") punchQ = punchQ.eq("user_id", employee);
-  const peopleQ = opts.office
+  const peopleQ = opts.includeQboIds
     ? supabase.from("profiles").select("id,full_name,email,employee_no,qbo_employee_id,role").neq("role", "customer")
-    : supabase.from("profiles").select("id,full_name,email,employee_no,qbo_employee_id,role").eq("id", opts.selfId);
-  const [{ data: punches }, { data: people }, { data: jobs }, { data: corrections }, { data: breaks }, { data: timesheets }, exceptions] = await Promise.all([
+    : opts.office
+      ? loadDirectory(supabase).then((data) => ({ data }))
+      : supabase.from("profiles").select("id,full_name,email,employee_no,qbo_employee_id,role").eq("id", opts.selfId);
+  const [{ data: punches }, { data: people }, { data: jobs }, { data: corrections }, { data: breaks }, { data: timesheets }, exceptions, exclusions] = await Promise.all([
     punchQ,
     peopleQ,
     supabase.from("jobs").select("id,name,job_no,location"),
@@ -261,8 +264,10 @@ export async function loadReportInput(
     supabase.from("break_entries").select("id,user_id,time_entry_id,kind,started_at,ended_at,source"),
     supabase.from("timesheets").select("user_id,week_start,status"),
     supabase.rpc("attendance_exceptions", { p_from: opts.from, p_to: opts.to }),
+    supabase.from("time_entry_exclusions").select("entry_id").is("restored_at", null),
   ]);
-  const all = (punches ?? []) as ReportPunch[];
+  const excluded = new Set((exclusions.data ?? []).map((r) => r.entry_id as string));
+  const all = ((punches ?? []) as ReportPunch[]).map((e) => ({ ...e, excluded_from_hours: excluded.has(e.id) }));
   let exceptionRows = (exceptions.data ?? []) as ReportException[];
   if (exceptions.error) {
     exceptionRows = all.filter((e) => !e.voided_at && !e.clock_out).map((e) => ({
@@ -276,7 +281,7 @@ export async function loadReportInput(
     includeQboIds: opts.includeQboIds,
     people: (people ?? []) as ReportPerson[],
     jobs: (jobs ?? []) as ReportJob[],
-    punches: all.filter((e) => !e.voided_at),
+    punches: all.filter((e) => !e.voided_at && !excluded.has(e.id)),
     voided: all.filter((e) => e.voided_at),
     corrections: ((corrections ?? []) as ReportCorrection[]).filter((c) => employee === "all" || c.user_id === employee),
     breaks: ((breaks ?? []) as ReportBreak[]).filter((b) => employee === "all" || b.user_id === employee),

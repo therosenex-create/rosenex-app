@@ -206,8 +206,11 @@ export type MyDocument = {
 };
 
 export async function loadMyDocuments(): Promise<MyDocument[]> {
+  const { data: user } = await supabase.auth.getUser();
+  if (!user.user) throw new Error('Sign in required');
   const { data, error } = await supabase.from('employee_documents')
     .select('id, category, name, status, expires_on, review_note, storage_path, file_name')
+    .eq('owner_id', user.user.id)
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as MyDocument[];

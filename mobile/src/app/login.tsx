@@ -31,8 +31,8 @@ export default function Login() {
         {error ? <Text style={[s.error, { color: '#FCA5A5' }]}>{error}</Text> : null}
         <Button title="Sign in" kind="clock" onPress={signIn} busy={busy} disabled={!email || !password} />
         <View style={{ alignItems: 'center', marginTop: 8 }}>
-          <Text style={{ color: '#CBD5E1' }} onPress={() => Linking.openURL('https://app.rosenex.co/login')}>
-            Forgot password or need an invite? Use app.rosenex.co
+          <Text style={{ color: '#CBD5E1' }} onPress={() => Linking.openURL(`${Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : ''}/login`)}>
+            Forgot password or need an invite? Use this site’s sign-in page
           </Text>
         </View>
       </KeyboardAvoidingView>

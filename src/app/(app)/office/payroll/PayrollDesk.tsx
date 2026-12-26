@@ -73,7 +73,7 @@ export default function PayrollDesk({ people }: { people: Person[] }) {
   return (
     <form onSubmit={submit} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <h2 className="h-sec sm:col-span-2 lg:col-span-4">Add a QuickBooks PDF</h2>
-      <p className="text-[15px] text-mut sm:col-span-2 lg:col-span-4">Upload the file QuickBooks already produced. This screen does not calculate pay, and it does not store wage amounts. Finance approves the batch, then an administrator publishes it. Both steps need this two-factor session.</p>
+      <p className="text-[15px] text-mut sm:col-span-2 lg:col-span-4">Upload the file QuickBooks already produced. This screen does not calculate pay, and it does not store wage amounts. The CEO reviews and publishes the batch. Both steps need this two-factor session.</p>
       <label className="label lg:col-span-2">Person
         <select name="person" className="input" value={person?.id ?? ""} onChange={(ev) => { setPersonId(ev.target.value); setDocType(payDocTypes(people.find((p) => p.id === ev.target.value)?.worker_class ?? "w2")[0]); }}>
           {people.map((p) => <option key={p.id} value={p.id}>{p.label} · {p.worker_class === "contractor" ? "1099" : "W-2"}</option>)}

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildMonthSeries, parseApAging, parseArAging, parseBalanceSheet, parseProfitAndLoss,
-  latestReport, payablesFromReports, receivablesFromReports, taskProgress,
+  latestReport, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney, snapshotFreshness, taskProgress,
 } from "./dashboard.ts";
 
 const arAging = {
@@ -26,11 +26,26 @@ const balanceSheet = {
     ratios: { workingCapital: 120000.4 },
   },
 };
+const liveBalanceSheet = {
+  report: {
+    summary: {
+      totalAssets: 107364.39,
+      totalLiabilities: 79969.61,
+      totalEquity: 27394.78,
+      assetBreakdown: { cash: 8332.13, accountsReceivable: 94869.37 },
+      liabilityBreakdown: { accountsPayable: 829.46 },
+      ratios: { workingCapital: 59307.75 },
+    },
+  },
+};
 
 test("QBO A/R aging snapshot reads detail.summary.totalOverdue", () => {
-  assert.deepEqual(parseArAging(arAging), { total: 94869.37, overdueInvoiceCount: 4 });
+  assert.equal(parseArAging(arAging).total, 94869.37);
+  assert.equal(parseArAging(arAging).overdueInvoiceCount, 4);
+  assert.equal(parseArAging(arAging).overdueStatus, "unverified");
   assert.equal(receivablesFromReports(arAging, balanceSheet).value, 94869.37);
   assert.equal(receivablesFromReports(arAging, balanceSheet).source, "ar");
+  assert.equal(receivablesFromReports(arAging, balanceSheet).overdueInvoiceCount, null);
 });
 
 test("A/R falls back to the balance sheet receivable, never a guessed invoice sum", () => {
@@ -86,6 +101,33 @@ test("latest financial report prefers a newer as_of over a newer created_at", ()
     { report_type: "Balance Sheet", as_of: "2025-12-31", period_end: "2025-12-31", created_at: "2026-12-20T18:00:01Z" },
     { report_type: "Balance Sheet", as_of: "2026-12-20", period_end: "2026-12-20", created_at: "2026-12-20T18:00:00Z" },
   ], "Balance Sheet")?.as_of, "2026-12-20");
+});
+
+test("A/R overdue count stays unverified when QuickBooks sections conflict", () => {
+  const live = {
+    detail: { summary: { totalReceivables: 94869.37, totalOverdue: 94869.37, overdueInvoiceCount: 4 } },
+    summary: { summary: { overdueCustomerCount: 0, totalOverdue: -2000 } },
+  };
+  assert.equal(parseArAging(live).total, 94869.37);
+  assert.equal(parseArAging(live).overdueStatus, "conflicting");
+  assert.equal(receivablesFromReports(live, balanceSheet).value, 94869.37);
+  assert.equal(receivablesFromReports(live, balanceSheet).overdueInvoiceCount, null);
+  assert.equal(receivablesOverdueHint("conflicting", null), "overdue count conflicting and unverified");
+});
+
+test("working capital reads the verified QuickBooks summary path", () => {
+  assert.equal(parseBalanceSheet(liveBalanceSheet).workingCapital, 59307.75);
+  assert.equal(parseBalanceSheet(balanceSheet).workingCapital, 120000.4);
+});
+
+test("missing contract amounts stay not entered rather than zero", () => {
+  assert.deepEqual(recordedMoney([null, undefined]), { value: null, label: "Not entered" });
+  assert.equal(recordedMoney([100, 50]).value, 150);
+});
+
+test("snapshots older than three days are flagged", () => {
+  assert.equal(snapshotFreshness({ as_of: "2026-12-20" }, new Date("2026-12-26T18:00:00Z")).stale, true);
+  assert.equal(snapshotFreshness({ as_of: "2026-12-25" }, new Date("2026-12-26T18:00:00Z")).stale, false);
 });
 
 test("task progress stays honest when a project has no tasks", () => {

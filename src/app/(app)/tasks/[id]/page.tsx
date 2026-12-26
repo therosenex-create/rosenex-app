@@ -5,6 +5,7 @@ import { fmtDate, fmtDateTime } from "@/lib/format";
 import { TASK_STATUSES, type Task } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { addTaskComment, deleteTask, saveTask, setTaskStatus } from "../../projects/actions";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
   const { id } = await params;
@@ -14,7 +15,7 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
   const t = data as Task;
   const [{ data: comments }, { data: staff }, { data: project }] = await Promise.all([
     supabase.from("task_comments").select("*").eq("task_id", id).order("created_at"),
-    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
     t.project_id ? supabase.from("jobs").select("id,name").eq("id", t.project_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const assignable = (staff ?? []).filter(isAssignableStaff);

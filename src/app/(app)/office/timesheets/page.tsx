@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { OFFICE, isAdmin, requireRole } from "@/lib/auth";
+import { OFFICE, requireRole } from "@/lib/auth";
+import { TIMESHEET_HOURS_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
+import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { dayKey, serverNow, workedMs, type Entry } from "@/lib/time";
 import { PAYROLL_ROLES, TIME_APPROVERS, daysOf, isMonday, mondayKey, otSplit, weekRange, type Timesheet } from "@/lib/approvals";
@@ -7,19 +9,23 @@ import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
 import HoursDownload from "@/components/HoursDownload";
 import { approveAll, lockWeek, reopenTimesheet, reviewTimesheet } from "./actions";
+import { loadDirectory } from "@/lib/directory";
 
 const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
 export default async function OfficeTimesheets({ searchParams }: PageProps<"/office/timesheets">) {
   const sp = await searchParams;
   const { supabase, profile } = await requireRole(OFFICE);
+  if (!canReviewCrewTime(profile.role)) {
+    return <RestrictedRecords title="Timesheet approvals" detail={TIMESHEET_HOURS_RESTRICTED} />;
+  }
   const current = mondayKey(0);
   const week = typeof sp.week === "string" && isMonday(sp.week) && sp.week <= current ? sp.week : mondayKey(1);
   const { from, to } = weekRange(week);
   const [{ data: sheets }, { data: entries }, { data: people }, { count: waiting }] = await Promise.all([
     supabase.from("timesheets").select("*").eq("week_start", week),
-    supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", from).lt("clock_in", to).order("clock_in"),
-    supabase.from("profiles").select("id,full_name,email,role,trade,active").neq("role", "customer").order("full_name"),
+    supabase.from("time_entries_effective").select("*").gte("clock_in", from).lt("clock_in", to).order("clock_in"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("timesheets").select("id", { count: "exact", head: true }).eq("status", "Submitted"),
   ]);
   const days = daysOf(week);
@@ -108,7 +114,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
                 </form>
               )}
               {t.status === "Submitted" && mine && <p className="mt-2 text-[13px] text-mut">Someone else has to approve your own timesheet.</p>}
-              {["Submitted", "Approved"].includes(t.status) && isAdmin(profile.role) && (
+              {["Submitted", "Approved"].includes(t.status) && profile.role === "admin" && (
                 <form action={reopenTimesheet} className="mt-3 flex flex-wrap items-end gap-2">
                   <input type="hidden" name="id" value={t.id} /><input type="hidden" name="week" value={week} />
                   <label className="label min-w-[240px] flex-1">Reopen for corrections: reason<input name="note" maxLength={500} className="input" /></label>

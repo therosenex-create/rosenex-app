@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isAdmin, isOffice, isAssignableStaff, requireRole, ROLE_LABEL, STAFF, type Role } from "@/lib/auth";
+import { FINANCE, isAdmin, isOffice, isAssignableStaff, requireRole, ROLE_LABEL, STAFF, type Role } from "@/lib/auth";
+import { canReviewCrewTime } from "@/lib/crewAccess";
+import { loadDirectory } from "@/lib/directory";
 import CatalogFileLink from "@/components/CatalogFileLink";
 import { catalogKindFromPath, isStoredObjectPath } from "@/lib/driveLinks";
 import { fmtDate, fmtDateTime, money } from "@/lib/format";
@@ -10,26 +12,29 @@ import StatusPill from "@/components/StatusPill";
 import FileUploader from "@/components/FileUploader";
 import { addMember, createTask, deleteFile, removeMember, saveProject, setTaskStatus } from "../actions";
 
-const TABS = [["overview", "Overview"], ["tasks", "Tasks"], ["reports", "Daily reports"], ["files", "Files"], ["team", "Team"]] as const;
+const TABS = [["overview", "Overview"], ["tasks", "Tasks"], ["reports", "Daily reports"], ["files", "Files"], ["team", "Team"], ["timeline", "Timeline"]] as const
 
 export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as string) : "overview";
   const { supabase, profile } = await requireRole(STAFF);
-  const { data } = await supabase.from("jobs").select("*").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("jobs").select("id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").eq("id", id).maybeSingle();
   if (!data) notFound();
-  const p = data as Project;
+  const contract = FINANCE.includes(profile.role) ? await supabase.rpc("job_contract_fields", { pid: id }) : { data: null };
+  const moneyRow = Array.isArray(contract.data) ? contract.data[0] : contract.data;
+  const p = { ...(data as Project), contract_value: moneyRow?.contract_value ?? null, budget: moneyRow?.budget ?? null };
   const [{ data: members }, { data: staff }, { data: tasks }, { data: reports }, { data: files }, { data: time }] = await Promise.all([
     supabase.from("project_members").select("*").eq("project_id", id),
-    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer").eq("active", true).neq("access_state", "former").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("tasks").select("*").eq("project_id", id).order("status").order("due_date", { ascending: true, nullsFirst: false }),
     supabase.from("daily_reports").select("*").eq("project_id", id).order("report_date", { ascending: false }).limit(60),
     supabase.from("project_files").select("*").eq("project_id", id).order("created_at", { ascending: false }),
-    isOffice(profile.role) ? supabase.from("time_entries").select("*").is("voided_at", null).eq("job_id", id) : Promise.resolve({ data: [] }),
+    isOffice(profile.role) ? supabase.from("time_entries_effective").select("*").eq("job_id", id) : Promise.resolve({ data: [] }),
   ]);
-  const assignable = (staff ?? []).filter(isAssignableStaff);
-  const name = (uid: string | null) => { const x = staff?.find((y) => y.id === uid); return x ? x.full_name || x.email : "—"; };
+  const staffRows = (staff ?? []) as { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null }[];
+  const assignable = staffRows.filter(isAssignableStaff);
+  const name = (uid: string | null) => { const x = staffRows.find((y) => y.id === uid); return x ? x.full_name || x.email : "—"; };
   const office = isOffice(profile.role);
   const canManageTeam = isAdmin(profile.role) || profile.role === "project_manager" || [p.pm_id, p.super_id].includes(profile.id);
   const taskList = (tasks ?? []) as Task[];
@@ -45,7 +50,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   return (
     <div>
       {office ? <Link href="/office/projects" className="text-sm font-semibold text-bronze-deep">← Projects</Link> : <Link href="/crew" className="text-sm font-semibold text-bronze-deep">← My work</Link>}
-      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{office && <Link href={`/projects/${p.id}/finance`} className="btn-ink ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{profile.role === "admin" && <Link href={`/projects/${p.id}/finance`} className="btn-ink ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
       <p className="text-mut">{[p.job_no, p.client, p.location].filter(Boolean).join(" · ") || "No details yet"}</p>
       <nav className="mt-5 flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map(([k, label]) => (
@@ -61,10 +66,10 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <div><div className="label">Project manager</div>{name(p.pm_id)}</div>
               <div><div className="label">Superintendent</div>{name(p.super_id)}</div>
               <div><div className="label">Schedule</div>{fmtDate(p.start_date)} – {fmtDate(p.end_date)}</div>
-              {office && <>
-                <div><div className="label">Contract value</div>{p.contract_value != null ? money(Number(p.contract_value), 0) : "—"}</div>
-                <div><div className="label">Cost budget</div>{p.budget != null ? money(Number(p.budget), 0) : "—"}</div>
-                <div><div className="label">Labor hours logged</div>{laborHours.toFixed(1)} h</div>
+              {office && <div><div className="label">Labor hours logged</div>{canReviewCrewTime(profile.role) ? `${laborHours.toFixed(1)} h` : "Restricted to the CEO"}</div>}
+              {profile.role === "admin" && <>
+                <div><div className="label">Contract value</div>{p.contract_value != null ? money(Number(p.contract_value), 0) : "Not entered"}</div>
+                <div><div className="label">Cost budget</div>{p.budget != null ? money(Number(p.budget), 0) : "Not entered"}</div>
               </>}
               <div className="sm:col-span-3"><div className="label">Scope</div><p className="whitespace-pre-wrap">{p.description || "—"}</p></div>
               {p.bid_id && office && <div className="sm:col-span-3"><Link href={`/office/bids/${p.bid_id}`} className="text-bronze-deep underline">Open the original bid</Link></div>}
@@ -88,8 +93,10 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <label className="label">Project manager<select name="pm_id" defaultValue={p.pm_id ?? ""} className="input"><option value="">—</option>{assignable.filter((x) => x.role !== "employee").map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
               <label className="label">Superintendent / foreman<select name="super_id" defaultValue={p.super_id ?? ""} className="input"><option value="">—</option>{assignable.map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
               <div className="grid grid-cols-2 gap-3">
+                {profile.role === "admin" && <>
                 <label className="label">Contract ($)<input name="contract_value" defaultValue={p.contract_value ?? ""} inputMode="decimal" className="input" /></label>
                 <label className="label">Budget ($)<input name="budget" defaultValue={p.budget ?? ""} inputMode="decimal" className="input" /></label>
+                </>}
                 <label className="label">Start<input type="date" name="start_date" defaultValue={p.start_date ?? ""} className="input" /></label>
                 <label className="label">Finish<input type="date" name="end_date" defaultValue={p.end_date ?? ""} className="input" /></label>
               </div>
@@ -170,7 +177,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               {p.super_id && <li className="py-2"><b>{name(p.super_id)}</b> <span className="text-mut">· Superintendent</span></li>}
               {(members ?? []).map((m) => (
                 <li key={m.user_id} className="flex items-center justify-between gap-3 py-2">
-                  <span><b>{name(m.user_id)}</b> <span className="text-mut">· {m.role} · {ROLE_LABEL[(staff?.find((x) => x.id === m.user_id)?.role ?? "employee") as Role]}</span></span>
+                  <span><b>{name(m.user_id)}</b> <span className="text-mut">· {m.role} · {ROLE_LABEL[(staffRows.find((x) => x.id === m.user_id)?.role ?? "employee") as Role]}</span></span>
                   {canManageTeam && <form action={removeMember}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="user_id" value={m.user_id} /><button className="text-sm text-mut underline hover:text-bronze">Remove</button></form>}
                 </li>))}
               {!members?.length && <li className="py-2 text-mut">No crew assigned yet. Crew members see this project, its tasks, reports and files.</li>}
@@ -187,6 +194,25 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             </form>
           )}
         </div>
+      )}
+
+      {tab === "timeline" && (
+        <section className="card mt-6">
+          <h2 className="h-sec">Project activity</h2>
+          <ol className="mt-3 space-y-3">
+            {[
+              ...reportList.map((r) => ({ id: `r-${r.id}`, at: r.created_at, title: `Daily report · ${fmtDate(r.report_date)}`, href: `/projects/${p.id}/reports/${r.id}` })),
+              ...fileList.map((f) => ({ id: `f-${f.id}`, at: f.created_at, title: `${f.category}: ${f.name}`, href: `/projects/${p.id}?tab=files` })),
+              ...taskList.map((t) => ({ id: `t-${t.id}`, at: t.updated_at || t.created_at, title: `Task · ${t.title}`, href: `/tasks/${t.id}` })),
+            ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40).map((item) => (
+              <li key={item.id} className="border-l-2 border-line pl-3">
+                <Link href={item.href} className="text-[13px] font-medium text-ink hover:text-bronze-deep">{item.title}</Link>
+                <div className="text-[12px] text-mut">{fmtDateTime(item.at)}</div>
+              </li>
+            ))}
+            {!reportList.length && !fileList.length && !taskList.length && <li className="text-[14px] text-mut">No project activity recorded yet.</li>}
+          </ol>
+        </section>
       )}
     </div>
   );

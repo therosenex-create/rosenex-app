@@ -2,7 +2,7 @@ import ShellFrame, { type NavSection, type NoteItem, type PendingItem, type Sear
 import { ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 
 function officeSections(role: Role): NavSection[] {
-  const finance = role === "admin" || role === "executive" || role === "finance";
+  const finance = role === "admin";
   const adminish = role === "admin" || role === "executive";
   const sections: NavSection[] = [
     { id: "overview", label: "Executive Overview", href: "/dashboard", icon: "overview", links: [] },
@@ -79,7 +79,8 @@ function officeSections(role: Role): NavSection[] {
       links: [
         { href: "/office/people", label: role === "project_manager" || role === "finance" ? "Directory" : "People" },
         { href: "/board", label: "Board" },
-        ...(adminish ? [{ href: "/office/communications", label: "Phone & messages" }, { href: "/office/audit", label: "Audit log" }] : []),
+        ...(adminish ? [{ href: "/office/communications", label: "Phone & messages" }] : []),
+        ...(role === "admin" ? [{ href: "/office/audit", label: "Audit log" }] : []),
       ],
     },
     {
@@ -116,7 +117,7 @@ function officeSections(role: Role): NavSection[] {
 }
 
 const EMPLOYEE: NavSection[] = [
-  { id: "work", label: "Work", href: "/crew", icon: "work", links: [] },
+  { id: "work", label: "Work", href: "/mobile", icon: "work", links: [{ href: "/crew", label: "Classic time clock" }] },
   { id: "docs", label: "Documents", href: "/documents", icon: "docs", links: [] },
   { id: "time", label: "Time", href: "/timesheets", icon: "time", links: [] },
   { id: "tasks", label: "Tasks", href: "/tasks", icon: "tasks", links: [] },
@@ -162,7 +163,7 @@ export default function AppShell({
         ? EMPLOYEE
         : officeSections(profile.role);
   const roleLabel = profile.role === "customer" ? "Customer portal" : ROLE_LABEL[profile.role];
-  const finance = profile.role === "admin" || profile.role === "executive" || profile.role === "finance";
+  const finance = profile.role === "admin";
   const actions = office
     ? [
         ...(profile.role === "finance" ? [] : [{ href: "/office/inquiries/new", label: "New inquiry" }]),

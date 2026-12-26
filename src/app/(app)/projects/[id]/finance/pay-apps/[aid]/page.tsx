@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { FINANCE, requireRole } from "@/lib/auth";
 import { COMPANY } from "@/lib/company";
 import { fmtDate, fmtDateTime, money } from "@/lib/format";
 import { n, type ChangeOrder, type PayApp, type PayAppLine, type PayAppTotals, type SovItem } from "@/lib/finance";
@@ -14,9 +14,9 @@ import { advancePayApp, savePayAppLines } from "../../actions";
 export default async function PayAppPage({ params, searchParams }: PageProps<"/projects/[id]/finance/pay-apps/[aid]">) {
   const { id, aid } = await params;
   const sp = await searchParams;
-  const { supabase, profile } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(FINANCE);
   const [{ data: proj }, { data: appRow }] = await Promise.all([
-    supabase.from("jobs").select("*").eq("id", id).maybeSingle(),
+    supabase.from("jobs").select("id,name,job_no,client,location,status").eq("id", id).maybeSingle(),
     supabase.from("pay_apps").select("*").eq("id", aid).eq("project_id", id).maybeSingle(),
   ]);
   if (!proj || !appRow) notFound();

@@ -145,6 +145,23 @@ export default function BidEditor({ initial }: { initial: Bid }) {
           </section>
 
           <section className="card mt-6">
+            <h2 className="h-sec">Takeoff notes</h2>
+            <textarea className="input mt-2" rows={3} value={b.takeoff_notes ?? ""} onChange={(e) => set("takeoff_notes", e.target.value)} placeholder="Quantities measured from plans. These stay with this bid." />
+          </section>
+          <section className="card mt-6">
+            <div className="flex items-center justify-between"><h2 className="h-sec">Quotes</h2>
+              <button className="btn" onClick={() => set("quote_log", [...(b.quote_log ?? []), { id: uid(), vendor: "", item: "", amount: "", notes: "" }])}>Log quote</button></div>
+            {(b.quote_log ?? []).map((q, k) => (
+              <div key={q.id} className="mt-3 grid gap-2 sm:grid-cols-4">
+                <input className="input" placeholder="Vendor" value={q.vendor} onChange={(e) => set("quote_log", (b.quote_log ?? []).map((x, i) => i === k ? { ...x, vendor: e.target.value } : x))} />
+                <input className="input" placeholder="Item" value={q.item} onChange={(e) => set("quote_log", (b.quote_log ?? []).map((x, i) => i === k ? { ...x, item: e.target.value } : x))} />
+                <input className="input" placeholder="Amount" value={q.amount} onChange={(e) => set("quote_log", (b.quote_log ?? []).map((x, i) => i === k ? { ...x, amount: e.target.value } : x))} />
+                <input className="input" placeholder="Notes" value={q.notes} onChange={(e) => set("quote_log", (b.quote_log ?? []).map((x, i) => i === k ? { ...x, notes: e.target.value } : x))} />
+              </div>
+            ))}
+            {!(b.quote_log ?? []).length && <p className="mt-2 text-mut">No vendor or sub quotes logged on this bid yet.</p>}
+          </section>
+          <section className="card mt-6">
             <h2 className="h-sec">Notes</h2>
             <textarea className="input mt-2" rows={4} value={b.notes ?? ""} onChange={(e) => set("notes", e.target.value)} placeholder="Scope notes, exclusions, site walk, sub quotes" />
           </section>

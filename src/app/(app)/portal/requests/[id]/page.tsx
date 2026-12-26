@@ -13,7 +13,7 @@ const STEPS = ["Received", "Reviewing", "Quote sent", "Accepted"];
 export default async function RequestDetail({ params, searchParams }: PageProps<"/portal/requests/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
-  const { supabase, profile } = await requireRole(EVERYONE);
+  const { supabase, profile } = await requireRole(EVERYONE, { skipMfa: true });
   const { data: r } = await supabase.from("bid_requests").select("*").eq("id", id).eq("customer_id", profile.id).single();
   if (!r) notFound();
   const files = await listRequestFiles(supabase, r.customer_id, r.id);

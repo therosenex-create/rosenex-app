@@ -1,13 +1,14 @@
 import { STAFF, requireRole } from "@/lib/auth";
 import { fmtDateTime, fmtTime, fmtDate } from "@/lib/format";
 import { serverNow, dayKey, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
+import { loadExcludedPunchIds, markExcluded } from "@/lib/directory";
 import Link from "next/link";
 import type { Task } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import TimeClock from "./TimeClock";
 
 export default async function Crew() {
-  const { supabase, profile } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
   const ws = weekStart(0);
   const since = weekStart(1);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
@@ -21,8 +22,9 @@ export default async function Crew() {
   ]);
   const tasks = (myTasks ?? []) as Task[];
   const projects = myMemberships ?? [];
-  const list = (entries ?? []) as Entry[];
-  const shift = list.find((e) => !e.clock_out) ?? null;
+  const excluded = await loadExcludedPunchIds(supabase);
+  const list = markExcluded((entries ?? []) as Entry[], excluded);
+  const shift = list.find((e) => !e.clock_out && !e.excluded_from_hours) ?? null;
   const now = serverNow();
   const days = weekDays(ws);
   const byDay = Object.fromEntries(days.map((d) => [d, 0]));
@@ -40,7 +42,15 @@ export default async function Crew() {
   return (
     <div>
       <h1 className="h-page">My work</h1>
-      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Check in at the job and check out when you leave. <Link href="/documents" className="font-semibold text-bronze-deep underline">Pay, tax, and your own documents</Link> are on My documents.</p>
+      <p className="mb-6 mt-1 text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Check in at the job and check out when you leave. The phone home is <Link href="/mobile" className="font-semibold text-bronze-deep underline">/mobile</Link>. <Link href="/documents" className="font-semibold text-bronze-deep underline">Pay, tax, and your own documents</Link> are on My documents. <Link href="/crew/safety" className="font-semibold text-bronze-deep underline">Safety, tailgate, and training</Link>.</p>
+      {((schedule.data ?? []) as { project_name?: string | null; report_time?: string | null; address?: string | null; contact_name?: string | null }[]).length > 0 && (
+        <section className="card mb-6">
+          <h2 className="h-sec">Today&apos;s schedule</h2>
+          <ul className="mt-3 divide-y divide-line">{((schedule.data ?? []) as { id?: string; project_name?: string | null; report_time?: string | null; start_time?: string | null; address?: string | null; contact_name?: string | null }[]).map((s, i) => (
+            <li key={s.id ?? i} className="py-2"><b>{s.project_name ?? "Scheduled job"}</b><span className="block text-[13px] text-mut">{[s.report_time ? `Report ${s.report_time}` : null, s.address, s.contact_name].filter(Boolean).join(" · ") || "Details on the schedule"}</span></li>
+          ))}</ul>
+        </section>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <TimeClock shift={shift} jobs={jobList} defaultJobId={defaultJobId} employeeName={profile.full_name || "Crew"} />
         <section className="card">

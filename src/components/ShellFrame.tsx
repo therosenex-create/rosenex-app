@@ -174,7 +174,7 @@ export default function ShellFrame({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const active = useMemo(() => sections.find((section) => sectionActive(pathname, search, section)) ?? sections[0], [pathname, search, sections]);
   const primary = sections.slice(0, 4);
-  const home = profile.role === "customer" ? "/portal" : profile.role === "employee" ? "/crew" : "/dashboard";
+  const home = profile.role === "customer" ? "/portal" : profile.role === "employee" ? "/mobile" : "/dashboard";
   const pendingCount = pending.reduce((t, p) => t + p.count, 0);
   const badge = unread + pendingCount;
 

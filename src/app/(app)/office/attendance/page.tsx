@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
+import { ATTENDANCE_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
+import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { dayKey, serverNow, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { periodOtSplit } from "@/lib/approvals";
 import { defaultPeriod, isIsoDate, type PayPeriodChoice } from "@/lib/payPeriods";
 import HoursDownload from "@/components/HoursDownload";
 import { Kpi, KpiRow } from "@/components/ui";
+import { loadDirectory, loadExcludedPunchIds, markExcluded } from "@/lib/directory";
 
 type Person = { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null; employee_no?: string | null };
 type Punch = Entry & { meal_status?: string | null; meal_premium?: boolean | null; source?: string | null };
@@ -13,7 +16,10 @@ type Job = { id: string; name: string; job_no: string | null };
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  if (!canReviewCrewTime(profile.role)) {
+    return <RestrictedRecords title="Attendance" detail={ATTENDANCE_RESTRICTED} />;
+  }
   const today = dayKey(new Date());
   const week = weekDays(weekStart(0));
   const choicesRpc = await supabase.rpc("list_pay_period_choices");
@@ -30,9 +36,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const fromIso = new Date(from + "T00:00:00-08:00").toISOString();
   const toIso = new Date(to + "T23:59:59-08:00").toISOString();
   const [{ data: people }, { data: punches }, { data: open }, { data: jobs }, { data: schedules }, { data: corrections }, exceptions] = await Promise.all([
-    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status,employee_no").neq("role", "customer"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", fromIso).lte("clock_in", toIso).order("clock_in"),
-    supabase.from("time_entries").select("*").is("voided_at", null).is("clock_out", null),
+    supabase.from("time_entries_effective").select("*").is("clock_out", null),
     supabase.from("jobs").select("id,name,job_no"),
     supabase.from("schedules").select("user_id,work_date,project_id,published_at").eq("work_date", today).not("published_at", "is", null),
     supabase.from("time_corrections").select("id,user_id,kind,status").eq("status", "Pending"),
@@ -40,17 +46,18 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   ]);
 
   const staff = ((people ?? []) as Person[]).filter(isAssignableStaff).filter((p) => p.role !== "customer");
-  const list = (punches ?? []) as Punch[];
+  const excluded = await loadExcludedPunchIds(supabase);
+  const list = markExcluded((punches ?? []) as Punch[], excluded);
   const openList = (open ?? []) as Punch[];
   const jobMap = new Map(((jobs ?? []) as Job[]).map((j) => [j.id, j]));
   const now = serverNow();
-  const name = (id: string) => { const p = staff.find((x) => x.id === id) ?? (people ?? []).find((x) => x.id === id); return p?.full_name || p?.email || "Unknown"; };
+  const name = (id: string) => { const p = staff.find((x) => x.id === id) ?? ((people ?? []) as Person[]).find((x) => x.id === id); return p?.full_name || p?.email || "Unknown"; };
   const todayPunches = list.filter((e) => dayKey(e.clock_in) === today);
   const checkedOutToday = staff.filter((p) => todayPunches.some((e) => e.user_id === p.id && e.clock_out) && !openList.some((e) => e.user_id === p.id));
   const scheduled = new Set(((schedules ?? []) as { user_id: string }[]).map((s) => s.user_id));
   const notYet = staff.filter((p) => scheduled.has(p.id) && !todayPunches.some((e) => e.user_id === p.id) && !openList.some((e) => e.user_id === p.id));
-  const todayHours = todayPunches.reduce((t, e) => t + workedMs(e, now), 0) / 36e5;
-  const weekHours = list.filter((e) => week.includes(dayKey(e.clock_in))).reduce((t, e) => t + workedMs(e, now), 0) / 36e5;
+  const todayHours = todayPunches.filter((e) => !e.excluded_from_hours).reduce((t, e) => t + workedMs(e, now), 0) / 36e5;
+  const weekHours = list.filter((e) => week.includes(dayKey(e.clock_in)) && !e.excluded_from_hours).reduce((t, e) => t + workedMs(e, now), 0) / 36e5;
   const exceptionRows = (exceptions.data ?? []) as { kind: string; user_id: string; work_date: string; detail: string }[];
   const missing = exceptionRows.length ? exceptionRows : list.filter((e) => !e.clock_out && dayKey(e.clock_in) < today).map((e) => ({
     kind: "Missing clock-out", user_id: e.user_id, work_date: dayKey(e.clock_in), detail: "Open punch",

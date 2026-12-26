@@ -5,6 +5,7 @@ import { APPROVAL_KINDS, OFFICE_KINDS, PURCHASE_LIMIT_PM, approverRoles, type Ap
 import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
 import { createApproval } from "./actions";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function Approvals({ searchParams }: PageProps<"/approvals">) {
   const sp = await searchParams;
@@ -14,7 +15,7 @@ export default async function Approvals({ searchParams }: PageProps<"/approvals"
   const [{ data }, { data: projects }, { data: people }] = await Promise.all([
     supabase.from("approvals").select("*").order("created_at", { ascending: false }).limit(500),
     supabase.from("jobs").select("id,name,active").order("name"),
-    supabase.from("profiles").select("id,full_name,email").neq("role", "customer"),
+    loadDirectory(supabase).then((data) => ({ data })),
   ]);
   const all = (data ?? []) as Approval[];
   const canDecide = (a: Approval) => a.requested_by !== profile.id && approverRoles(a.kind, a.amount).includes(profile.role);

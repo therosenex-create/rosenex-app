@@ -10,14 +10,14 @@ import { submitTimesheet } from "./actions";
 
 export default async function Timesheets({ searchParams }: PageProps<"/timesheets">) {
   const sp = await searchParams;
-  const { supabase, profile } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
   const current = mondayKey(0);
   const week = typeof sp.week === "string" && isMonday(sp.week) && sp.week <= current ? sp.week : current;
   const recent = Array.from({ length: 8 }, (_, i) => mondayKey(i));
   const { from, to } = weekRange(week);
   const [{ data: sheets }, { data: entries }] = await Promise.all([
     supabase.from("timesheets").select("*").eq("user_id", profile.id).gte("week_start", recent[7]).order("week_start", { ascending: false }),
-    supabase.from("time_entries").select("*").is("voided_at", null).eq("user_id", profile.id).gte("clock_in", from).lt("clock_in", to).order("clock_in"),
+    supabase.from("time_entries_effective").select("*").eq("user_id", profile.id).gte("clock_in", from).lt("clock_in", to).order("clock_in"),
   ]);
   const days = daysOf(week);
   const now = serverNow();
@@ -61,7 +61,7 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
             <button className="btn-bronze">{status === "Rejected" ? "Resubmit week" : "Submit week for approval"}</button>
           </form>
         ) : (
-          <p className="mt-4 text-[15px] text-mut">{open ? "You're still clocked in this week. Clock out before submitting." : total === 0 ? "No hours this week." : status === "Submitted" ? "Waiting for approval. If your time changes, the week goes back to draft and you'll resubmit it." : status === "Approved" ? "Approved. Finance locks the week after payroll." : status === "Locked" ? "Paid and locked. Ask finance if something needs correcting." : ""}</p>
+          <p className="mt-4 text-[15px] text-mut">{open ? "You're still clocked in this week. Clock out before submitting." : total === 0 ? "No hours this week." : status === "Submitted" ? "Waiting for approval. If your time changes, the week goes back to draft and you'll resubmit it." : status === "Approved" ? "Approved. The CEO/administrator locks the week after payroll." : status === "Locked" ? "Paid and locked. Ask the CEO/administrator if something needs correcting." : ""}</p>
         )}
       </section>
 

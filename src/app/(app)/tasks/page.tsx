@@ -4,6 +4,7 @@ import { fmtDate } from "@/lib/format";
 import { TASK_STATUSES, type Task } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { createTask, setTaskStatus } from "../projects/actions";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   const sp = await searchParams;
@@ -14,7 +15,7 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   const [{ data }, { data: projects }, { data: staff }] = await Promise.all([
     supabase.from("tasks").select("*").order("due_date", { ascending: true, nullsFirst: false }).limit(1000),
     supabase.from("jobs").select("id,name,active").order("name"),
-    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
   ]);
   let rows = (data ?? []) as Task[];
   if (view === "mine") rows = rows.filter((t) => t.assignee_id === profile.id);
