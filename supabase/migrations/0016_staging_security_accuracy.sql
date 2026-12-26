@@ -1072,6 +1072,176 @@ begin
   return null;
 end $$;
 
+-- Direct inserts of another person's punch are the CEO with two-factor.
+-- Employees still insert and close their own shifts.
+drop policy if exists "admin add punch" on public.time_entries;
+create policy "admin add punch" on public.time_entries for insert
+  with check (public.has_role(array['admin']) and public.is_aal2());
+
+drop policy if exists "edit own open shift or admin" on public.time_entries;
+create policy "edit own open shift or admin" on public.time_entries for update
+  using ((user_id = auth.uid() and clock_out is null) or public.is_confidential_officer())
+  with check (user_id = auth.uid() or public.is_confidential_officer());
+
+create or replace function public.guard_time_entry() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if current_setting('crew.trusted_punch', true) = 'on' then return new; end if;
+  if tg_op = 'UPDATE' and old.voided_at is not null then
+    raise exception 'This punch was replaced by a correction and cannot change';
+  end if;
+  if public.is_confidential_officer() then
+    if tg_op = 'UPDATE' and (
+         new.voided_at is distinct from old.voided_at or new.voided_by is distinct from old.voided_by
+         or new.replaces_entry_id is distinct from old.replaces_entry_id or new.user_id is distinct from old.user_id) then
+      raise exception 'Punches are voided and replaced only through a correction' using errcode = '42501';
+    end if;
+    if tg_op = 'UPDATE' and old.clock_out is not null and (
+         new.clock_in is distinct from old.clock_in or new.clock_out is distinct from old.clock_out
+         or new.break_minutes is distinct from old.break_minutes or new.job_id is distinct from old.job_id) then
+      raise exception 'A finished punch is not edited in place. Use Correct punch: it voids this punch and adds a replacement.'
+        using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.clock_in := now(); new.clock_out := null; new.break_minutes := 0; new.break_started := null;
+  else
+    new.clock_in := old.clock_in;
+    if new.clock_out is not null and old.clock_out is null then new.clock_out := now(); end if;
+    if new.break_started is not null and old.break_started is null then new.break_started := now(); end if;
+    new.voided_at := old.voided_at; new.voided_by := old.voided_by; new.void_reason := old.void_reason;
+    new.replaces_entry_id := old.replaces_entry_id; new.source := old.source;
+    new.meal_status := old.meal_status; new.meal_start := old.meal_start; new.meal_end := old.meal_end;
+    new.meal_minutes := old.meal_minutes; new.meal_premium := old.meal_premium; new.meal_premium_reason := old.meal_premium_reason;
+  end if;
+  return new;
+end $$;
+
+create or replace function public.lock_timesheets(p_week date) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if not public.is_payroll_officer() then
+    raise exception 'Only an administrator with two-factor can lock payroll';
+  end if;
+  if p_week + 7 > (now() at time zone 'America/Los_Angeles')::date then raise exception 'You can lock a week only after it ends'; end if;
+  update public.timesheets set status = 'Locked', locked_by = auth.uid(), locked_at = now(), updated_at = now()
+  where week_start = p_week and status = 'Approved';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+create or replace function public.pay_app_totals(p_id uuid)
+returns table (original_contract numeric, change_orders numeric, contract_to_date numeric, completed_to_date numeric,
+               retention numeric, earned_less_retention numeric, previous_certificates numeric, current_due numeric, balance_to_finish numeric)
+language plpgsql stable security definer set search_path = public as $$
+declare a public.pay_apps; j public.jobs; done numeric; stored numeric; prev_done numeric; prev_stored numeric; prev_ret_pct numeric; prev_app uuid;
+begin
+  if not public.is_confidential_officer() then return; end if;
+  select * into a from public.pay_apps where id = p_id;
+  if not found then return; end if;
+  select * into j from public.jobs where id = a.project_id;
+  original_contract := coalesce(j.contract_value, 0);
+  select coalesce(sum(amount), 0) into change_orders from public.change_orders where project_id = a.project_id and status = 'Approved';
+  contract_to_date := original_contract + change_orders;
+  select coalesce(sum(l.this_period), 0) into done from public.pay_app_lines l join public.pay_apps p on p.id = l.pay_app_id
+    where p.project_id = a.project_id and p.app_no <= a.app_no;
+  select coalesce(sum(stored_materials), 0) into stored from public.pay_app_lines where pay_app_id = a.id;
+  completed_to_date := done + stored;
+  retention := round(completed_to_date * a.retention_pct / 100, 2);
+  earned_less_retention := completed_to_date - retention;
+  select id, retention_pct into prev_app, prev_ret_pct from public.pay_apps where project_id = a.project_id and app_no < a.app_no order by app_no desc limit 1;
+  if prev_app is null then
+    previous_certificates := 0;
+  else
+    select coalesce(sum(l.this_period), 0) into prev_done from public.pay_app_lines l join public.pay_apps p on p.id = l.pay_app_id
+      where p.project_id = a.project_id and p.app_no < a.app_no;
+    select coalesce(sum(stored_materials), 0) into prev_stored from public.pay_app_lines where pay_app_id = prev_app;
+    previous_certificates := (prev_done + prev_stored) - round((prev_done + prev_stored) * prev_ret_pct / 100, 2);
+  end if;
+  current_due := earned_less_retention - previous_certificates;
+  balance_to_finish := contract_to_date - earned_less_retention;
+  return next;
+end $$;
+
+create or replace function public.pay_app_advance(p_id uuid, p_to text, p_paid numeric default null, p_paid_at date default null, p_ref text default null)
+returns public.pay_apps
+language plpgsql security definer set search_path = public as $$
+declare a public.pay_apps; t record; pname text;
+begin
+  select * into a from public.pay_apps where id = p_id for update;
+  if not found or not public.is_confidential_officer() then raise exception 'Pay application not found'; end if;
+  select name into pname from public.jobs where id = a.project_id;
+  if p_to = 'Submitted' then
+    if a.status <> 'Draft' then raise exception 'Only a draft can be submitted'; end if;
+    if exists (select 1 from public.pay_apps where project_id = a.project_id and app_no < a.app_no and status = 'Draft') then
+      raise exception 'Submit the earlier pay applications first';
+    end if;
+    select * into t from public.pay_app_totals(p_id);
+    if t.current_due <= 0 then raise exception 'Nothing is billed on this application'; end if;
+    update public.pay_apps set status = 'Submitted', submitted_at = now(), amount_due = t.current_due where id = p_id returning * into a;
+    perform public.notify_roles(array['admin'], 'finance', 'Pay app #' || a.app_no || ' submitted: ' || pname,
+      to_char(a.amount_due, 'FM$999,999,990.00') || ' due', '/projects/' || a.project_id || '/finance/pay-apps/' || a.id, auth.uid());
+  elsif p_to = 'Approved' then
+    if a.status <> 'Submitted' then raise exception 'Only a submitted application can be approved'; end if;
+    update public.pay_apps set status = 'Approved', approved_at = now() where id = p_id returning * into a;
+  elsif p_to = 'Paid' then
+    if a.status not in ('Submitted','Approved') then raise exception 'Only a submitted or approved application can be paid'; end if;
+    if coalesce(p_paid, 0) <= 0 then raise exception 'Enter the amount received'; end if;
+    update public.pay_apps set status = 'Paid', paid_amount = p_paid, paid_at = coalesce(p_paid_at, current_date), payment_ref = nullif(trim(p_ref), '')
+      where id = p_id returning * into a;
+    perform public.notify_user(j.pm_id, 'finance', 'Payment received: ' || pname, 'Pay app #' || a.app_no || ' · ' || to_char(p_paid, 'FM$999,999,990.00'),
+      '/projects/' || a.project_id || '/finance') from public.jobs j where j.id = a.project_id;
+  elsif p_to = 'Draft' then
+    if a.status <> 'Submitted' then raise exception 'Only a submitted (not approved or paid) application can be reopened'; end if;
+    if exists (select 1 from public.pay_apps where project_id = a.project_id and app_no > a.app_no) then
+      raise exception 'A later pay application exists; reopen is not allowed';
+    end if;
+    update public.pay_apps set status = 'Draft', submitted_at = null, amount_due = null where id = p_id returning * into a;
+  else
+    raise exception 'Unknown step';
+  end if;
+  return a;
+end $$;
+
+drop policy if exists "update own or admin" on public.profiles;
+drop policy if exists "update own or confidential officer" on public.profiles;
+create policy "update own or confidential officer" on public.profiles for update
+  using (id = auth.uid() or public.is_confidential_officer())
+  with check (id = auth.uid() or public.is_confidential_officer());
+
+create or replace function public.guard_profile_role() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_confidential_officer() and (
+       new.role is distinct from old.role or new.active is distinct from old.active or
+       new.title is distinct from old.title or new.trade is distinct from old.trade or
+       new.hire_date is distinct from old.hire_date or new.staff_notes is distinct from old.staff_notes or
+       new.email is distinct from old.email) then
+    raise exception 'Only an administrator can change this';
+  end if;
+  if new.id = auth.uid() and old.role in ('admin','executive') and (new.role not in ('admin','executive') or not new.active) then
+    raise exception 'You cannot remove your own administrator access';
+  end if;
+  return new;
+end $$;
+
+create or replace function public.guard_profile_crew_fields() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_confidential_officer() and (
+       new.employee_no is distinct from old.employee_no or new.pay_type is distinct from old.pay_type or
+       new.employment_status is distinct from old.employment_status or new.terminated_on is distinct from old.terminated_on or
+       new.qbo_employee_id is distinct from old.qbo_employee_id or new.deactivated_at is distinct from old.deactivated_at or
+       new.worker_class is distinct from old.worker_class or new.access_state is distinct from old.access_state) then
+    raise exception 'Only an administrator can change this';
+  end if;
+  if not new.active then new.access_state := 'disabled'; end if;
+  if new.access_state = 'former' then new.active := true; end if;
+  return new;
+end $$;
+
 grant execute on function public.is_confidential_officer(), public.can_see_all_projects(),
   public.is_confidential_doc_category(text), public.punch_excluded(uuid),
   public.crew_job_card(uuid), public.staff_directory(),
@@ -1083,7 +1253,9 @@ grant execute on function public.is_confidential_officer(), public.can_see_all_p
   public.reopen_timesheet(uuid, text),
   public.is_confidential_employee_doc_category(text),
   public.review_employee_document(uuid, text, text),
-  public.office_file_employee_document(uuid, text, text, text, text, text, date, date)
+  public.office_file_employee_document(uuid, text, text, text, text, text, date, date),
+  public.lock_timesheets(date), public.pay_app_totals(uuid),
+  public.pay_app_advance(uuid, text, numeric, date, text)
   to authenticated;
 
 -- Audit the new exclusion table when the helper exists.

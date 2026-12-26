@@ -87,7 +87,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
               </article>
             );
           })}
-          {!personal.length && !uploaded.error && <p className="text-mut">{profile.role === "admin" ? "No employee uploads yet." : "No certification or form uploads are visible. Identification, contracts, onboarding packets, and personnel records are restricted to the CEO."}</p>}
+          {!personal.length && !uploaded.error && <p className="text-mut">{profile.role === "admin" ? "No employee uploads yet." : "No certification or form uploads are visible. Identification, contracts, onboarding packets, and personnel records are restricted to the CEO with two-factor."}</p>}
         </div>
       </section>
       {canWrite && <details className="card mt-6" open={!docs.length}>
