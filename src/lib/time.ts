@@ -2,7 +2,7 @@ export type Entry = {
   id: string; user_id: string; job_id: string | null; job_name: string | null; clock_in: string; clock_out: string | null;
   break_minutes: number; break_started: string | null; note: string | null; in_lat: number | null; in_lng: number | null;
   meal_minutes?: number | null; meal_status?: string | null; meal_premium?: boolean | null; meal_premium_reason?: string | null;
-  source?: string | null; voided_at?: string | null;
+  source?: string | null; voided_at?: string | null; excluded_from_hours?: boolean | null;
 };
 
 /** Unpaid minutes: the same greatest() rule as public.week_hours() and punch_unpaid_minutes(). */
@@ -12,6 +12,7 @@ export function unpaidMinutes(e: Pick<Entry, "break_minutes" | "meal_minutes">, 
 
 /** Worked milliseconds, net of unpaid break and confirmed meal. Open shifts count up to `now`. */
 export function workedMs(e: Entry, now = Date.now()) {
+  if (e.excluded_from_hours) return 0;
   const end = e.clock_out ? new Date(e.clock_out).getTime() : now;
   const onBreak = e.break_started && !e.clock_out ? now - new Date(e.break_started).getTime() : 0;
   return Math.max(0, end - new Date(e.clock_in).getTime() - unpaidMinutes(e) * 60000 - onBreak);

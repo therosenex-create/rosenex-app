@@ -27,6 +27,7 @@ function Root() {
         <Stack.Screen name="correction" options={{ title: 'Fix a punch' }} />
         <Stack.Screen name="pay" options={{ title: 'Pay and tax documents' }} />
         <Stack.Screen name="my-docs" options={{ title: 'My documents' }} />
+        <Stack.Screen name="safety" options={{ title: 'Safety' }} />
       </Stack.Protected>
     </Stack>
   );

@@ -1,0 +1,621 @@
+-- =====================================================================
+-- 0016: Staging security, confidentiality, hours exclusions, and modules.
+-- =====================================================================
+-- Additive and re-runnable on top of 0001-0015.
+-- Do not apply this to production from the app repo. Rosenex reviews it
+-- and runs it on staging first.
+--
+-- This file does not:
+--   * change QuickBooks, payroll dollars, or invitations
+--   * enroll or alter MFA factors
+--   * delete or rewrite punches in place
+--   * invent DIR renewal dates (display status is derived from expiry)
+--   * assign project managers or crews
+--
+-- Hours only. No wages, rates, taxes, or pay.
+-- =====================================================================
+
+-- ---------- Helpers ----------
+create or replace function public.is_confidential_officer() returns boolean
+language sql stable security definer set search_path = public as $$
+  select (public.is_admin() or public.has_role(array['finance'])) and public.is_aal2()
+$$;
+
+create or replace function public.can_see_all_projects() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or public.has_role(array['finance'])
+$$;
+
+create or replace function public.is_confidential_doc_category(cat text) returns boolean
+language sql stable immutable set search_path = public as $$
+  select cat in ('Insurance', 'Bond', 'DIR / prevailing wage', 'Tax / W-9')
+$$;
+
+-- Supervisors see assigned projects only. Finance and administrators see all.
+create or replace function public.can_see_project(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.can_see_all_projects() or public.is_project_member(pid)
+$$;
+
+-- A project manager manages only jobs where they are PM or superintendent.
+create or replace function public.can_manage_project(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or (public.is_staff() and exists (
+    select 1 from public.jobs where id = pid and auth.uid() in (pm_id, super_id)))
+$$;
+
+-- Scheduled crew can read a job card without contract or budget.
+create or replace function public.crew_job_card(pid uuid)
+returns table (id uuid, name text, job_no text, location text, status text)
+language sql stable security definer set search_path = public as $$
+  select j.id, j.name, j.job_no, j.location, j.status
+  from public.jobs j
+  where j.id = pid
+    and (
+      public.can_see_project(j.id)
+      or public.on_scheduled_job(j.id)
+      or public.crew_on_job(j.id)
+    )
+$$;
+
+create or replace function public.staff_directory()
+returns table (
+  id uuid, full_name text, email text, phone text, role text, title text, trade text,
+  active boolean, access_state text, employment_status text, company text
+)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.full_name, p.email, p.phone, p.role, p.title, p.trade,
+         p.active, p.access_state, p.employment_status, p.company
+  from public.profiles p
+  where public.is_staff()
+    and p.role <> 'customer'
+$$;
+
+-- ---------- Profiles: coworkers cannot read employment or payroll fields ----------
+drop policy if exists "read own, staff directory, office reads all" on public.profiles;
+drop policy if exists "read own or confidential officer" on public.profiles;
+create policy "read own or confidential officer" on public.profiles for select
+  using (
+    id = auth.uid()
+    or public.is_confidential_officer()
+    or (public.is_office() and role = 'customer')
+  );
+
+-- ---------- Jobs and project finance ----------
+drop policy if exists "office or team read" on public.jobs;
+create policy "office or team read" on public.jobs for select
+  using (public.can_see_project(id));
+
+drop policy if exists "office write" on public.jobs;
+create policy "books or assigned manager write" on public.jobs for all
+  using (public.can_see_all_projects() or public.can_manage_project(id))
+  with check (public.can_see_all_projects() or public.can_manage_project(id) or public.is_admin());
+
+drop policy if exists "office all" on public.sov_items;
+create policy "finance sov" on public.sov_items for all
+  using (public.is_confidential_officer())
+  with check (public.is_confidential_officer());
+
+drop policy if exists "office read" on public.change_orders;
+drop policy if exists "office draft write" on public.change_orders;
+drop policy if exists "office draft update" on public.change_orders;
+drop policy if exists "office draft delete" on public.change_orders;
+create policy "finance change orders read" on public.change_orders for select
+  using (public.is_confidential_officer());
+create policy "finance change orders write" on public.change_orders for insert
+  with check (public.is_confidential_officer() and status = 'Draft' and approval_id is null);
+create policy "finance change orders update" on public.change_orders for update
+  using (public.is_confidential_officer() and status in ('Draft', 'Rejected'))
+  with check (public.is_confidential_officer());
+create policy "finance change orders delete" on public.change_orders for delete
+  using (public.is_confidential_officer() and status in ('Draft', 'Rejected'));
+
+drop policy if exists "office read" on public.pay_apps;
+drop policy if exists "office create" on public.pay_apps;
+drop policy if exists "office draft edit" on public.pay_apps;
+drop policy if exists "office draft delete" on public.pay_apps;
+create policy "finance pay apps read" on public.pay_apps for select
+  using (public.is_confidential_officer());
+create policy "finance pay apps create" on public.pay_apps for insert
+  with check (public.is_confidential_officer() and status = 'Draft');
+create policy "finance pay apps edit" on public.pay_apps for update
+  using (public.is_confidential_officer() and status = 'Draft')
+  with check (public.is_confidential_officer() and status = 'Draft');
+create policy "finance pay apps delete" on public.pay_apps for delete
+  using (public.is_confidential_officer() and status = 'Draft');
+
+drop policy if exists "office read" on public.pay_app_lines;
+drop policy if exists "office draft write" on public.pay_app_lines;
+create policy "finance pay app lines read" on public.pay_app_lines for select
+  using (public.is_confidential_officer());
+create policy "finance pay app lines write" on public.pay_app_lines for all
+  using (public.is_confidential_officer() and exists (
+    select 1 from public.pay_apps a where a.id = pay_app_id and a.status = 'Draft'))
+  with check (public.is_confidential_officer() and exists (
+    select 1 from public.pay_apps a where a.id = pay_app_id and a.status = 'Draft'));
+
+-- ---------- Company documents and storage ----------
+drop policy if exists "office, holder, or published crew docs" on public.company_documents;
+create policy "scoped company documents" on public.company_documents for select using (
+  (public.is_confidential_officer())
+  or (holder_id = auth.uid() and public.my_access() in ('staff', 'former'))
+  or (crew_visible and holder_id is null and public.is_staff()
+      and category in ('Policy', 'Handbook', 'Safety', 'Other'))
+  or (public.has_role(array['project_manager']) and not public.is_confidential_doc_category(category)
+      and category in ('License', 'Certification', 'Safety', 'Policy', 'Handbook', 'Other'))
+);
+
+drop policy if exists "office write" on public.company_documents;
+create policy "confidential officers write company documents" on public.company_documents for all
+  using (public.is_confidential_officer() or (public.is_office() and not public.is_confidential_doc_category(category)))
+  with check (public.is_confidential_officer() or (public.is_office() and not public.is_confidential_doc_category(category)));
+
+drop policy if exists "company docs read" on storage.objects;
+create policy "company docs read" on storage.objects for select to authenticated using (
+  bucket_id = 'company-docs' and exists (
+    select 1 from public.company_documents d
+    where d.id = public.path_project(storage.objects.name)
+      and (
+        public.is_confidential_officer()
+        or (d.holder_id = auth.uid() and public.my_access() in ('staff', 'former'))
+        or (d.crew_visible and d.holder_id is null and public.is_staff()
+            and d.category in ('Policy', 'Handbook', 'Safety', 'Other'))
+        or (public.has_role(array['project_manager']) and not public.is_confidential_doc_category(d.category)
+            and d.category in ('License', 'Certification', 'Safety', 'Policy', 'Handbook', 'Other'))
+      )
+  )
+);
+
+-- ---------- Financial tables require two-factor ----------
+drop policy if exists "books officers" on public.vendors;
+create policy "books officers" on public.vendors for all to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+
+drop policy if exists "books officers" on public.chart_of_accounts;
+create policy "books officers" on public.chart_of_accounts for all to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+
+drop policy if exists "books officers" on public.vendor_bills;
+create policy "books officers" on public.vendor_bills for all to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+
+drop policy if exists "books officers" on public.financial_reports;
+create policy "books officers" on public.financial_reports for all to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+
+drop policy if exists "books officers read ledger" on public.financial_transactions;
+create policy "books officers read ledger" on public.financial_transactions for select to authenticated
+  using ((select public.is_confidential_officer()));
+drop policy if exists "books officers write ledger" on public.financial_transactions;
+create policy "books officers write ledger" on public.financial_transactions for insert to authenticated
+  with check ((select public.is_confidential_officer()));
+drop policy if exists "books officers update ledger" on public.financial_transactions;
+create policy "books officers update ledger" on public.financial_transactions for update to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+drop policy if exists "books officers delete ledger" on public.financial_transactions;
+create policy "books officers delete ledger" on public.financial_transactions for delete to authenticated
+  using ((select public.is_confidential_officer()));
+
+drop policy if exists "books officers read payments" on public.payments;
+create policy "books officers read payments" on public.payments for select to authenticated
+  using ((select public.is_confidential_officer()));
+drop policy if exists "books officers write payments" on public.payments;
+create policy "books officers write payments" on public.payments for insert to authenticated
+  with check ((select public.is_confidential_officer()));
+drop policy if exists "books officers update payments" on public.payments;
+create policy "books officers update payments" on public.payments for update to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+drop policy if exists "books officers delete payments" on public.payments;
+create policy "books officers delete payments" on public.payments for delete to authenticated
+  using ((select public.is_confidential_officer()));
+
+drop policy if exists "books officers" on public.dir_registrations;
+create policy "books officers" on public.dir_registrations for all to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+drop policy if exists "books officers" on public.dir_ecpr_submissions;
+create policy "books officers" on public.dir_ecpr_submissions for all to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+drop policy if exists "books officers" on public.dir_compliance_cases;
+create policy "books officers" on public.dir_compliance_cases for all to authenticated
+  using ((select public.is_confidential_officer()))
+  with check ((select public.is_confidential_officer()));
+
+drop policy if exists "finance docs read" on storage.objects;
+create policy "finance docs read" on storage.objects for select to authenticated
+  using (bucket_id = 'finance-docs' and (select public.is_confidential_officer()));
+drop policy if exists "finance docs upload" on storage.objects;
+create policy "finance docs upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'finance-docs' and (select public.is_confidential_officer()));
+drop policy if exists "finance docs delete" on storage.objects;
+create policy "finance docs delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'finance-docs' and (select public.is_confidential_officer()));
+
+drop policy if exists "dir docs read" on storage.objects;
+create policy "dir docs read" on storage.objects for select to authenticated
+  using (bucket_id = 'dir-docs' and (select public.is_confidential_officer()));
+drop policy if exists "dir docs upload" on storage.objects;
+create policy "dir docs upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'dir-docs' and (select public.is_confidential_officer()));
+drop policy if exists "dir docs delete" on storage.objects;
+create policy "dir docs delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'dir-docs' and (select public.is_confidential_officer()));
+
+-- ---------- Punch exclusions: original row stays; hours skip the punch ----------
+create table if not exists public.time_entry_exclusions (
+  id uuid primary key default gen_random_uuid(),
+  entry_id uuid not null references public.time_entries on delete restrict,
+  excluded_by uuid not null references public.profiles on delete restrict,
+  excluded_at timestamptz not null default now(),
+  reason text not null check (length(btrim(reason)) between 3 and 500),
+  restored_at timestamptz,
+  restored_by uuid references public.profiles on delete set null,
+  restore_reason text,
+  unique (entry_id)
+);
+alter table public.time_entry_exclusions enable row level security;
+drop policy if exists "reviewer reads exclusions" on public.time_entry_exclusions;
+create policy "reviewer reads exclusions" on public.time_entry_exclusions for select
+  using (
+    exists (
+      select 1 from public.time_entries t
+      where t.id = entry_id
+        and ((t.user_id = auth.uid() and public.my_access() = 'staff') or public.can_review_user(t.user_id) or public.is_admin())
+    )
+  );
+revoke insert, update, delete on public.time_entry_exclusions from authenticated, anon;
+grant select on public.time_entry_exclusions to authenticated;
+
+create or replace function public.punch_excluded(p_entry uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.time_entry_exclusions x
+    where x.entry_id = p_entry and x.restored_at is null
+  )
+$$;
+
+create or replace function public.exclude_time_entry(p_entry uuid, p_reason text)
+returns public.time_entry_exclusions
+language plpgsql security definer set search_path = public as $$
+declare
+  e public.time_entries;
+  row public.time_entry_exclusions;
+begin
+  if not (public.is_admin() and public.is_aal2()) then
+    raise exception 'Only an administrator with two-factor can exclude a punch from hours';
+  end if;
+  if p_reason is null or length(btrim(p_reason)) < 3 then
+    raise exception 'Enter why this punch is excluded';
+  end if;
+  select * into e from public.time_entries where id = p_entry;
+  if e.id is null then raise exception 'Punch not found'; end if;
+  insert into public.time_entry_exclusions (entry_id, excluded_by, reason)
+  values (p_entry, auth.uid(), btrim(p_reason))
+  on conflict (entry_id) do update
+    set restored_at = null, restored_by = null, restore_reason = null,
+        excluded_by = auth.uid(), excluded_at = now(), reason = btrim(p_reason)
+  returning * into row;
+  insert into public.audit_log (actor_id, action, table_name, row_id, changes)
+  values (auth.uid(), 'exclude_from_hours', 'time_entries', p_entry::text, jsonb_build_object('reason', btrim(p_reason)));
+  return row;
+end $$;
+
+create or replace function public.restore_time_entry_hours(p_entry uuid, p_reason text)
+returns public.time_entry_exclusions
+language plpgsql security definer set search_path = public as $$
+declare row public.time_entry_exclusions;
+begin
+  if not (public.is_admin() and public.is_aal2()) then
+    raise exception 'Only an administrator with two-factor can restore a punch to hours';
+  end if;
+  update public.time_entry_exclusions
+     set restored_at = now(), restored_by = auth.uid(), restore_reason = nullif(btrim(p_reason), '')
+   where entry_id = p_entry and restored_at is null
+   returning * into row;
+  if row.id is null then raise exception 'No active exclusion for this punch'; end if;
+  insert into public.audit_log (actor_id, action, table_name, row_id, changes)
+  values (auth.uid(), 'restore_hours', 'time_entries', p_entry::text, jsonb_build_object('reason', coalesce(nullif(btrim(p_reason), ''), 'Restored to hours')));
+  return row;
+end $$;
+
+create or replace view public.time_entries_effective with (security_invoker = true) as
+  select t.* from public.time_entries t
+  where t.voided_at is null
+    and not exists (
+      select 1 from public.time_entry_exclusions x
+      where x.entry_id = t.id and x.restored_at is null
+    );
+
+create or replace function public.week_hours(uid uuid, ws date)
+returns table (regular_hours numeric, overtime_hours numeric, double_hours numeric, open_shifts int)
+language sql stable security definer set search_path = public as $$
+  with e as (
+    select t.*, coalesce((select sum(extract(epoch from (coalesce(b.ended_at, now()) - b.started_at)) / 60)
+                          from public.break_entries b where b.time_entry_id = t.id and b.kind = 'Meal'), 0) as meal_min
+    from public.time_entries t
+    where t.user_id = uid and public.pacific_week(t.clock_in) = ws and t.voided_at is null
+      and not public.punch_excluded(t.id)
+  ), d as (
+    select (clock_in at time zone 'America/Los_Angeles')::date as day,
+           sum(greatest(0, extract(epoch from (coalesce(clock_out, now()) - clock_in)) / 3600
+                           - greatest(break_minutes, meal_min, meal_minutes) / 60.0)) as h,
+           count(*) filter (where clock_out is null) as open_n
+    from e group by 1
+  ), k as (
+    select d.*, (select count(*) from d) = 7 and day = ws + 6 as seventh from d
+  ), s as (
+    select coalesce(sum(case when seventh then 0 else least(h, 8) end), 0) as reg,
+           coalesce(sum(case when seventh then least(h, 8) else greatest(least(h, 12) - 8, 0) end), 0) as ot,
+           coalesce(sum(case when seventh then greatest(h - 8, 0) else greatest(h - 12, 0) end), 0) as dt,
+           coalesce(sum(open_n), 0)::int as open_n
+    from k
+  )
+  select round(least(reg, 40), 2), round(ot + greatest(reg - 40, 0), 2), round(dt, 2), open_n from s
+$$;
+
+-- Recreate attendance readers so excluded punches stay visible in the punch
+-- list but do not count as worked hours. Original 0013 bodies are preserved
+-- except for the exclusion predicate.
+create or replace function public.attendance_daily(p_from date, p_to date)
+returns table (
+  entry_id uuid, user_id uuid, work_date date, clock_in timestamptz, clock_out timestamptz,
+  break_minutes integer, meal_minutes integer, unpaid_minutes integer, paid_hours numeric,
+  meal_status text, meal_premium boolean, meal_premium_reason text, job_id uuid, job_name text,
+  job_no text, job_location text, source text, note text, open_shift boolean
+)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_from is null or p_to is null or p_to < p_from or p_to > p_from + 62 then
+    raise exception 'Choose a range of 62 days or less';
+  end if;
+  if not public.is_staff() then
+    return;
+  end if;
+  return query
+  select
+    t.id, t.user_id, (t.clock_in at time zone 'America/Los_Angeles')::date,
+    t.clock_in, t.clock_out, t.break_minutes, t.meal_minutes,
+    public.punch_unpaid_minutes(t),
+    case when public.punch_excluded(t.id) then 0 else public.punch_paid_hours(t) end,
+    t.meal_status, t.meal_premium, t.meal_premium_reason, t.job_id, t.job_name,
+    j.job_no, j.location, t.source, t.note, t.clock_out is null
+  from public.time_entries t
+  left join public.jobs j on j.id = t.job_id
+  where t.voided_at is null
+    and (t.clock_in at time zone 'America/Los_Angeles')::date between p_from and p_to
+    and (
+      (t.user_id = auth.uid() and public.my_access() = 'staff')
+      or public.can_review_user(t.user_id)
+    )
+  order by t.user_id, t.clock_in;
+end $$;
+
+create or replace function public.period_hours(uid uuid, p_from date, p_to date)
+returns table (
+  paid_hours numeric, regular_hours numeric, overtime_hours numeric, double_hours numeric,
+  open_shifts integer, meal_premiums integer
+)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  d date; ws date; per_day numeric[]; h numeric; i int; worked int; seventh boolean;
+  reg numeric := 0; ot numeric := 0; dt numeric := 0;
+  week_reg numeric; week_ot numeric; week_dt numeric;
+  total numeric := 0; open_n int := 0; prem int := 0;
+begin
+  if p_from is null or p_to is null or p_to < p_from or p_to > p_from + 62 then
+    raise exception 'Choose a range of 62 days or less';
+  end if;
+  if not ((uid = auth.uid() and public.my_access() = 'staff') or public.can_review_user(uid)) then
+    raise exception 'Not allowed';
+  end if;
+
+  select coalesce(sum(public.punch_paid_hours(t)), 0),
+         coalesce(count(*) filter (where t.clock_out is null), 0)::int,
+         coalesce(count(*) filter (where t.meal_premium), 0)::int
+    into total, open_n, prem
+  from public.time_entries t
+  where t.user_id = uid and t.voided_at is null and not public.punch_excluded(t.id)
+    and (t.clock_in at time zone 'America/Los_Angeles')::date between p_from and p_to;
+
+  ws := public.pacific_week((p_from::timestamp at time zone 'America/Los_Angeles'));
+  while ws <= p_to loop
+    per_day := array[0,0,0,0,0,0,0]::numeric[];
+    for i in 0..6 loop
+      d := ws + i;
+      if d between p_from and p_to then
+        select coalesce(sum(public.punch_paid_hours(t)), 0) into h
+        from public.time_entries t
+        where t.user_id = uid and t.voided_at is null and not public.punch_excluded(t.id)
+          and (t.clock_in at time zone 'America/Los_Angeles')::date = d;
+        per_day[i + 1] := h;
+      end if;
+    end loop;
+    select count(*) into worked from unnest(per_day) x where x > 0;
+    week_reg := 0; week_ot := 0; week_dt := 0;
+    for i in 1..7 loop
+      h := per_day[i];
+      seventh := worked = 7 and i = 7;
+      if seventh then
+        week_ot := week_ot + least(h, 8);
+        week_dt := week_dt + greatest(h - 8, 0);
+      else
+        week_reg := week_reg + least(h, 8);
+        week_ot := week_ot + greatest(least(h, 12) - 8, 0);
+        week_dt := week_dt + greatest(h - 12, 0);
+      end if;
+    end loop;
+    reg := reg + least(week_reg, 40);
+    ot := ot + week_ot + greatest(week_reg - 40, 0);
+    dt := dt + week_dt;
+    ws := ws + 7;
+  end loop;
+
+  paid_hours := round(total, 2);
+  regular_hours := round(reg, 2);
+  overtime_hours := round(ot, 2);
+  double_hours := round(dt, 2);
+  open_shifts := open_n;
+  meal_premiums := prem;
+  return next;
+end $$;
+
+-- ---------- DIR display support and reminders ----------
+alter table public.dir_registrations
+  add column if not exists reminder_stage integer not null default 999,
+  add column if not exists reminded_at timestamptz,
+  add column if not exists confirmed_renewal_on date,
+  add column if not exists confirmation_source text;
+
+create or replace function public.dir_registration_display_status(p_expires date, p_confirmed date default null)
+returns text
+language sql stable set search_path = public as $$
+  select case
+    when coalesce(p_confirmed, p_expires) is null then 'Expiry not entered'
+    when coalesce(p_confirmed, p_expires) < (now() at time zone 'America/Los_Angeles')::date then 'Expired'
+    when coalesce(p_confirmed, p_expires) = (now() at time zone 'America/Los_Angeles')::date then 'Expires today'
+    else 'Current'
+  end
+$$;
+
+-- ---------- Awarded bid uniqueness ----------
+create unique index if not exists jobs_one_per_bid on public.jobs (bid_id) where bid_id is not null;
+
+-- ---------- Estimating extras on the existing bid desk ----------
+alter table public.bids
+  add column if not exists takeoff_notes text,
+  add column if not exists quote_log jsonb not null default '[]'::jsonb;
+
+-- ---------- Document versions and signature tracking ----------
+alter table public.company_documents
+  add column if not exists version_no integer not null default 1,
+  add column if not exists replaces_id uuid references public.company_documents on delete set null,
+  add column if not exists signature_status text not null default 'Not required'
+    check (signature_status in ('Not required', 'Awaiting signature', 'Signed', 'Declined')),
+  add column if not exists signed_on date,
+  add column if not exists signed_by text;
+
+create table if not exists public.company_document_versions (
+  id uuid primary key default gen_random_uuid(),
+  document_id uuid not null references public.company_documents on delete cascade,
+  version_no integer not null,
+  path text,
+  file_name text,
+  notes text,
+  created_by uuid default auth.uid() references public.profiles on delete set null,
+  created_at timestamptz not null default now(),
+  unique (document_id, version_no)
+);
+alter table public.company_document_versions enable row level security;
+drop policy if exists "same as parent document" on public.company_document_versions;
+create policy "same as parent document" on public.company_document_versions for select using (
+  exists (select 1 from public.company_documents d where d.id = document_id)
+);
+drop policy if exists "office writes versions" on public.company_document_versions;
+create policy "office writes versions" on public.company_document_versions for insert
+  with check (public.is_office());
+grant select, insert on public.company_document_versions to authenticated;
+
+-- ---------- Employee safety reads for own training ----------
+drop policy if exists "office safety" on public.safety_training_records;
+create policy "office or own training" on public.safety_training_records for select
+  using (public.is_office() or employee_id = auth.uid());
+create policy "office writes training" on public.safety_training_records for all
+  using (public.is_office()) with check (public.is_office());
+
+drop policy if exists "office safety" on public.safety_inspections;
+create policy "office or assigned inspection" on public.safety_inspections for select
+  using (public.is_office() or (project_id is not null and public.crew_on_job(project_id)));
+create policy "office writes inspections" on public.safety_inspections for all
+  using (public.is_office()) with check (public.is_office());
+
+-- ---------- Expiry reminders include DIR registrations ----------
+create or replace function public.send_expiry_reminders() returns integer
+language plpgsql security definer set search_path = public as $$
+declare d record; stage int; sent int := 0; days int; who text; access text; exp date;
+begin
+  for d in select * from public.company_documents where expires_on is not null and expires_on <= current_date + 60 loop
+    days := d.expires_on - (now() at time zone 'America/Los_Angeles')::date;
+    stage := case when days <= 0 then 0 when days <= 7 then 7 when days <= 30 then 30 else 60 end;
+    if stage < d.reminder_stage then
+      select coalesce(full_name, email) into who from public.profiles where id = d.holder_id;
+      perform public.notify_roles(array['admin','executive','finance'], 'compliance',
+        case when days <= 0 then 'Expired: ' else 'Expires in ' || days || ' days: ' end || d.name,
+        concat_ws(' · ', d.category, who, 'expiry ' || to_char(d.expires_on, 'Mon DD, YYYY')), '/office/compliance');
+      if d.holder_id is not null then
+        perform public.notify_user(d.holder_id, 'compliance',
+          case when days <= 0 then 'Your certification expired: ' else 'Your certification expires in ' || days || ' days: ' end || d.name,
+          'Upload a new copy in the app.', '/documents');
+      end if;
+      update public.company_documents set reminder_stage = stage, reminded_at = now() where id = d.id;
+      sent := sent + 1;
+    end if;
+  end loop;
+
+  for d in select * from public.employee_documents
+            where expires_on is not null and expires_on <= current_date + 60 and status in ('Submitted','Accepted','Needs replacement') loop
+    days := d.expires_on - (now() at time zone 'America/Los_Angeles')::date;
+    stage := case when days <= 0 then 0 when days <= 7 then 7 when days <= 30 then 30 else 60 end;
+    if stage < d.reminder_stage then
+      select coalesce(access_state, 'staff') into access from public.profiles where id = d.owner_id;
+      if access in ('staff','former') then
+        perform public.notify_user(d.owner_id, 'compliance',
+          case when days <= 0 then 'Your document expired: ' else 'Your document expires in ' || days || ' days: ' end || d.name,
+          'Upload a new copy in the app.', '/documents');
+      end if;
+      if d.category in ('Identification','Employment Agreement / Contract','Onboarding','Personnel Record') then
+        perform public.notify_roles(array['admin','executive','finance'], 'compliance',
+          case when days <= 0 then 'Expired personnel document' else 'Personnel document expires in ' || days || ' days' end,
+          d.category, '/office/compliance');
+      else
+        perform public.notify_roles(array['admin','executive','finance','project_manager'], 'compliance',
+          case when days <= 0 then 'Expired: ' else 'Expires in ' || days || ' days: ' end || d.name,
+          d.category, '/office/compliance');
+      end if;
+      perform set_config('crew.trusted_doc', 'on', true);
+      update public.employee_documents set reminder_stage = stage, reminded_at = now() where id = d.id;
+      perform set_config('crew.trusted_doc', 'off', true);
+      sent := sent + 1;
+    end if;
+  end loop;
+
+  for d in select * from public.dir_registrations
+            where coalesce(confirmed_renewal_on, expires_on) is not null
+              and coalesce(confirmed_renewal_on, expires_on) <= current_date + 60 loop
+    exp := coalesce(d.confirmed_renewal_on, d.expires_on);
+    days := exp - (now() at time zone 'America/Los_Angeles')::date;
+    stage := case when days <= 0 then 0 when days <= 7 then 7 when days <= 30 then 30 else 60 end;
+    if stage < coalesce(d.reminder_stage, 999) then
+      perform public.notify_roles(array['admin','executive','finance'], 'compliance',
+        case when days <= 0 then 'DIR registration expired: ' else 'DIR registration expires in ' || days || ' days: ' end || d.registration_no,
+        concat_ws(' · ', d.legal_name, 'expiry ' || to_char(exp, 'Mon DD, YYYY')), '/office/dir');
+      update public.dir_registrations set reminder_stage = stage, reminded_at = now() where id = d.id;
+      sent := sent + 1;
+    end if;
+  end loop;
+  return sent;
+end $$;
+
+grant execute on function public.is_confidential_officer(), public.can_see_all_projects(),
+  public.is_confidential_doc_category(text), public.punch_excluded(uuid),
+  public.crew_job_card(uuid), public.staff_directory(),
+  public.exclude_time_entry(uuid, text), public.restore_time_entry_hours(uuid, text),
+  public.dir_registration_display_status(date, date)
+  to authenticated;
+
+-- Audit the new exclusion table when the helper exists.
+do $$
+begin
+  if exists (select 1 from pg_proc where proname = 'audit_row') then
+    drop trigger if exists audit_time_entry_exclusions on public.time_entry_exclusions;
+    create trigger audit_time_entry_exclusions
+      after insert or update or delete on public.time_entry_exclusions
+      for each row execute function public.audit_row();
+  end if;
+end $$;

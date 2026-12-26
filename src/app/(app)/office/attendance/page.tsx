@@ -30,7 +30,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const fromIso = new Date(from + "T00:00:00-08:00").toISOString();
   const toIso = new Date(to + "T23:59:59-08:00").toISOString();
   const [{ data: people }, { data: punches }, { data: open }, { data: jobs }, { data: schedules }, { data: corrections }, exceptions] = await Promise.all([
-    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status,employee_no").neq("role", "customer"),
+    supabase.rpc("staff_directory"),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", fromIso).lte("clock_in", toIso).order("clock_in"),
     supabase.from("time_entries").select("*").is("voided_at", null).is("clock_out", null),
     supabase.from("jobs").select("id,name,job_no"),
@@ -44,7 +44,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const openList = (open ?? []) as Punch[];
   const jobMap = new Map(((jobs ?? []) as Job[]).map((j) => [j.id, j]));
   const now = serverNow();
-  const name = (id: string) => { const p = staff.find((x) => x.id === id) ?? (people ?? []).find((x) => x.id === id); return p?.full_name || p?.email || "Unknown"; };
+  const name = (id: string) => { const p = staff.find((x) => x.id === id) ?? ((people ?? []) as Person[]).find((x) => x.id === id); return p?.full_name || p?.email || "Unknown"; };
   const todayPunches = list.filter((e) => dayKey(e.clock_in) === today);
   const checkedOutToday = staff.filter((p) => todayPunches.some((e) => e.user_id === p.id && e.clock_out) && !openList.some((e) => e.user_id === p.id));
   const scheduled = new Set(((schedules ?? []) as { user_id: string }[]).map((s) => s.user_id));

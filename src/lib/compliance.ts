@@ -17,3 +17,14 @@ export function expiryLabel(d: number | null) {
   if (d <= 60) return { text: `Expires in ${d} days`, tone: "text-bronze-deep" };
   return { text: "Current", tone: "text-ok" };
 }
+
+/** DIR display status comes from the expiry date. A stored "Current" never overrides a past date. */
+export function dirDisplayStatus(expiresOn: string | null, confirmedRenewalOn?: string | null) {
+  const expiry = confirmedRenewalOn || expiresOn;
+  const days = daysLeft(expiry);
+  if (days == null) return { status: "Expiry not entered", text: "Expiry not entered", tone: "text-mut" };
+  if (days < 0) return { status: "Expired", text: `Expired ${-days} day${days === -1 ? "" : "s"} ago`, tone: "text-bronze font-semibold" };
+  if (days === 0) return { status: "Expires today", text: "Expires today", tone: "text-bronze font-semibold" };
+  if (days <= 60) return { status: "Current", text: `Expires in ${days} days`, tone: "text-bronze" };
+  return { status: "Current", text: "Current", tone: "text-ok" };
+}

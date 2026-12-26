@@ -10,7 +10,7 @@ const coord = (v: FormDataEntryValue | null) => {
 };
 
 export async function clockIn(form: FormData) {
-  const { supabase, profile } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
   const jobId = String(form.get("job_id") ?? "") || null;
   let jobName: string | null = null;
   if (jobId) {
@@ -28,7 +28,7 @@ export async function clockIn(form: FormData) {
 }
 
 async function openShift() {
-  const ctx = await requireRole(STAFF);
+  const ctx = await requireRole(STAFF, { skipMfa: true });
   const { data } = await ctx.supabase.from("time_entries").select("*").eq("user_id", ctx.profile.id).is("clock_out", null).is("voided_at", null).maybeSingle();
   return { ...ctx, shift: data };
 }
@@ -71,7 +71,7 @@ export async function clockOut(form: FormData) {
 }
 
 export async function requestCorrection(form: FormData) {
-  const { supabase, profile } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
   const kind = String(form.get("kind") ?? "");
   const reason = String(form.get("reason") ?? "").trim();
   const day = String(form.get("day") ?? "");

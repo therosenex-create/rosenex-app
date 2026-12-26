@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FINANCE, requireRole } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
-import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
+import { dirDisplayStatus, type CompanyDoc } from "@/lib/compliance";
 import {
   CASE_AGENCIES, CASE_STATUSES, DIR_REG_STATUSES, ECPR_STATUSES, matchesQuery,
   type DirCase, type DirRegistration, type EcprSubmission,
@@ -86,14 +86,17 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
             <div className="flex items-end"><button className="btn-ink">Save registration</button></div>
           </form>
           <div className="mt-4 space-y-3">{shownRegs.map((r) => {
-            const exp = expiryLabel(daysLeft(r.expires_on));
+            const exp = dirDisplayStatus(r.expires_on, r.confirmed_renewal_on);
+            const shownExpiry = r.confirmed_renewal_on || r.expires_on;
             return (
               <article key={r.id} className="card">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <b className="text-ink">{r.registration_no}</b>
-                  <span className={exp.tone}>{r.status}{r.expires_on ? ` · ${exp.text} · ${fmtDate(r.expires_on)}` : ""}</span>
+                  <span className={exp.tone}>{exp.status}{shownExpiry ? ` · ${exp.text} · ${fmtDate(shownExpiry)}` : ""}</span>
                 </div>
                 <p className="mt-1 text-[15px]">{r.legal_name ?? "Rosenex"}{r.notes ? ` · ${r.notes}` : ""}</p>
+                {r.confirmation_source && <p className="mt-1 text-[13px] text-mut">{r.confirmation_source}</p>}
+                {r.status && r.status !== exp.status && <p className="mt-1 text-[13px] text-mut">Stored label {r.status} is not used for display.</p>}
                 <ModuleFileLink path={r.storage_path} name={r.file_name ?? "registration"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
                   missing={<OfficeFileAttach bucket="dir-docs" table="dir_registrations" id={r.id} pathPrefix={`registrations/${r.id}`} />} />
               </article>

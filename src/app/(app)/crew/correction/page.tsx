@@ -4,7 +4,7 @@ import { serverNow } from "@/lib/time";
 import CorrectionForm from "./CorrectionForm";
 
 export default async function CrewCorrection() {
-  const { supabase, profile } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
   const since = new Date(serverNow() - 45 * 864e5).toISOString();
   const [{ data: jobs }, { data: punches }] = await Promise.all([
     supabase.rpc("clock_jobs"),

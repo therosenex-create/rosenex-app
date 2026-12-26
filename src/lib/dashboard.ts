@@ -79,7 +79,8 @@ export function parseBalanceSheet(snapshot: unknown): BalanceSheet {
     totalLiabilities: numAt(snapshot, ["report", "summary", "totalLiabilities"]),
     totalEquity: numAt(snapshot, ["report", "summary", "totalEquity"]),
     cash: numAt(snapshot, ["report", "summary", "assetBreakdown", "cash"]),
-    workingCapital: numAt(snapshot, ["report", "ratios", "workingCapital"]),
+    workingCapital: numAt(snapshot, ["report", "summary", "ratios", "workingCapital"])
+      ?? numAt(snapshot, ["report", "ratios", "workingCapital"]),
     accountsReceivable: numAt(snapshot, ["report", "summary", "assetBreakdown", "accountsReceivable"]),
     accountsPayable: numAt(snapshot, ["report", "summary", "liabilityBreakdown", "accountsPayable"]),
   };
@@ -253,4 +254,25 @@ export function pacificLongDate(now = new Date()) {
 export function taskProgress(done: number, total: number) {
   if (!total) return { pct: null as number | null, label: "No tasks yet" };
   return { pct: Math.round((done / total) * 100), label: `${done} of ${total} tasks complete` };
+}
+
+/** Snapshot age in Pacific days. Null when the report has no as-of or period end. */
+export function snapshotAgeDays(stamp: { as_of?: string | null; period_end?: string | null } | null, now = new Date()) {
+  const raw = stamp?.as_of || stamp?.period_end;
+  if (!raw) return null;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(now);
+  return Math.round((Date.parse(today + "T00:00:00Z") - Date.parse(raw.slice(0, 10) + "T00:00:00Z")) / 864e5);
+}
+
+export function snapshotFreshness(stamp: { as_of?: string | null; period_end?: string | null } | null, now = new Date()) {
+  const age = snapshotAgeDays(stamp, now);
+  if (age == null) return { stale: false, label: "No snapshot date" };
+  if (age > 3) return { stale: true, label: `Outdated snapshot · ${age} days old` };
+  return { stale: false, label: age <= 0 ? "Snapshot is current" : `Snapshot · ${age} day${age === 1 ? "" : "s"} old` };
+}
+
+export function recordedMoney(values: Array<number | null | undefined>) {
+  const entered = values.filter((v): v is number => v != null && Number.isFinite(v));
+  if (!entered.length) return { value: null as number | null, label: "Not entered" };
+  return { value: entered.reduce((t, v) => t + v, 0), label: null as string | null };
 }

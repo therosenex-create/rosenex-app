@@ -6,6 +6,7 @@ export type Bid = {
   due_date: string | null; due_time: string | null; status: string; estimator: string | null;
   eng_estimate: number | null; notes: string | null; markups: Markups; items: Item[]; addenda: Addendum[];
   checklist: Record<string, boolean>; request_id: string | null; updated_at: string;
+  takeoff_notes?: string | null; quote_log?: { id: string; vendor: string; item: string; amount: string; notes: string }[];
 };
 
 export const UNITS = ["LS", "EA", "LF", "SF", "SY", "CY", "TON", "HR", "DAY"];

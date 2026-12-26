@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { FINANCE, requireRole } from "@/lib/auth";
 import { fmtDate, money } from "@/lib/format";
 import { AGING_BUCKETS, ageDays, n, type ChangeOrder, type JobCost, type PayApp, type PayAppLine } from "@/lib/finance";
 import type { Project } from "@/lib/projects";
@@ -9,7 +9,7 @@ import { Kpi, KpiRow } from "@/components/ui";
 const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
 export default async function FinanceOverview() {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const [{ data: jobs }, { data: apps }, { data: cos }, { data: costs }, { data: lines }] = await Promise.all([
     supabase.from("jobs").select("*").order("name"),
     supabase.from("pay_apps").select("*").order("submitted_at", { ascending: true }),

@@ -92,7 +92,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
       <div className="mt-6 space-y-3">{docs.map((d, i) => { const e = expiryLabel(left[i]); return (
         <details key={d.id} className="card">
           <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3">
-            <span><b className="text-ink">{d.name}</b> <span className="text-[13px] text-mut">{d.category} · {person(d.holder_id)}{d.number ? ` · #${d.number}` : ""}</span></span>
+            <span><b className="text-ink">{d.name}</b> <span className="text-[13px] text-mut">{d.category} · {person(d.holder_id)}{d.number ? ` · #${d.number}` : ""} · v{(d as CompanyDoc & { version_no?: number }).version_no ?? 1} · {(d as CompanyDoc & { signature_status?: string }).signature_status ?? "Not required"}</span></span>
             <span className={e.tone}>{e.text}{d.expires_on ? ` · ${fmtDate(d.expires_on)}` : ""}</span>
           </summary>
           <div className="mt-4 flex flex-wrap gap-3 text-[15px]">

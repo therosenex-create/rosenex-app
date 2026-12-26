@@ -2,7 +2,8 @@ import Link from "next/link";
 import { isAdmin, OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
-import { addPunch, adminEditEntry, decideCorrection } from "../actions";
+import { addPunch, adminEditEntry, decideCorrection, excludePunch, restorePunchHours } from "../actions";
+import { loadExcludedPunchIds } from "@/lib/directory";
 import Flash from "@/components/Flash";
 import HoursDownload from "@/components/HoursDownload";
 
@@ -20,9 +21,10 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
     supabase.from("time_corrections").select("id, user_id, kind, reason, status, created_at, requested_break_minutes").eq("status", "Pending").order("created_at"),
   ]);
   type Punch = Entry & { voided_at?: string | null; void_reason?: string | null; replaces_entry_id?: string | null };
-  const all = (entries ?? []) as Punch[];
-  // Voided punches stay on screen for the record but never count toward hours.
-  const list = all.filter((e) => !e.voided_at);
+  const excluded = await loadExcludedPunchIds(supabase);
+  const all = ((entries ?? []) as Punch[]).map((e) => ({ ...e, excluded_from_hours: excluded.has(e.id) }));
+  // Voided and excluded punches stay on screen for the record but never count toward hours.
+  const list = all.filter((e) => !e.voided_at && !e.excluded_from_hours);
   const days = weekDays(ws);
   const now = serverNow();
   const assignable = (people ?? []).filter(isAssignableStaff);
@@ -106,6 +108,21 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           <div className="num pb-3 font-semibold">{(workedMs(e, now) / 36e5).toFixed(2)} h</div>
           {canEdit ? <span className="grid gap-2"><input name="reason" required minLength={3} maxLength={300} placeholder="Reason for correction" className="input min-h-9" /><button className="btn">Correct punch</button></span> : <span />}
           {e.replaces_entry_id && <div className="text-[13px] text-mut md:col-span-7">Replacement punch from a correction. The original is kept, marked void.</div>}
+          {e.excluded_from_hours && <div className="text-[13px] font-semibold text-bronze md:col-span-7">Excluded from payroll hours. The original punch is preserved.</div>}
+          {canEdit && !e.excluded_from_hours && (
+            <form action={excludePunch} className="md:col-span-7 flex flex-wrap items-end gap-2">
+              <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
+              <label className="label flex-1">Exclude from hours<input name="reason" required minLength={3} maxLength={500} className="input" placeholder="Test punch, not working time" /></label>
+              <button className="btn">Exclude from hours</button>
+            </form>
+          )}
+          {canEdit && e.excluded_from_hours && (
+            <form action={restorePunchHours} className="md:col-span-7 flex flex-wrap items-end gap-2">
+              <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
+              <label className="label flex-1">Restore to hours<input name="reason" className="input" placeholder="Reason" /></label>
+              <button className="btn">Restore</button>
+            </form>
+          )}
         </form>
       ))}{!all.length && <p className="text-mut">No punches this week.</p>}</div>
     </div>

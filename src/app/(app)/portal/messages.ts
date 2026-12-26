@@ -4,7 +4,7 @@ import { EVERYONE, isOffice, requireRole } from "@/lib/auth";
 import { back } from "@/lib/flash";
 
 export async function postRequestMessage(form: FormData) {
-  const { supabase, profile } = await requireRole(EVERYONE);
+  const { supabase, profile } = await requireRole(EVERYONE, { skipMfa: true });
   const id = String(form.get("request_id") ?? "");
   const body = String(form.get("body") ?? "").trim();
   const path = isOffice(profile.role) ? `/office/requests/${id}` : `/portal/requests/${id}`;

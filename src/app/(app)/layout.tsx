@@ -52,7 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     profile.role === "finance"
       ? Promise.resolve({ data: [] as { id: string; organization: string | null; first_name: string; last_name: string; status: string }[] })
       : supabase.from("leads").select("id,organization,first_name,last_name,status").order("created_at", { ascending: false }).limit(200),
-    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer").order("full_name").limit(200),
+    supabase.rpc("staff_directory").then((r) => ({ data: (r.data ?? []).slice(0, 200) })),
     supabase.from("time_corrections").select("id", { count: "exact", head: true }).eq("status", "Pending"),
     finance
       ? supabase.from("payroll_import_batches").select("id", { count: "exact", head: true }).eq("status", "Review")
@@ -92,7 +92,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...modules,
     ...(jobs.data ?? []).map((j) => ({ id: `job-${j.id}`, label: j.name, hint: [j.job_no, j.client, j.status].filter(Boolean).join(" · ") || "Project", href: `/projects/${j.id}`, group: "Project" })),
     ...(leads.data ?? []).map((l) => ({ id: `lead-${l.id}`, label: l.organization || `${l.first_name} ${l.last_name}`, hint: l.status, href: `/office/inquiries/${l.id}`, group: "Bid" })),
-    ...(people.data ?? []).filter(isAssignableStaff).map((p) => ({
+    ...((people.data ?? []) as { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null }[]).filter(isAssignableStaff).map((p) => ({
       id: `person-${p.id}`,
       label: p.full_name || p.email || "Person",
       hint: p.role,

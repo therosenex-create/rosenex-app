@@ -10,11 +10,12 @@ export default async function Report({ params, searchParams }: PageProps<"/proje
   const { id, rid } = await params;
   const sp = await searchParams;
   const { supabase, profile } = await requireRole(STAFF);
-  const [{ data: p }, { data }, { data: files }] = await Promise.all([
-    supabase.from("jobs").select("id,name").eq("id", id).maybeSingle(),
+  const [{ data: card }, { data }, { data: files }] = await Promise.all([
+    supabase.rpc("crew_job_card", { pid: id }),
     supabase.from("daily_reports").select("*").eq("id", rid).eq("project_id", id).maybeSingle(),
     supabase.from("project_files").select("*").eq("daily_report_id", rid),
   ]);
+  const p = ((Array.isArray(card) ? card[0] : card) ?? (await supabase.from("jobs").select("id,name").eq("id", id).maybeSingle()).data) as { id: string; name: string } | null;
   if (!p || !data) notFound();
   const r = data as DailyReport;
   const { data: author } = await supabase.from("profiles").select("full_name,email").eq("id", r.author_id).maybeSingle();

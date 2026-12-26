@@ -116,7 +116,7 @@ function officeSections(role: Role): NavSection[] {
 }
 
 const EMPLOYEE: NavSection[] = [
-  { id: "work", label: "Work", href: "/crew", icon: "work", links: [] },
+  { id: "work", label: "Work", href: "/mobile", icon: "work", links: [{ href: "/crew", label: "Classic time clock" }] },
   { id: "docs", label: "Documents", href: "/documents", icon: "docs", links: [] },
   { id: "time", label: "Time", href: "/timesheets", icon: "time", links: [] },
   { id: "tasks", label: "Tasks", href: "/tasks", icon: "tasks", links: [] },

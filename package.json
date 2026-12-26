@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/hours.test.ts src/lib/dashboard.test.ts src/lib/driveLinks.test.ts",
+    "test": "node --test src/lib/hours.test.ts src/lib/dashboard.test.ts src/lib/driveLinks.test.ts src/lib/compliance.test.ts",
     "typecheck": "tsc --noEmit",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",

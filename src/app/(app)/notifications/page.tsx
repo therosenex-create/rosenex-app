@@ -5,7 +5,7 @@ import { markRead, openNotification } from "./actions";
 type Note = { id: string; kind: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string };
 
 export default async function Notifications() {
-  const { supabase, profile } = await requireRole(EVERYONE);
+  const { supabase, profile } = await requireRole(EVERYONE, { skipMfa: true });
   const { data } = await supabase.from("notifications").select("*").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(200);
   const list = (data ?? []) as Note[];
   const unread = list.filter((n) => !n.read_at).length;

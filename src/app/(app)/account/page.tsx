@@ -3,9 +3,14 @@ import { EVERYONE, requireRole } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
 import AccountForms from "./AccountForms";
+import OfficeMfa from "./OfficeMfa";
 
-export default async function Account() {
-  const { supabase, profile } = await requireRole(EVERYONE);
+export default async function Account({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const { supabase, profile } = await requireRole(EVERYONE, { skipMfa: true });
+  const office = ["admin", "executive", "finance", "project_manager"].includes(profile.role);
+  const assurance = office ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : null;
+  const aal2 = assurance?.data?.currentLevel === "aal2";
   const staff = profile.role !== "customer";
   const { data } = staff ? await supabase.from("company_documents").select("*").eq("holder_id", profile.id).order("expires_on") : { data: [] };
   const docs = (data ?? []) as CompanyDoc[];
@@ -13,6 +18,7 @@ export default async function Account() {
   return (
     <div>
       <h1 className="h-page mb-6">Account</h1>
+      {office && !aal2 && <OfficeMfa required={sp.mfa === "required"} />}
       <AccountForms profile={profile} />
       {staff && (
         <section className="card mt-8">

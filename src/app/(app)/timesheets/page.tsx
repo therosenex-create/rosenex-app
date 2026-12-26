@@ -10,7 +10,7 @@ import { submitTimesheet } from "./actions";
 
 export default async function Timesheets({ searchParams }: PageProps<"/timesheets">) {
   const sp = await searchParams;
-  const { supabase, profile } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
   const current = mondayKey(0);
   const week = typeof sp.week === "string" && isMonday(sp.week) && sp.week <= current ? sp.week : current;
   const recent = Array.from({ length: 8 }, (_, i) => mondayKey(i));

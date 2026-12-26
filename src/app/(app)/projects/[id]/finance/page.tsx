@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { FINANCE, requireRole } from "@/lib/auth";
 import { fmtDate, money } from "@/lib/format";
 import { serverNow, workedMs, type Entry } from "@/lib/time";
 import { COST_CATEGORIES, n, type ChangeOrder, type JobCost, type PayApp, type PayAppLine, type SovItem } from "@/lib/finance";
@@ -13,7 +13,7 @@ import { addChangeOrder, addJobCost, addSovItem, changeOrderAction, createPayApp
 export default async function ProjectFinance({ params, searchParams }: PageProps<"/projects/[id]/finance">) {
   const { id } = await params;
   const sp = await searchParams;
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const { data } = await supabase.from("jobs").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const p = data as Project;

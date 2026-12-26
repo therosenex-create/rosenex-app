@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router';
 import { Button, Card, Choice, s } from '@/components/ui';
 import { clockIn, getJobs, getOpenShift, getRecentShifts, type Job, type Shift } from '@/lib/clock';
-import { loadProfile, loadSchedule, syncQueued, toggleRest, type CrewProfile } from '@/lib/field';
+import { loadMyTasks, loadProfile, loadSchedule, syncQueued, toggleRest, type Assignment, type CrewProfile, type FieldTask } from '@/lib/field';
 import { supabase } from '@/lib/supabase';
 import { isNetworkError, upsertQueue, type ShiftItem } from '@/lib/offline';
 import { loadQueue, saveQueue } from '@/lib/queueStore';
@@ -29,6 +29,8 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [todaySchedule, setTodaySchedule] = useState<Assignment[]>([]);
+  const [tasks, setTasks] = useState<FieldTask[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,12 +38,13 @@ export default function Home() {
     try {
       const { data: user } = await supabase.auth.getUser();
       const today = pacificDate(new Date());
-      const [p, o, w, j, q, sched] = await Promise.all([
+      const [p, o, w, j, q, sched, mine] = await Promise.all([
         user.user ? loadProfile(user.user.id) : Promise.resolve(null),
         getOpenShift(), getRecentShifts(pacificWeekStart(new Date())), getJobs(), loadQueue(),
         loadSchedule(today, today).catch(() => []),
+        loadMyTasks().catch(() => []),
       ]);
-      setProfile(p); setOpen(o); setWeek(w); setJobs(j);
+      setProfile(p); setOpen(o); setWeek(w); setJobs(j); setTodaySchedule(sched); setTasks(mine);
       setJob((current) => {
         if (current) return current;
         const scheduled = sched.find((s) => s.project_id && j.some((job) => job.id === s.project_id));
@@ -121,6 +124,16 @@ export default function Home() {
       <Text style={s.h1}>Hi{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}</Text>
       {error ? <Text style={s.error}>{error}</Text> : null}
 
+      <Card style={{ gap: 8 }}>
+        <Text style={s.h2}>Today’s schedule</Text>
+        {todaySchedule.length === 0 ? <Text style={s.muted}>No published shift today.</Text> : todaySchedule.map((row) => (
+          <View key={row.id} style={{ gap: 2 }}>
+            <Text style={s.body}>{row.project_name ?? 'Job'}{row.job_no ? ` · ${row.job_no}` : ''}</Text>
+            <Text style={s.muted}>Report by {row.report_time} · {row.address ?? 'No address'}{row.contact_name ? ` · ${row.contact_name}` : ''}</Text>
+          </View>
+        ))}
+      </Card>
+
       <Card style={{ gap: 12 }}>
         {open ? (
           <>
@@ -186,12 +199,19 @@ export default function Home() {
         <Text style={s.muted}>Hours shown are a preview. Your approved timesheet is final.</Text>
       </Card>
 
+      <Card style={{ gap: 6 }}>
+        <Text style={s.h2}>Assigned tasks</Text>
+        {tasks.length === 0 ? <Text style={s.muted}>Nothing assigned to you.</Text> : tasks.slice(0, 6).map((t) => (
+          <Text key={t.id} style={s.body}>{t.title}{t.due_date ? ` · due ${t.due_date}` : ''}</Text>
+        ))}
+      </Card>
       {queued > 0 ? <Text style={s.muted}>{queued} item{queued === 1 ? '' : 's'} saved on this phone, waiting for signal.</Text> : null}
       <Card style={{ gap: 0, paddingVertical: 4 }}>
         {([
           ['/schedule', 'Schedule', 'Where to be, and who to call'],
           ['/timesheet', 'Timesheet', 'Week hours and submit'],
-          ['/reports', 'Daily reports', 'Work, delays, materials'],
+          ['/reports', 'Daily reports', 'Work, delays, materials, photos'],
+          ['/safety', 'Safety', 'Tailgate, inspections, training'],
           ['/correction', 'Fix a punch', 'Ask for a missing or wrong punch'],
           ['/pay', 'Pay and tax documents', 'Your files only'],
           ['/my-docs', 'My documents', 'Certifications, ID, and forms'],
