@@ -30,7 +30,7 @@ export const ADMIN: Role[] = ["admin", "executive"];
 /** Office staff: estimating, inquiries, jobs, crew time. */
 export const OFFICE: Role[] = ["admin", "executive", "project_manager", "finance"];
 /** Books, payments, and DIR case files. Field employees and customers stay out. */
-export const FINANCE: Role[] = ["admin", "executive", "finance"];
+export const FINANCE: Role[] = ["admin"];
 /** Everyone who works for Rosenex. */
 export const STAFF: Role[] = [...OFFICE, "employee"];
 export const EVERYONE: Role[] = [...STAFF, "customer"];
@@ -64,7 +64,7 @@ export async function requireRole(roles: Role[], opts?: { skipMfa?: boolean }) {
 
 export function homeFor(role: Role) {
   if (role === "customer") return "/portal";
-  if (role === "employee") return "/mobile";
+  if (role === "employee") return "/mobile-continue";
   return "/dashboard";
 }
 

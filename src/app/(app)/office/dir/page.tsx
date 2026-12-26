@@ -92,7 +92,7 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
               <article key={r.id} className="card">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <b className="text-ink">{r.registration_no}</b>
-                  <span className={exp.tone}>{exp.status}{shownExpiry ? ` · ${exp.text} · ${fmtDate(shownExpiry)}` : ""}</span>
+                  <span className={exp.tone}>{exp.status === exp.text ? exp.status : `${exp.status} · ${exp.text}`}{shownExpiry ? ` · ${fmtDate(shownExpiry)}` : ""}</span>
                 </div>
                 <p className="mt-1 text-[15px]">{r.legal_name ?? "Rosenex"}{r.notes ? ` · ${r.notes}` : ""}</p>
                 {r.confirmation_source && <p className="mt-1 text-[13px] text-mut">{r.confirmation_source}</p>}

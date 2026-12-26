@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { STAFF, requireRole } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
+import SignaturePad from "@/components/SignaturePad";
+import { signTailgate } from "./actions";
 
 export default async function CrewSafety() {
   const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
-  const [{ data: talks }, { data: training }, { data: inspections }] = await Promise.all([
+  const [{ data: talks }, { data: training }, { data: inspections }, { data: signed }] = await Promise.all([
     supabase.from("toolbox_talks").select("id,topic,talk_date,project_id").order("talk_date", { ascending: false }).limit(20),
     supabase.from("safety_training_records").select("id,course,completed_on,expires_on").eq("employee_id", profile.id).order("completed_on", { ascending: false }),
     supabase.from("safety_inspections").select("id,inspection_type,inspection_date,result").order("inspection_date", { ascending: false }).limit(10),
+    supabase.from("toolbox_signatures").select("talk_id").eq("user_id", profile.id),
   ]);
+  const signedIds = new Set((signed ?? []).map((r) => r.talk_id as string));
   return (
     <div>
       <Link href="/crew" className="text-sm font-semibold text-bronze-deep">← My work</Link>
@@ -17,7 +21,19 @@ export default async function CrewSafety() {
       <section className="card mt-6">
         <h2 className="h-sec">Tailgate meetings</h2>
         <ul className="mt-3 divide-y divide-line">{(talks ?? []).map((t) => (
-          <li key={t.id} className="py-2"><b>{t.topic}</b><span className="block text-[13px] text-mut">{fmtDate(t.talk_date)}</span></li>
+          <li key={t.id} className="py-3">
+            <b>{t.topic}</b>
+            <span className="block text-[13px] text-mut">{fmtDate(t.talk_date)}</span>
+            {signedIds.has(t.id) ? (
+              <p className="mt-2 text-[13px] font-semibold text-ok">Attendance signed</p>
+            ) : (
+              <form action={signTailgate} className="mt-3 max-w-md">
+                <input type="hidden" name="talk_id" value={t.id} />
+                <SignaturePad />
+                <button className="btn mt-3">Sign attendance</button>
+              </form>
+            )}
+          </li>
         ))}{!talks?.length && <li className="py-2 text-mut">No tailgate meetings on file for your jobs.</li>}</ul>
       </section>
       <section className="card mt-6">

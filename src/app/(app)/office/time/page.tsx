@@ -3,7 +3,7 @@ import { isAdmin, OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { addPunch, adminEditEntry, decideCorrection, excludePunch, restorePunchHours } from "../actions";
-import { loadExcludedPunchIds } from "@/lib/directory";
+import { loadDirectory, loadExcludedPunchIds } from "@/lib/directory";
 import Flash from "@/components/Flash";
 import HoursDownload from "@/components/HoursDownload";
 
@@ -16,7 +16,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
   const we = new Date(ws.getTime() + 7 * 864e5);
   const [{ data: entries }, { data: people }, { data: jobs }, { data: corrections }] = await Promise.all([
     supabase.from("time_entries").select("*").gte("clock_in", ws.toISOString()).lt("clock_in", we.toISOString()).order("clock_in"),
-    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.rpc("clock_jobs"),
     supabase.from("time_corrections").select("id, user_id, kind, reason, status, created_at, requested_break_minutes").eq("status", "Pending").order("created_at"),
   ]);
@@ -117,7 +117,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
             </form>
           )}
           {canEdit && e.excluded_from_hours && (
-            <form action={restorePunchHours} className="md:col-span-7 flex flex-wrap items-end gap-2">
+            <form action={restorePunchHours} className="col-span-full flex flex-wrap items-end gap-2">
               <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
               <label className="label flex-1">Restore to hours<input name="reason" className="input" placeholder="Reason" /></label>
               <button className="btn">Restore</button>

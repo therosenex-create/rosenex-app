@@ -14,11 +14,9 @@
 -- because the date is current, not because the stored status says so.
 --
 -- This file updates only registration 2000011009.
--- It does not change registration 2000005933. The app currently stores
--- an expiry of 2025-06-30 for that older sole-proprietorship record.
--- Official DIR shows 2000005933 as Registration Expired for
--- 2025-07-01 through 2026-06-30. That discrepancy is left as a
--- proposed staging decision and is not rewritten here.
+-- Registration 2000005933 is corrected by the separate staging script
+-- dir_2000005933_expiry_staging_only.sql, after the owner decision of
+-- 26 December 2026, 12:41 AM PT.
 -- =====================================================================
 
 update public.dir_registrations
@@ -36,7 +34,4 @@ update public.dir_registrations
        updated_at = now()
  where registration_no = '2000011009';
 
--- Proposed staging decision, not applied by this file:
---   Registration 2000005933: app expiry 2025-06-30 vs DIR expiry 2026-06-30
---   (period 2025-07-01 through 2026-06-30, Registration Expired).
---   Leave the stored date unchanged until the CEO confirms the correction.
+-- 2000005933 is not updated by this file.

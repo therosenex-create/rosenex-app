@@ -20,6 +20,9 @@ export async function GET(request: Request) {
   }
   const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const aal2 = assurance.data?.currentLevel === "aal2";
+  if (isOffice(profile.role) && employee !== profile.id && !aal2) {
+    return NextResponse.json({ error: "Two-factor sign-in required" }, { status: 403 });
+  }
   const payroll = ["finance", "executive", "admin"].includes(profile.role);
   const includeQboIds = payroll && aal2;
   const input = await loadReportInput(supabase, {

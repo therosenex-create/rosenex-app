@@ -40,7 +40,7 @@ const liveBalanceSheet = {
 };
 
 test("QBO A/R aging snapshot reads detail.summary.totalOverdue", () => {
-  assert.deepEqual(parseArAging(arAging), { total: 94869.37, overdueInvoiceCount: 4 });
+  assert.deepEqual(parseArAging(arAging), { total: 94869.37, overdueInvoiceCount: 4, overdueCustomerCount: null, totalOverdue: 94869.37 });
   assert.equal(receivablesFromReports(arAging, balanceSheet).value, 94869.37);
   assert.equal(receivablesFromReports(arAging, balanceSheet).source, "ar");
 });
@@ -98,6 +98,13 @@ test("latest financial report prefers a newer as_of over a newer created_at", ()
     { report_type: "Balance Sheet", as_of: "2025-12-31", period_end: "2025-12-31", created_at: "2026-12-20T18:00:01Z" },
     { report_type: "Balance Sheet", as_of: "2026-12-20", period_end: "2026-12-20", created_at: "2026-12-20T18:00:00Z" },
   ], "Balance Sheet")?.as_of, "2026-12-20");
+});
+
+test("A/R overdue label uses the snapshot customer count, including zero", () => {
+  const live = { detail: { summary: { totalReceivables: 94869.37, totalOverdue: -2000, overdueCustomerCount: 0, overdueInvoiceCount: 4 } } };
+  assert.equal(parseArAging(live).total, 94869.37);
+  assert.equal(receivablesFromReports(live, balanceSheet).overdueInvoiceCount, 0);
+  assert.equal(receivablesFromReports(live, balanceSheet).totalOverdue, -2000);
 });
 
 test("working capital reads the verified QuickBooks summary path", () => {

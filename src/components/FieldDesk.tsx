@@ -15,21 +15,27 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount }: {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const week = weekStart(0).toISOString();
   const monday = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(weekStart(0));
-  const [schedules, reports, photos, corrections, batches, weekEntries, weekSheets] = await Promise.all([
+  const [schedules, reports, photos, corrections, batches, weekEntries, weekSheets, todayPunches] = await Promise.all([
     supabase.from("schedules").select("id, user_id, project_id, work_date, start_time, report_time").eq("work_date", today).not("published_at", "is", null),
     supabase.from("daily_reports").select("id, project_id, author_id, report_date, status, work_performed").eq("report_date", today),
     supabase.from("project_files").select("id, project_id, name, created_at, uploaded_by, daily_report_id").eq("category", "Photo").order("created_at", { ascending: false }).limit(8),
     supabase.from("time_corrections").select("id, user_id, kind, status, created_at").eq("status", "Pending").order("created_at", { ascending: false }).limit(12),
     supabase.from("payroll_import_batches").select("id, doc_type, status, pay_date").in("status", ["Review", "Finance approved"]).limit(8),
-    supabase.from("time_entries").select("user_id").is("voided_at", null).gte("clock_in", week),
+    supabase.from("time_entries_effective").select("user_id").gte("clock_in", week),
     supabase.from("timesheets").select("user_id, status").eq("week_start", monday),
+    supabase.from("time_entries_effective").select("user_id, clock_in").gte("clock_in", `${today}T00:00:00-08:00`),
   ]);
   const name = (id: string | null) => { const p = people.find((x) => x.id === id); return p?.full_name || p?.email || "Someone"; };
   const jobName = (id: string | null) => jobs.find((j) => j.id === id)?.name ?? "Job";
   const shifts = schedules.error ? [] : (schedules.data ?? []);
   const filed = reports.error ? [] : (reports.data ?? []);
   const filedKey = new Set(filed.map((r) => `${r.author_id}:${r.project_id}`));
-  const missingReports = shifts.filter((s) => s.project_id && !filedKey.has(`${s.user_id}:${s.project_id}`));
+  const punchedToday = new Set((todayPunches.data ?? []).map((e) => e.user_id as string));
+  const nowHm = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const missingReports = shifts.filter((s) => {
+    const due = String(s.report_time || s.start_time || "23:59").slice(0, 5);
+    return s.project_id && punchedToday.has(s.user_id) && nowHm >= due && !filedKey.has(`${s.user_id}:${s.project_id}`);
+  });
   const lateTasks = tasks.filter((t) => t.due_date && t.due_date < today && t.status !== "Done");
   const submitted = new Set((weekSheets.data ?? []).filter((t) => t.status !== "Draft" && t.status !== "Rejected").map((t) => t.user_id));
   const missingSheets = [...new Set((weekEntries.data ?? []).map((e) => e.user_id))].filter((id) => !submitted.has(id));

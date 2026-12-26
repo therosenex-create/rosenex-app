@@ -1,6 +1,7 @@
 import { STAFF, requireRole } from "@/lib/auth";
 import { fmtDateTime, fmtTime, fmtDate } from "@/lib/format";
 import { serverNow, dayKey, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
+import { loadExcludedPunchIds, markExcluded } from "@/lib/directory";
 import Link from "next/link";
 import type { Task } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
@@ -21,8 +22,9 @@ export default async function Crew() {
   ]);
   const tasks = (myTasks ?? []) as Task[];
   const projects = myMemberships ?? [];
-  const list = (entries ?? []) as Entry[];
-  const shift = list.find((e) => !e.clock_out) ?? null;
+  const excluded = await loadExcludedPunchIds(supabase);
+  const list = markExcluded((entries ?? []) as Entry[], excluded);
+  const shift = list.find((e) => !e.clock_out && !e.excluded_from_hours) ?? null;
   const now = serverNow();
   const days = weekDays(ws);
   const byDay = Object.fromEntries(days.map((d) => [d, 0]));

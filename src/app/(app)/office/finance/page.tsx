@@ -10,14 +10,16 @@ const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replac
 
 export default async function FinanceOverview() {
   const { supabase } = await requireRole(FINANCE);
+  const moneyRows = await supabase.rpc("job_contract_list");
+  const moneyById = new Map(((moneyRows.data ?? []) as { id: string; contract_value: number | null; budget: number | null }[]).map((r) => [r.id, r]));
   const [{ data: jobs }, { data: apps }, { data: cos }, { data: costs }, { data: lines }] = await Promise.all([
-    supabase.from("jobs").select("*").order("name"),
+    supabase.from("jobs").select("id,name,job_no,client,location,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").order("name"),
     supabase.from("pay_apps").select("*").order("submitted_at", { ascending: true }),
     supabase.from("change_orders").select("*"),
     supabase.from("job_costs").select("project_id,amount,category"),
     supabase.from("pay_app_lines").select("pay_app_id,this_period,stored_materials"),
   ]);
-  const projects = (jobs ?? []) as Project[];
+  const projects = ((jobs ?? []) as Project[]).map((p) => ({ ...p, contract_value: moneyById.get(p.id)?.contract_value ?? null, budget: moneyById.get(p.id)?.budget ?? null }));
   const appList = (apps ?? []) as PayApp[];
   const coList = (cos ?? []) as ChangeOrder[];
   const costList = (costs ?? []) as Pick<JobCost, "project_id" | "amount" | "category">[];

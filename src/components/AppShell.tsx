@@ -2,7 +2,7 @@ import ShellFrame, { type NavSection, type NoteItem, type PendingItem, type Sear
 import { ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 
 function officeSections(role: Role): NavSection[] {
-  const finance = role === "admin" || role === "executive" || role === "finance";
+  const finance = role === "admin";
   const adminish = role === "admin" || role === "executive";
   const sections: NavSection[] = [
     { id: "overview", label: "Executive Overview", href: "/dashboard", icon: "overview", links: [] },
@@ -162,7 +162,7 @@ export default function AppShell({
         ? EMPLOYEE
         : officeSections(profile.role);
   const roleLabel = profile.role === "customer" ? "Customer portal" : ROLE_LABEL[profile.role];
-  const finance = profile.role === "admin" || profile.role === "executive" || profile.role === "finance";
+  const finance = profile.role === "admin";
   const actions = office
     ? [
         ...(profile.role === "finance" ? [] : [{ href: "/office/inquiries/new", label: "New inquiry" }]),

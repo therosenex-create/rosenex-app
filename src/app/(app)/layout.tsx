@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { FINANCE, OFFICE, getSession, homeFor, isAssignableStaff } from "@/lib/auth";
 import type { SearchHit } from "@/components/ShellFrame";
+import { loadDirectory } from "@/lib/directory";
 
 async function requestPath() {
   const h = await headers();
@@ -52,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     profile.role === "finance"
       ? Promise.resolve({ data: [] as { id: string; organization: string | null; first_name: string; last_name: string; status: string }[] })
       : supabase.from("leads").select("id,organization,first_name,last_name,status").order("created_at", { ascending: false }).limit(200),
-    supabase.rpc("staff_directory").then((r) => ({ data: (r.data ?? []).slice(0, 200) })),
+    loadDirectory(supabase).then((data) => ({ data: data.slice(0, 200) })),
     supabase.from("time_corrections").select("id", { count: "exact", head: true }).eq("status", "Pending"),
     finance
       ? supabase.from("payroll_import_batches").select("id", { count: "exact", head: true }).eq("status", "Review")

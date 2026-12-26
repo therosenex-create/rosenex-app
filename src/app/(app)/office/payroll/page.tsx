@@ -16,7 +16,7 @@ type Doc = {
 
 export default async function Payroll({ searchParams }: PageProps<"/office/payroll">) {
   const sp = await searchParams;
-  const { supabase, profile } = await requireRole(["finance", "executive", "admin"]);
+  const { supabase, profile } = await requireRole(["admin"]);
   const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const aal2 = assurance.data?.currentLevel === "aal2";
   if (!aal2) {

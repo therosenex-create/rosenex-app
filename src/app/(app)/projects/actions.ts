@@ -1,26 +1,26 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { OFFICE, STAFF, requireRole } from "@/lib/auth";
+import { FINANCE, OFFICE, STAFF, requireRole } from "@/lib/auth";
 import { PROJECT_STATUSES, MEMBER_ROLES, TASK_STATUSES } from "@/lib/projects";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const money = (v: string) => { const n = Number(v.replace(/[$,\s]/g, "")); return v && Number.isFinite(n) ? n : null; };
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"];
 
-function projectFields(form: FormData) {
+function projectFields(form: FormData, books: boolean) {
   return {
     name: s(form, "name"), job_no: s(form, "job_no") || null, client: s(form, "client") || null, location: s(form, "location") || null,
     description: s(form, "description") || null, status: PROJECT_STATUSES.includes(s(form, "status")) ? s(form, "status") : "Active",
     pm_id: s(form, "pm_id") || null, super_id: s(form, "super_id") || null,
-    contract_value: money(s(form, "contract_value")), budget: money(s(form, "budget")),
+    ...(books ? { contract_value: money(s(form, "contract_value")), budget: money(s(form, "budget")) } : {}),
     start_date: s(form, "start_date") || null, end_date: s(form, "end_date") || null, prevailing_wage: form.get("prevailing_wage") === "on",
   };
 }
 
 export async function createProject(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
-  const row = projectFields(form);
+  const { supabase, profile } = await requireRole(OFFICE);
+  const row = projectFields(form, FINANCE.includes(profile.role));
   if (!row.name) throw new Error("Project name is required.");
   const { data, error } = await supabase.from("jobs").insert(row).select("id").single();
   if (error) throw new Error(error.message);
@@ -28,9 +28,9 @@ export async function createProject(form: FormData) {
 }
 
 export async function saveProject(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
   const id = s(form, "id");
-  const row = projectFields(form);
+  const row = projectFields(form, FINANCE.includes(profile.role));
   if (!row.name) throw new Error("Project name is required.");
   const { error } = await supabase.from("jobs").update(row).eq("id", id);
   if (error) throw new Error(error.message);

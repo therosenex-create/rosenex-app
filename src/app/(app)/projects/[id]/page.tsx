@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isAdmin, isOffice, isAssignableStaff, requireRole, ROLE_LABEL, STAFF, type Role } from "@/lib/auth";
+import { FINANCE, isAdmin, isOffice, isAssignableStaff, requireRole, ROLE_LABEL, STAFF, type Role } from "@/lib/auth";
+import { loadDirectory } from "@/lib/directory";
 import CatalogFileLink from "@/components/CatalogFileLink";
 import { catalogKindFromPath, isStoredObjectPath } from "@/lib/driveLinks";
 import { fmtDate, fmtDateTime, money } from "@/lib/format";
@@ -17,16 +18,18 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as string) : "overview";
   const { supabase, profile } = await requireRole(STAFF);
-  const { data } = await supabase.from("jobs").select("*").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("jobs").select("id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").eq("id", id).maybeSingle();
   if (!data) notFound();
-  const p = data as Project;
+  const contract = FINANCE.includes(profile.role) ? await supabase.rpc("job_contract_fields", { pid: id }) : { data: null };
+  const moneyRow = Array.isArray(contract.data) ? contract.data[0] : contract.data;
+  const p = { ...(data as Project), contract_value: moneyRow?.contract_value ?? null, budget: moneyRow?.budget ?? null };
   const [{ data: members }, { data: staff }, { data: tasks }, { data: reports }, { data: files }, { data: time }] = await Promise.all([
     supabase.from("project_members").select("*").eq("project_id", id),
-    supabase.rpc("staff_directory"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("tasks").select("*").eq("project_id", id).order("status").order("due_date", { ascending: true, nullsFirst: false }),
     supabase.from("daily_reports").select("*").eq("project_id", id).order("report_date", { ascending: false }).limit(60),
     supabase.from("project_files").select("*").eq("project_id", id).order("created_at", { ascending: false }),
-    isOffice(profile.role) ? supabase.from("time_entries").select("*").is("voided_at", null).eq("job_id", id) : Promise.resolve({ data: [] }),
+    isOffice(profile.role) ? supabase.from("time_entries_effective").select("*").eq("job_id", id) : Promise.resolve({ data: [] }),
   ]);
   const staffRows = (staff ?? []) as { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null }[];
   const assignable = staffRows.filter(isAssignableStaff);
@@ -46,7 +49,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   return (
     <div>
       {office ? <Link href="/office/projects" className="text-sm font-semibold text-bronze-deep">← Projects</Link> : <Link href="/crew" className="text-sm font-semibold text-bronze-deep">← My work</Link>}
-      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{["admin", "executive", "finance"].includes(profile.role) && <Link href={`/projects/${p.id}/finance`} className="btn-ink ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{profile.role === "admin" && <Link href={`/projects/${p.id}/finance`} className="btn-ink ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
       <p className="text-mut">{[p.job_no, p.client, p.location].filter(Boolean).join(" · ") || "No details yet"}</p>
       <nav className="mt-5 flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map(([k, label]) => (
@@ -63,7 +66,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <div><div className="label">Superintendent</div>{name(p.super_id)}</div>
               <div><div className="label">Schedule</div>{fmtDate(p.start_date)} – {fmtDate(p.end_date)}</div>
               {office && <div><div className="label">Labor hours logged</div>{laborHours.toFixed(1)} h</div>}
-              {["admin", "executive", "finance"].includes(profile.role) && <>
+              {profile.role === "admin" && <>
                 <div><div className="label">Contract value</div>{p.contract_value != null ? money(Number(p.contract_value), 0) : "Not entered"}</div>
                 <div><div className="label">Cost budget</div>{p.budget != null ? money(Number(p.budget), 0) : "Not entered"}</div>
               </>}
@@ -89,7 +92,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <label className="label">Project manager<select name="pm_id" defaultValue={p.pm_id ?? ""} className="input"><option value="">—</option>{assignable.filter((x) => x.role !== "employee").map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
               <label className="label">Superintendent / foreman<select name="super_id" defaultValue={p.super_id ?? ""} className="input"><option value="">—</option>{assignable.map((x) => <option key={x.id} value={x.id}>{x.full_name || x.email}</option>)}</select></label>
               <div className="grid grid-cols-2 gap-3">
-                {["admin", "executive", "finance"].includes(profile.role) && <>
+                {profile.role === "admin" && <>
                 <label className="label">Contract ($)<input name="contract_value" defaultValue={p.contract_value ?? ""} inputMode="decimal" className="input" /></label>
                 <label className="label">Budget ($)<input name="budget" defaultValue={p.budget ?? ""} inputMode="decimal" className="input" /></label>
                 </>}

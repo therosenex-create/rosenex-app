@@ -2,13 +2,14 @@ import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import Flash from "@/components/Flash";
 import { publishShift } from "../actions";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function SchedulePage({ searchParams }: PageProps<"/office/schedule">) {
   const sp = await searchParams;
   const { supabase } = await requireRole(OFFICE);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const [{ data: people }, { data: jobs }, { data: rows, error }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, active, access_state, employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("jobs").select("id, name").eq("active", true).order("name"),
     supabase.from("schedules").select("id, user_id, project_id, work_date, start_time, end_time, published_at, notes").gte("work_date", today).order("work_date").limit(40),
   ]);

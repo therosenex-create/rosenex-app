@@ -38,7 +38,7 @@ function numAt(root: unknown, path: string[]): number | null {
   return moneyNum(cur);
 }
 
-export type ArAging = { total: number | null; overdueInvoiceCount: number | null };
+export type ArAging = { total: number | null; overdueInvoiceCount: number | null; overdueCustomerCount: number | null; totalOverdue: number | null };
 export type ApAging = { total: number | null; overdueCount: number | null };
 export type ProfitAndLoss = { netIncome: number | null };
 export type BalanceSheet = {
@@ -53,9 +53,13 @@ export type BalanceSheet = {
 
 /** Live QBO A/R aging snapshot: snapshot.detail.summary.totalOverdue */
 export function parseArAging(snapshot: unknown): ArAging {
+  const totalReceivables = numAt(snapshot, ["detail", "summary", "totalReceivables"]);
+  const totalOverdue = numAt(snapshot, ["detail", "summary", "totalOverdue"]);
   return {
-    total: numAt(snapshot, ["detail", "summary", "totalOverdue"]),
+    total: totalReceivables ?? totalOverdue,
     overdueInvoiceCount: numAt(snapshot, ["detail", "summary", "overdueInvoiceCount"]),
+    overdueCustomerCount: numAt(snapshot, ["detail", "summary", "overdueCustomerCount"]),
+    totalOverdue,
   };
 }
 
@@ -88,9 +92,9 @@ export function parseBalanceSheet(snapshot: unknown): BalanceSheet {
 
 export function receivablesFromReports(arSnapshot: unknown, balanceSheetSnapshot: unknown) {
   const ar = parseArAging(arSnapshot);
-  if (ar.total != null) return { value: ar.total, source: "ar" as const, overdueInvoiceCount: ar.overdueInvoiceCount };
+  if (ar.total != null) return { value: ar.total, source: "ar" as const, overdueInvoiceCount: ar.overdueCustomerCount ?? ar.overdueInvoiceCount, totalOverdue: ar.totalOverdue };
   const bs = parseBalanceSheet(balanceSheetSnapshot);
-  if (bs.accountsReceivable != null) return { value: bs.accountsReceivable, source: "balance-sheet" as const, overdueInvoiceCount: null };
+  if (bs.accountsReceivable != null) return { value: bs.accountsReceivable, source: "balance-sheet" as const, overdueInvoiceCount: null, totalOverdue: null };
   return { value: null, source: null, overdueInvoiceCount: null };
 }
 

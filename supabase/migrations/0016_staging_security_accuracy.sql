@@ -16,9 +16,11 @@
 -- =====================================================================
 
 -- ---------- Helpers ----------
+-- Full books are the administrator/CEO with two-factor. Finance and executive
+-- keep non-financial office work. A later decision can widen this.
 create or replace function public.is_confidential_officer() returns boolean
 language sql stable security definer set search_path = public as $$
-  select (public.is_admin() or public.has_role(array['finance'])) and public.is_aal2()
+  select public.has_role(array['admin']) and public.is_aal2()
 $$;
 
 create or replace function public.can_see_all_projects() returns boolean
@@ -27,8 +29,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.is_confidential_doc_category(cat text) returns boolean
-language sql stable immutable set search_path = public as $$
-  select cat in ('Insurance', 'Bond', 'DIR / prevailing wage', 'Tax / W-9')
+language sql immutable set search_path = public as $$
+  select cat in ('Insurance', 'Bond', 'DIR / prevailing wage', 'Tax / W-9', 'Policy', 'Other')
 $$;
 
 -- Supervisors see assigned projects only. Finance and administrators see all.
@@ -87,11 +89,13 @@ create policy "office or team read" on public.jobs for select
   using (public.can_see_project(id));
 
 drop policy if exists "office write" on public.jobs;
+drop policy if exists "books or assigned manager write" on public.jobs;
 create policy "books or assigned manager write" on public.jobs for all
   using (public.can_see_all_projects() or public.can_manage_project(id))
   with check (public.can_see_all_projects() or public.can_manage_project(id) or public.is_admin());
 
 drop policy if exists "office all" on public.sov_items;
+drop policy if exists "finance sov" on public.sov_items;
 create policy "finance sov" on public.sov_items for all
   using (public.is_confidential_officer())
   with check (public.is_confidential_officer());
@@ -100,6 +104,10 @@ drop policy if exists "office read" on public.change_orders;
 drop policy if exists "office draft write" on public.change_orders;
 drop policy if exists "office draft update" on public.change_orders;
 drop policy if exists "office draft delete" on public.change_orders;
+drop policy if exists "finance change orders read" on public.change_orders;
+drop policy if exists "finance change orders write" on public.change_orders;
+drop policy if exists "finance change orders update" on public.change_orders;
+drop policy if exists "finance change orders delete" on public.change_orders;
 create policy "finance change orders read" on public.change_orders for select
   using (public.is_confidential_officer());
 create policy "finance change orders write" on public.change_orders for insert
@@ -114,6 +122,10 @@ drop policy if exists "office read" on public.pay_apps;
 drop policy if exists "office create" on public.pay_apps;
 drop policy if exists "office draft edit" on public.pay_apps;
 drop policy if exists "office draft delete" on public.pay_apps;
+drop policy if exists "finance pay apps read" on public.pay_apps;
+drop policy if exists "finance pay apps create" on public.pay_apps;
+drop policy if exists "finance pay apps edit" on public.pay_apps;
+drop policy if exists "finance pay apps delete" on public.pay_apps;
 create policy "finance pay apps read" on public.pay_apps for select
   using (public.is_confidential_officer());
 create policy "finance pay apps create" on public.pay_apps for insert
@@ -126,6 +138,8 @@ create policy "finance pay apps delete" on public.pay_apps for delete
 
 drop policy if exists "office read" on public.pay_app_lines;
 drop policy if exists "office draft write" on public.pay_app_lines;
+drop policy if exists "finance pay app lines read" on public.pay_app_lines;
+drop policy if exists "finance pay app lines write" on public.pay_app_lines;
 create policy "finance pay app lines read" on public.pay_app_lines for select
   using (public.is_confidential_officer());
 create policy "finance pay app lines write" on public.pay_app_lines for all
@@ -135,20 +149,38 @@ create policy "finance pay app lines write" on public.pay_app_lines for all
     select 1 from public.pay_apps a where a.id = pay_app_id and a.status = 'Draft'));
 
 -- ---------- Company documents and storage ----------
+alter table public.company_documents add column if not exists project_id uuid references public.jobs on delete set null;
+
 drop policy if exists "office, holder, or published crew docs" on public.company_documents;
+drop policy if exists "scoped company documents" on public.company_documents;
 create policy "scoped company documents" on public.company_documents for select using (
-  (public.is_confidential_officer())
+  public.is_confidential_officer()
   or (holder_id = auth.uid() and public.my_access() in ('staff', 'former'))
   or (crew_visible and holder_id is null and public.is_staff()
-      and category in ('Policy', 'Handbook', 'Safety', 'Other'))
-  or (public.has_role(array['project_manager']) and not public.is_confidential_doc_category(category)
-      and category in ('License', 'Certification', 'Safety', 'Policy', 'Handbook', 'Other'))
+      and not public.is_confidential_doc_category(category))
+  or (public.has_role(array['project_manager']) and project_id is not null
+      and public.can_see_project(project_id)
+      and not public.is_confidential_doc_category(category))
 );
 
 drop policy if exists "office write" on public.company_documents;
-create policy "confidential officers write company documents" on public.company_documents for all
-  using (public.is_confidential_officer() or (public.is_office() and not public.is_confidential_doc_category(category)))
-  with check (public.is_confidential_officer() or (public.is_office() and not public.is_confidential_doc_category(category)));
+drop policy if exists "confidential officers write company documents" on public.company_documents;
+drop policy if exists "ceo writes company documents" on public.company_documents;
+drop policy if exists "ceo updates company documents" on public.company_documents;
+drop policy if exists "ceo deletes company documents" on public.company_documents;
+create policy "ceo writes company documents" on public.company_documents for insert
+  with check (public.is_confidential_officer());
+create policy "ceo updates company documents" on public.company_documents for update
+  using (public.is_confidential_officer()) with check (public.is_confidential_officer());
+create policy "ceo deletes company documents" on public.company_documents for delete
+  using (public.is_confidential_officer());
+
+drop policy if exists "company docs upload" on storage.objects;
+drop policy if exists "company docs delete" on storage.objects;
+create policy "company docs upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'company-docs' and public.is_confidential_officer());
+create policy "company docs delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'company-docs' and public.is_confidential_officer());
 
 drop policy if exists "company docs read" on storage.objects;
 create policy "company docs read" on storage.objects for select to authenticated using (
@@ -159,9 +191,10 @@ create policy "company docs read" on storage.objects for select to authenticated
         public.is_confidential_officer()
         or (d.holder_id = auth.uid() and public.my_access() in ('staff', 'former'))
         or (d.crew_visible and d.holder_id is null and public.is_staff()
-            and d.category in ('Policy', 'Handbook', 'Safety', 'Other'))
-        or (public.has_role(array['project_manager']) and not public.is_confidential_doc_category(d.category)
-            and d.category in ('License', 'Certification', 'Safety', 'Policy', 'Handbook', 'Other'))
+            and not public.is_confidential_doc_category(d.category))
+        or (public.has_role(array['project_manager']) and d.project_id is not null
+            and public.can_see_project(d.project_id)
+            and not public.is_confidential_doc_category(d.category))
       )
   )
 );
@@ -519,21 +552,125 @@ create policy "same as parent document" on public.company_document_versions for 
 );
 drop policy if exists "office writes versions" on public.company_document_versions;
 create policy "office writes versions" on public.company_document_versions for insert
-  with check (public.is_office());
+  with check (public.is_confidential_officer());
 grant select, insert on public.company_document_versions to authenticated;
 
 -- ---------- Employee safety reads for own training ----------
 drop policy if exists "office safety" on public.safety_training_records;
+drop policy if exists "office or own training" on public.safety_training_records;
+drop policy if exists "office writes training" on public.safety_training_records;
 create policy "office or own training" on public.safety_training_records for select
-  using (public.is_office() or employee_id = auth.uid());
-create policy "office writes training" on public.safety_training_records for all
-  using (public.is_office()) with check (public.is_office());
+  using (
+    public.is_admin()
+    or employee_id = auth.uid()
+    or (public.has_role(array['project_manager']) and exists (
+      select 1 from public.jobs j
+      where auth.uid() in (j.pm_id, j.super_id)
+        and (j.pm_id = employee_id or j.super_id = employee_id
+          or exists (select 1 from public.project_members m where m.project_id = j.id and m.user_id = employee_id))
+    ))
+  );
+create policy "office writes training" on public.safety_training_records for insert
+  with check (public.is_admin());
+drop policy if exists "office updates training" on public.safety_training_records;
+create policy "office updates training" on public.safety_training_records for update
+  using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists "office safety" on public.safety_inspections;
+drop policy if exists "office or assigned inspection" on public.safety_inspections;
+drop policy if exists "office writes inspections" on public.safety_inspections;
 create policy "office or assigned inspection" on public.safety_inspections for select
-  using (public.is_office() or (project_id is not null and public.crew_on_job(project_id)));
-create policy "office writes inspections" on public.safety_inspections for all
-  using (public.is_office()) with check (public.is_office());
+  using (
+    public.is_admin()
+    or (project_id is not null and public.can_see_project(project_id))
+    or (project_id is not null and public.crew_on_job(project_id))
+  );
+create policy "office writes inspections" on public.safety_inspections for insert
+  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+drop policy if exists "office updates inspections" on public.safety_inspections;
+create policy "office updates inspections" on public.safety_inspections for update
+  using (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)))
+  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+
+drop policy if exists "office all" on public.job_costs;
+drop policy if exists "finance job costs" on public.job_costs;
+create policy "finance job costs" on public.job_costs for all
+  using (public.is_confidential_officer()) with check (public.is_confidential_officer());
+
+drop policy if exists "office safety" on public.safety_incidents;
+drop policy if exists "office or assigned incident" on public.safety_incidents;
+create policy "office or assigned incident" on public.safety_incidents for select
+  using (
+    public.is_admin()
+    or employee_id = auth.uid()
+    or (project_id is not null and public.can_see_project(project_id))
+  );
+drop policy if exists "office writes incidents" on public.safety_incidents;
+create policy "office writes incidents" on public.safety_incidents for insert
+  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+drop policy if exists "office updates incidents" on public.safety_incidents;
+create policy "office updates incidents" on public.safety_incidents for update
+  using (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)))
+  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+
+drop policy if exists "office safety" on public.safety_form_archives;
+drop policy if exists "office or assigned archive" on public.safety_form_archives;
+create policy "office or assigned archive" on public.safety_form_archives for select
+  using (
+    public.is_admin()
+    or (project_id is not null and public.can_see_project(project_id))
+  );
+drop policy if exists "office writes archives" on public.safety_form_archives;
+create policy "office writes archives" on public.safety_form_archives for insert
+  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+drop policy if exists "office updates archives" on public.safety_form_archives;
+create policy "office updates archives" on public.safety_form_archives for update
+  using (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)))
+  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+
+-- An excluded open punch stays on the original row, but it must not block a
+-- later real clock-in or count as the current open shift.
+drop index if exists public.one_open_shift;
+create or replace function public.guard_one_open_shift() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.clock_out is null and new.voided_at is null and exists (
+    select 1 from public.time_entries t
+    where t.user_id = new.user_id
+      and t.clock_out is null
+      and t.voided_at is null
+      and t.id is distinct from new.id
+      and not public.punch_excluded(t.id)
+  ) then
+    raise exception 'Already clocked in' using errcode = '23505';
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_one_open_shift on public.time_entries;
+create trigger guard_one_open_shift
+  before insert or update on public.time_entries
+  for each row execute function public.guard_one_open_shift();
+
+-- Table-level SELECT still exposes every column, so drop it and grant the
+-- operational columns only. Contract value and budget stay on the CEO RPCs.
+revoke select on public.jobs from authenticated, anon;
+grant select (
+  id, name, location, active, bid_id, created_at, job_no, client, description,
+  status, pm_id, super_id, start_date, end_date, prevailing_wage, updated_at
+) on public.jobs to authenticated;
+create or replace function public.job_contract_fields(pid uuid)
+returns table (contract_value numeric, budget numeric)
+language sql stable security definer set search_path = public as $$
+  select j.contract_value, j.budget from public.jobs j
+  where j.id = pid and public.is_confidential_officer()
+$$;
+create or replace function public.job_contract_list()
+returns table (id uuid, contract_value numeric, budget numeric)
+language sql stable security definer set search_path = public as $$
+  select j.id, j.contract_value, j.budget from public.jobs j
+  where public.is_confidential_officer()
+$$;
+grant execute on function public.job_contract_fields(uuid), public.job_contract_list() to authenticated;
 
 -- ---------- Expiry reminders include DIR registrations ----------
 create or replace function public.send_expiry_reminders() returns integer

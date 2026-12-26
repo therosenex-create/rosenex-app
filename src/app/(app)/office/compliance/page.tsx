@@ -6,13 +6,15 @@ import { Kpi, KpiRow } from "@/components/ui";
 import DocForm from "./DocForm";
 import { deleteDoc, reviewEmployeeDocument, runReminders } from "./actions";
 import type { EmployeeDoc } from "@/lib/employeeDocs";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function Compliance({ searchParams }: PageProps<"/office/compliance">) {
   const sp = await searchParams;
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  const canWrite = profile.role === "admin";
   const [{ data }, { data: people }, uploaded] = await Promise.all([
     supabase.from("company_documents").select("*").order("expires_on", { ascending: true, nullsFirst: false }),
-    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("employee_documents").select("id, owner_id, category, name, issuer, document_number, issued_on, expires_on, storage_path, file_name, status, replaces_id, review_note, created_at").order("created_at", { ascending: false }),
   ]);
   const docs = (data ?? []) as CompanyDoc[];
@@ -26,7 +28,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
   const url = (p: string | null) => (p ? signed.data?.find((x) => x.path === p)?.signedUrl ?? null : null);
   const personalUrl = (p: string) => personalSigned.data?.find((x) => x.path === p)?.signedUrl ?? null;
   const person = (id: string | null) => { if (!id) return "Company"; const p = people?.find((x) => x.id === id); return p?.full_name || p?.email || "Former staff"; };
-  const list = people?.filter(isAssignableStaff).map((p) => ({ id: p.id, label: p.full_name || p.email })) ?? [];
+  const list = people?.filter(isAssignableStaff).map((p) => ({ id: p.id, label: p.full_name || p.email || "Staff" })) ?? [];
   const left = docs.map((d) => daysLeft(d.expires_on));
   const expired = left.filter((d) => d != null && d < 0).length;
   const soon = left.filter((d) => d != null && d >= 0 && d <= 30).length;
@@ -85,10 +87,10 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
           {!personal.length && !uploaded.error && <p className="text-mut">No employee uploads yet.</p>}
         </div>
       </section>
-      <details className="card mt-6" open={!docs.length}>
+      {canWrite && <details className="card mt-6" open={!docs.length}>
         <summary className="cursor-pointer font-semibold text-ink">Add a document</summary>
         <div className="mt-4"><DocForm people={list} /></div>
-      </details>
+      </details>}
       <div className="mt-6 space-y-3">{docs.map((d, i) => { const e = expiryLabel(left[i]); return (
         <details key={d.id} className="card">
           <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3">
@@ -99,8 +101,8 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
             {url(d.path) ? <a href={url(d.path)!} target="_blank" rel="noreferrer" className="font-semibold text-bronze-deep underline">Open {d.file_name}</a> : <span className="text-mut">No file attached</span>}
             {d.issuer && <span>Issuer: {d.issuer}</span>}{d.issued_on && <span>Issued {fmtDate(d.issued_on)}</span>}
           </div>
-          <div className="mt-4"><DocForm people={list} doc={d} /></div>
-          <form action={deleteDoc} className="mt-3 flex items-center gap-2"><input type="hidden" name="id" value={d.id} /><label className="text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button className="btn min-h-9">Delete document</button></form>
+          {canWrite && <div className="mt-4"><DocForm people={list} doc={d} /></div>}
+          {canWrite && <form action={deleteDoc} className="mt-3 flex items-center gap-2"><input type="hidden" name="id" value={d.id} /><label className="text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button className="btn min-h-9">Delete document</button></form>}
         </details>); })}
         {!docs.length && <p className="text-mut">No documents yet. Start with your CSLB license, DIR registration, general liability and workers&apos; comp certificates.</p>}
       </div>

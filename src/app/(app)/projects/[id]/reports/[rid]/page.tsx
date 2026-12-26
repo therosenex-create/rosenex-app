@@ -5,6 +5,7 @@ import { reviewReport } from "@/app/(app)/office/actions";
 import Flash from "@/components/Flash";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { DailyReport, ProjectFile } from "@/lib/projects";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function Report({ params, searchParams }: PageProps<"/projects/[id]/reports/[rid]">) {
   const { id, rid } = await params;
@@ -18,7 +19,8 @@ export default async function Report({ params, searchParams }: PageProps<"/proje
   const p = ((Array.isArray(card) ? card[0] : card) ?? (await supabase.from("jobs").select("id,name").eq("id", id).maybeSingle()).data) as { id: string; name: string } | null;
   if (!p || !data) notFound();
   const r = data as DailyReport;
-  const { data: author } = await supabase.from("profiles").select("full_name,email").eq("id", r.author_id).maybeSingle();
+  const directory = await loadDirectory(supabase);
+  const author = directory.find((p) => p.id === r.author_id) ?? null;
   const list = (files ?? []) as ProjectFile[];
   const signed = list.length ? (await supabase.storage.from("project-files").createSignedUrls(list.map((f) => f.path), 3600)).data ?? [] : [];
   const row = (label: string, v: string | number | null) => v != null && v !== "" && <div><div className="label">{label}</div><p className="whitespace-pre-wrap">{v}</p></div>;

@@ -129,7 +129,7 @@ export default function Home() {
         {todaySchedule.length === 0 ? <Text style={s.muted}>No published shift today.</Text> : todaySchedule.map((row) => (
           <View key={row.id} style={{ gap: 2 }}>
             <Text style={s.body}>{row.project_name ?? 'Job'}{row.job_no ? ` · ${row.job_no}` : ''}</Text>
-            <Text style={s.muted}>Report by {row.report_time} · {row.address ?? 'No address'}{row.contact_name ? ` · ${row.contact_name}` : ''}</Text>
+            <Text style={s.muted}>Report by {String(row.report_time).slice(0, 5)} · {row.address ?? 'No address'}{row.contact_name ? ` · ${row.contact_name}` : ''}</Text>
           </View>
         ))}
       </Card>

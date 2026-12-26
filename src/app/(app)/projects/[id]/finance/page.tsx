@@ -14,15 +14,17 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
   const { id } = await params;
   const sp = await searchParams;
   const { supabase } = await requireRole(FINANCE);
-  const { data } = await supabase.from("jobs").select("*").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("jobs").select("id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").eq("id", id).maybeSingle();
   if (!data) notFound();
-  const p = data as Project;
+  const contract = await supabase.rpc("job_contract_fields", { pid: id });
+  const moneyRow = Array.isArray(contract.data) ? contract.data[0] : contract.data;
+  const p = { ...(data as Project), contract_value: moneyRow?.contract_value ?? null, budget: moneyRow?.budget ?? null };
   const [{ data: sov }, { data: cos }, { data: apps }, { data: costs }, { data: time }] = await Promise.all([
     supabase.from("sov_items").select("*").eq("project_id", id).order("line_no"),
     supabase.from("change_orders").select("*").eq("project_id", id).order("co_no"),
     supabase.from("pay_apps").select("*").eq("project_id", id).order("app_no"),
     supabase.from("job_costs").select("*").eq("project_id", id).order("cost_date", { ascending: false }),
-    supabase.from("time_entries").select("*").is("voided_at", null).eq("job_id", id),
+    supabase.from("time_entries_effective").select("*").eq("job_id", id),
   ]);
   const sovList = (sov ?? []) as SovItem[];
   const coList = (cos ?? []) as ChangeOrder[];

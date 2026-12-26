@@ -13,13 +13,14 @@ export default async function People({ searchParams }: PageProps<"/office/people
   const tab = sp.tab === "customers" ? "customers" : "staff";
   const { supabase, profile: me } = await requireRole(STAFF);
   const admin = isAdmin(me.role);
-  const aal2 = admin ? await sessionAal2(supabase) : false;
+  const books = me.role === "admin";
+  const aal2 = books ? await sessionAal2(supabase) : false;
   const [{ data }, { data: invites }, directory] = await Promise.all([
-    admin && aal2 ? supabase.from("profiles").select("*").order("full_name") : Promise.resolve({ data: [] }),
+    books && aal2 ? supabase.from("profiles").select("*").order("full_name") : Promise.resolve({ data: [] }),
     admin ? supabase.from("staff_invites").select("*").is("accepted_at", null).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     loadDirectory(supabase),
   ]);
-  const all = ((admin && aal2 ? data : directory) ?? []) as (Profile | DirectoryPerson)[];
+  const all = ((books && aal2 ? data : directory) ?? []) as (Profile | DirectoryPerson)[];
   const list = all.filter((p) => (tab === "customers" ? p.role === "customer" : p.role !== "customer"))
     .filter((p) => !q || [p.full_name, p.email, p.company, p.title, p.trade].join(" ").toLowerCase().includes(q));
   const canSeeCustomers = me.role !== "employee";

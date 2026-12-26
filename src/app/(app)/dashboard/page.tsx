@@ -37,11 +37,11 @@ async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) 
     supabase.from("bids").select("*"),
     supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(500),
     supabase.from("bid_requests").select("id,project_name,status,created_at,bid_due,quote_amount").order("created_at", { ascending: false }).limit(200),
-    supabase.from("time_entries").select("*").is("voided_at", null).is("clock_out", null),
+    supabase.from("time_entries_effective").select("*").is("clock_out", null),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", week),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", last).lt("clock_in", week),
     loadDirectory(supabase).then((data) => ({ data })),
-    supabase.from("jobs").select("id,name,active,status,pm_id,super_id,contract_value,end_date,client,job_no"),
+    supabase.from("jobs").select("id,name,active,status,pm_id,super_id,end_date,client,job_no"),
     supabase.from("tasks").select("id,title,project_id,assignee_id,due_date,status").neq("status", "Done"),
     supabase.from("tasks").select("id,project_id,status"),
     supabase.from("timesheets").select("id,user_id,week_start,status").in("status", ["Submitted", "Approved"]),
@@ -61,7 +61,7 @@ async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) 
     supabase.from("company_documents").select("id,name,category,created_at,holder_id").order("created_at", { ascending: false }).limit(8),
     supabase.from("project_files").select("id,project_id,name,created_at,category").order("created_at", { ascending: false }).limit(8),
     supabase.from("daily_reports").select("id,project_id,author_id,report_date,status,created_at").order("created_at", { ascending: false }).limit(8),
-    supabase.from("schedules").select("user_id,project_id,work_date,published_at").eq("work_date", todayKey()).not("published_at", "is", null),
+    supabase.from("schedules").select("user_id,project_id,work_date,published_at,report_time,start_time").eq("work_date", todayKey()).not("published_at", "is", null),
     supabase.from("daily_reports").select("author_id,project_id,report_date").eq("report_date", todayKey()),
   ]);
   return {
@@ -92,7 +92,7 @@ async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) 
     docs: docs.data ?? [],
     files: files.data ?? [],
     reportsRecent: reportsRecent.data ?? [],
-    todaySchedule: (todaySchedule.data ?? []) as { user_id: string; project_id: string | null }[],
+    todaySchedule: (todaySchedule.data ?? []) as { user_id: string; project_id: string | null; report_time?: string | null; start_time?: string | null }[],
     todayReports: (todayReports.data ?? []) as { author_id: string; project_id: string }[],
   };
 }
@@ -128,6 +128,11 @@ export default async function Dashboard() {
   const finance = FINANCE.includes(profile.role);
   const admin = profile.role === "admin" || profile.role === "executive";
   const d = await load(supabase, finance, admin);
+  if (finance) {
+    const moneyRows = await supabase.rpc("job_contract_list");
+    const byId = new Map(((moneyRows.data ?? []) as { id: string; contract_value: number | null }[]).map((r) => [r.id, r.contract_value]));
+    d.jobs = d.jobs.map((j) => ({ ...j, contract_value: byId.has(j.id) ? byId.get(j.id) ?? null : null }));
+  }
   const assurance = finance ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : null;
   const aal2 = assurance?.data?.currentLevel === "aal2";
   const now = serverNow();
@@ -138,12 +143,20 @@ export default async function Dashboard() {
   const openLeads = d.leads.filter((l) => OPEN_LEAD.includes(l.status));
   const wonLeads = d.leads.filter((l) => l.status === "Won");
   const today = todayKey();
-  const punchedToday = new Set([...d.open, ...d.week].filter((e) => dayKey(e.clock_in) === today).map((e) => e.user_id));
+  const punchedToday = new Set([...d.open, ...d.week].filter((e) => dayKey(e.clock_in) === today && !e.excluded_from_hours).map((e) => e.user_id));
+  const nowHm = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
   const notCheckedIn = d.todaySchedule
-    .filter((s) => !punchedToday.has(s.user_id))
+    .filter((s) => {
+      const due = String(s.start_time || s.report_time || "23:59").slice(0, 5);
+      return nowHm >= due && !punchedToday.has(s.user_id);
+    })
     .map((s) => d.people.find((p) => p.id === s.user_id))
     .filter((p, i, arr): p is PersonRow => !!p && arr.findIndex((x) => x?.id === p.id) === i);
-  const missingReports = d.todaySchedule.filter((s) => s.project_id && punchedToday.has(s.user_id) && !d.todayReports.some((r) => r.author_id === s.user_id && r.project_id === s.project_id));
+  const reportDue = (s: { report_time?: string | null; start_time?: string | null }) => {
+    const due = String(s.report_time || s.start_time || "23:59").slice(0, 5);
+    return nowHm >= due;
+  };
+  const missingReports = d.todaySchedule.filter((s) => s.project_id && punchedToday.has(s.user_id) && reportDue(s) && !d.todayReports.some((r) => r.author_id === s.user_id && r.project_id === s.project_id));
   const needAction = openLeads.filter((l) => l.status === "New" || (l.follow_up && l.follow_up <= today));
   const upcomingLeads = openLeads.filter((l) => l.bid_due && (daysTo(l.bid_due) ?? -1) >= 0).sort((a, b) => a.bid_due!.localeCompare(b.bid_due!));
   const upcomingBids = openBids.filter((b) => b.due_date && (daysTo(b.due_date) ?? -1) >= 0).sort((a, b) => a.due_date!.localeCompare(b.due_date!));
@@ -169,7 +182,7 @@ export default async function Dashboard() {
   const pl = parseProfitAndLoss(plReport?.snapshot);
   const bs = parseBalanceSheet(bsReport?.snapshot);
   const receivablesHint = receivablesInfo.source === "ar"
-    ? `A/R snapshot${arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}${receivablesInfo.overdueInvoiceCount != null ? ` · ${receivablesInfo.overdueInvoiceCount} overdue` : ""}`
+    ? `A/R snapshot${arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}${receivablesInfo.overdueInvoiceCount != null ? ` · ${receivablesInfo.overdueInvoiceCount} overdue` : ""}${receivablesInfo.totalOverdue != null && receivablesInfo.totalOverdue < 0 ? ` · overdue balance ${money(receivablesInfo.totalOverdue)}` : ""}`
     : receivablesInfo.source === "balance-sheet"
       ? "Balance sheet accounts receivable"
       : "No A/R snapshot yet";
