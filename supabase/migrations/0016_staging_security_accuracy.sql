@@ -1258,6 +1258,29 @@ grant execute on function public.is_confidential_officer(), public.can_see_all_p
   public.pay_app_advance(uuid, text, numeric, date, text)
   to authenticated;
 
+-- Locked-week wording only. Permissions are unchanged.
+create or replace function public.time_entry_week_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare w date; t public.timesheets;
+begin
+  for w in select distinct x from unnest(array[
+      case when tg_op <> 'INSERT' then public.pacific_week(old.clock_in) end,
+      case when tg_op <> 'DELETE' then public.pacific_week(new.clock_in) end]) x where x is not null loop
+    select * into t from public.timesheets
+      where user_id = coalesce(case when tg_op <> 'DELETE' then new.user_id end, old.user_id) and week_start = w for update;
+    if found then
+      if t.status = 'Locked' then raise exception 'Payroll for the week of % is locked. Ask the CEO/administrator to make the correction.', to_char(w, 'Mon DD'); end if;
+      if t.status in ('Submitted','Approved') then
+        update public.timesheets set status = 'Draft', updated_at = now(),
+          review_note = 'Time changed after ' || lower(t.status) || '; resubmit the week' where id = t.id;
+        perform public.notify_user(t.user_id, 'timesheet', 'Resubmit your timesheet: week of ' || to_char(w, 'Mon DD'),
+          'Time was changed after the week was ' || lower(t.status) || '.', '/timesheets?week=' || w);
+      end if;
+    end if;
+  end loop;
+  return coalesce(new, old);
+end $$;
+
 -- Audit the new exclusion table when the helper exists.
 do $$
 begin

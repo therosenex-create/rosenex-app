@@ -61,7 +61,7 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
             <button className="btn-bronze">{status === "Rejected" ? "Resubmit week" : "Submit week for approval"}</button>
           </form>
         ) : (
-          <p className="mt-4 text-[15px] text-mut">{open ? "You're still clocked in this week. Clock out before submitting." : total === 0 ? "No hours this week." : status === "Submitted" ? "Waiting for approval. If your time changes, the week goes back to draft and you'll resubmit it." : status === "Approved" ? "Approved. Finance locks the week after payroll." : status === "Locked" ? "Paid and locked. Ask finance if something needs correcting." : ""}</p>
+          <p className="mt-4 text-[15px] text-mut">{open ? "You're still clocked in this week. Clock out before submitting." : total === 0 ? "No hours this week." : status === "Submitted" ? "Waiting for approval. If your time changes, the week goes back to draft and you'll resubmit it." : status === "Approved" ? "Approved. Finance locks the week after payroll." : status === "Locked" ? "Paid and locked. Ask the CEO/administrator if something needs correcting." : ""}</p>
         )}
       </section>
 
