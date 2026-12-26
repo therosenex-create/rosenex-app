@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { ADMIN, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { PAYROLL_ROLES, TIME_APPROVERS, isMonday } from "@/lib/approvals";
 import { back } from "@/lib/flash";
 
@@ -30,7 +30,7 @@ export async function approveAll(form: FormData) {
 }
 
 export async function reopenTimesheet(form: FormData) {
-  const { supabase } = await requireRole(ADMIN);
+  const { supabase } = await requireRole(["admin"]);
   const { error } = await supabase.rpc("reopen_timesheet", { p_id: s(form, "id"), p_note: s(form, "note") || "Reopened for corrections" });
   if (error) back(path(form), "error", error.message);
   revalidatePath("/office/timesheets");

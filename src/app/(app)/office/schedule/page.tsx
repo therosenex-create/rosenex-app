@@ -6,7 +6,15 @@ import { loadDirectory } from "@/lib/directory";
 
 export default async function SchedulePage({ searchParams }: PageProps<"/office/schedule">) {
   const sp = await searchParams;
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  if (profile.role === "finance") {
+    return (
+      <div>
+        <h1 className="h-page">Crew schedule</h1>
+        <p className="mt-3 text-[15px] text-mut">The schedule is restricted.</p>
+      </div>
+    );
+  }
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const [{ data: people }, { data: jobs }, { data: rows, error }] = await Promise.all([
     loadDirectory(supabase).then((data) => ({ data })),

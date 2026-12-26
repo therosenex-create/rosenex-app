@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { isAdmin, OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
-import { CREW_TIME_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
+import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
+import { CREW_TIME_RESTRICTED, canCorrectPunches, canReviewCrewTime } from "@/lib/crewAccess";
 import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
@@ -16,7 +16,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
   if (!canReviewCrewTime(profile.role)) {
     return <RestrictedRecords title="Crew time" detail={CREW_TIME_RESTRICTED} />;
   }
-  const canEdit = isAdmin(profile.role);
+  const canEdit = canCorrectPunches(profile.role);
   const canExclude = profile.role === "admin";
   const ws = weekStart(back);
   const we = new Date(ws.getTime() + 7 * 864e5);
@@ -78,7 +78,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
       <p className="mt-2 text-[13px] text-mut">Approving adds a replacement punch. The original stays in the audit history and is marked void.</p>
 
       <h2 className="h-sec mt-10">Punches</h2>
-      {!canEdit && <p className="mt-1 text-[13px] text-mut">Only an administrator or executive can correct punches.</p>}
+      {!canEdit && <p className="mt-1 text-[13px] text-mut">Only an administrator can correct punches.</p>}
       {canEdit && (
         <details className="card mt-3">
           <summary className="cursor-pointer font-semibold text-ink">Add a missing punch</summary>

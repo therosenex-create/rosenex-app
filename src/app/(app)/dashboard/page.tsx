@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FINANCE, OFFICE, requireRole, ROLE_LABEL, isAssignableStaff, type Profile } from "@/lib/auth";
-import { ATTENDANCE_RESTRICTED, BOOKS_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
+import { ATTENDANCE_RESTRICTED, BOOKS_RESTRICTED, canReviewCrewTime, canSeeSchedules } from "@/lib/crewAccess";
 import { calc, OPEN, WON, type Bid } from "@/lib/bid";
 import { daysTo, fmtDate, fmtDateTime, fmtTime, money } from "@/lib/format";
 import { dayKey, serverNow, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
@@ -128,6 +128,7 @@ export default async function Dashboard() {
   const { supabase, profile } = await requireRole(OFFICE);
   const finance = FINANCE.includes(profile.role);
   const crewTime = canReviewCrewTime(profile.role);
+  const scheduleVisible = canSeeSchedules(profile.role);
   const admin = profile.role === "admin" || profile.role === "executive";
   const d = await load(supabase, finance, admin, profile.role === "admin");
   if (finance) {
@@ -275,7 +276,7 @@ export default async function Dashboard() {
             <div className="mt-3"><FinancialChart series={months} /></div>
           </section>
         )}
-        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} />
+        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} scheduleVisible={scheduleVisible} />
         <div className="grid gap-6 lg:grid-cols-3">
           <Panel title="Hours by job, this week" href="/office/time" linkLabel="Export CSV">
             {crewTime ? [...byJob.entries()].sort((a, b) => b[1] - a[1]).map(([job, h]) => <li key={job} className="flex justify-between py-2"><span>{job}</span><span className="num">{h.toFixed(2)} h</span></li>) : null}
@@ -312,7 +313,7 @@ export default async function Dashboard() {
           <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} />
           <KpiTile label="Crew on the clock" value={crewTime ? String(d.open.length) : "—"} hint={crewTime ? `${weekHours.toFixed(1)} h this week` : ATTENDANCE_RESTRICTED} href="/office/time" />
         </div>
-        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} />
+        <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} scheduleVisible={scheduleVisible} />
         <div className="grid gap-6 lg:grid-cols-3">
           <Panel title="My inquiries" href="/office/inquiries?owner=me">{mine.slice(0, 8).map(leadRow)}{!mine.length && <Empty>No open inquiries assigned to you.</Empty>}</Panel>
           <Panel title="My projects" href="/office/projects">
@@ -486,7 +487,7 @@ export default async function Dashboard() {
         </Panel>
       </div>
 
-      <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} />
+      <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} scheduleVisible={scheduleVisible} />
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <section className="card min-w-0">

@@ -9,8 +9,8 @@ type Job = { id: string; name: string; pm_id?: string | null; super_id?: string 
 type Task = { id: string; title: string; project_id: string | null; assignee_id: string | null; due_date: string | null; status: string };
 
 /** Field operations the office reviews: who is out, what was filed, what is missing. */
-export async function FieldDesk({ supabase, people, jobs, tasks, openCount, crewTimeVisible = true, booksVisible = false }: {
-  supabase: SupabaseClient; people: Person[]; jobs: Job[]; tasks: Task[]; openCount: number; crewTimeVisible?: boolean; booksVisible?: boolean;
+export async function FieldDesk({ supabase, people, jobs, tasks, openCount, crewTimeVisible = true, booksVisible = false, scheduleVisible = true }: {
+  supabase: SupabaseClient; people: Person[]; jobs: Job[]; tasks: Task[]; openCount: number; crewTimeVisible?: boolean; booksVisible?: boolean; scheduleVisible?: boolean;
 }) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const week = weekStart(0).toISOString();
@@ -44,10 +44,11 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount, crew
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-3">
       <Panel title="Today's schedule" href="/office/schedule">
-        {shifts.slice(0, 8).map((s) => (
+        {scheduleVisible ? shifts.slice(0, 8).map((s) => (
           <li key={s.id} className="py-2"><b>{name(s.user_id)}</b><span className="block text-[13px] text-mut">{jobName(s.project_id)} · report {String(s.report_time ?? s.start_time).slice(0, 5)}</span></li>
-        ))}
-        {!shifts.length && <Empty>{schedules.error ? "Schedule is not available yet." : "No published shifts today."}</Empty>}
+        )) : null}
+        {scheduleVisible && !shifts.length && <Empty>{schedules.error ? "Schedule is not available yet." : "No published shifts today."}</Empty>}
+        {!scheduleVisible && <Empty>The schedule is restricted.</Empty>}
       </Panel>
       <Panel title="Daily reports today" href="/office/projects">
         {filed.slice(0, 8).map((r) => (

@@ -90,7 +90,7 @@ export async function requestToBid(form: FormData) {
 // ---------- Time ----------
 export async function adminEditEntry(form: FormData) {
   // Punches are never edited in place: admin_correct_punch() voids the original and adds a replacement.
-  const { supabase } = await admin();
+  const { supabase } = await requireRole(["admin"]);
   const w = s(form, "w");
   const reason = s(form, "reason");
   if (reason.length < 3) back(`/office/time?w=${w}`, "error", "Say why the punch is being corrected.");
@@ -125,7 +125,7 @@ export async function restorePunchHours(form: FormData) {
 }
 
 export async function addPunch(form: FormData) {
-  const { supabase } = await admin();
+  const { supabase } = await requireRole(["admin"]);
   const w = s(form, "w");
   const clockIn = pacificToIso(s(form, "clock_in")), clockOut = pacificToIso(s(form, "clock_out"));
   if (!s(form, "user_id") || !clockIn || !clockOut) back(`/office/time?w=${w}`, "error", "Pick the employee and enter both clock-in and clock-out.");

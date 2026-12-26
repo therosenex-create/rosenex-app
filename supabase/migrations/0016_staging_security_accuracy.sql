@@ -884,13 +884,70 @@ begin
   return sent;
 end $$;
 
+-- Punch corrections still void and replace. Only the administrator/CEO with two-factor.
+create or replace function public.admin_correct_punch(
+  p_entry uuid, p_clock_in timestamptz, p_clock_out timestamptz, p_break_minutes integer, p_reason text)
+returns public.time_entries
+language plpgsql security definer set search_path = public as $$
+declare o public.time_entries; n public.time_entries; c uuid;
+begin
+  if not (public.has_role(array['admin']) and public.is_aal2()) then
+    raise exception 'Only an administrator with two-factor can correct a punch' using errcode = '42501';
+  end if;
+  if coalesce(length(trim(p_reason)), 0) < 3 then raise exception 'Say why the punch is being corrected'; end if;
+  if p_clock_in is null or p_clock_out is null then raise exception 'Enter both clock-in and clock-out'; end if;
+  if p_clock_out <= p_clock_in then raise exception 'Clock-out must be after clock-in'; end if;
+  if p_clock_out - p_clock_in > interval '24 hours' then raise exception 'A punch cannot be longer than 24 hours'; end if;
+  if coalesce(p_break_minutes, 0) < 0 or coalesce(p_break_minutes, 0) * interval '1 minute' >= (p_clock_out - p_clock_in) then
+    raise exception 'Break minutes must be zero or more and shorter than the shift';
+  end if;
+  select * into o from public.time_entries where id = p_entry for update;
+  if not found then raise exception 'Punch not found'; end if;
+  if o.voided_at is not null then raise exception 'This punch was already replaced by a correction'; end if;
+  if o.user_id = auth.uid() then raise exception 'You cannot correct your own punch'; end if;
+  perform set_config('crew.trusted_punch', 'on', true);
+  insert into public.time_entries (user_id, job_id, job_name, clock_in, clock_out, break_minutes, source, replaces_entry_id, note)
+  values (o.user_id, o.job_id, o.job_name, p_clock_in, p_clock_out, coalesce(p_break_minutes, 0), 'Correction', o.id,
+          'Office correction: ' || left(trim(p_reason), 300))
+  returning * into n;
+  update public.time_entries set voided_at = now(), voided_by = auth.uid(),
+         void_reason = 'Corrected by office: ' || left(trim(p_reason), 300)
+   where id = o.id;
+  perform set_config('crew.trusted_punch', 'off', true);
+  insert into public.time_corrections (user_id, time_entry_id, kind, requested_clock_in, requested_clock_out, reason,
+                                       status, reviewed_by, reviewed_at, review_note, result_entry_id)
+  values (o.user_id, o.id, 'Wrong time', p_clock_in, p_clock_out, left(trim(p_reason), 2000),
+          'Approved', auth.uid(), now(), 'Corrected by office', n.id)
+  returning id into c;
+  perform public.notify_user(o.user_id, 'time', 'Your punch was corrected', left(trim(p_reason), 300), '/crew');
+  return n;
+end $$;
+
+create or replace function public.reopen_timesheet(p_id uuid, p_note text) returns public.timesheets
+language plpgsql security definer set search_path = public as $$
+declare t public.timesheets;
+begin
+  if not (public.has_role(array['admin']) and public.is_aal2()) then
+    raise exception 'Only an administrator with two-factor can reopen a timesheet';
+  end if;
+  update public.timesheets set status = 'Rejected', reviewed_by = auth.uid(), reviewed_at = now(),
+    review_note = coalesce(nullif(trim(p_note), ''), 'Reopened for corrections'), updated_at = now()
+  where id = p_id and status in ('Submitted','Approved') returning * into t;
+  if not found then raise exception 'Only submitted or approved (not locked) timesheets can be reopened'; end if;
+  perform public.notify_user(t.user_id, 'timesheet', 'Timesheet reopened: week of ' || to_char(t.week_start, 'Mon DD'),
+    t.review_note, '/timesheets?week=' || t.week_start);
+  return t;
+end $$;
+
 grant execute on function public.is_confidential_officer(), public.can_see_all_projects(),
   public.is_confidential_doc_category(text), public.punch_excluded(uuid),
   public.crew_job_card(uuid), public.staff_directory(),
   public.exclude_time_entry(uuid, text), public.restore_time_entry_hours(uuid, text),
   public.dir_registration_display_status(date, date),
   public.is_payroll_officer(), public.punch_counts_as_open(uuid),
-  public.can_review_user(uuid)
+  public.can_review_user(uuid),
+  public.admin_correct_punch(uuid, timestamptz, timestamptz, integer, text),
+  public.reopen_timesheet(uuid, text)
   to authenticated;
 
 -- Audit the new exclusion table when the helper exists.

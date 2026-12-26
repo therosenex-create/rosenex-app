@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OFFICE, isAdmin, requireRole } from "@/lib/auth";
+import { OFFICE, requireRole } from "@/lib/auth";
 import { TIMESHEET_HOURS_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
 import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtDateTime } from "@/lib/format";
@@ -114,7 +114,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
                 </form>
               )}
               {t.status === "Submitted" && mine && <p className="mt-2 text-[13px] text-mut">Someone else has to approve your own timesheet.</p>}
-              {["Submitted", "Approved"].includes(t.status) && isAdmin(profile.role) && (
+              {["Submitted", "Approved"].includes(t.status) && profile.role === "admin" && (
                 <form action={reopenTimesheet} className="mt-3 flex flex-wrap items-end gap-2">
                   <input type="hidden" name="id" value={t.id} /><input type="hidden" name="week" value={week} />
                   <label className="label min-w-[240px] flex-1">Reopen for corrections: reason<input name="note" maxLength={500} className="input" /></label>
