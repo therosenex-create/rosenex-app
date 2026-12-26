@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { isAdmin, OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
+import { CREW_TIME_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
+import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { addPunch, adminEditEntry, decideCorrection, excludePunch, restorePunchHours } from "../actions";
@@ -11,6 +13,9 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
   const sp = await searchParams;
   const back = Math.max(0, Number(sp.w ?? 0) || 0);
   const { supabase, profile } = await requireRole(OFFICE);
+  if (!canReviewCrewTime(profile.role)) {
+    return <RestrictedRecords title="Crew time" detail={CREW_TIME_RESTRICTED} />;
+  }
   const canEdit = isAdmin(profile.role);
   const canExclude = profile.role === "admin";
   const ws = weekStart(back);

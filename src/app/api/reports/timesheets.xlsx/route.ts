@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { STAFF, getSession, isOffice } from "@/lib/auth";
+import { ATTENDANCE_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
 import { isIsoDate } from "@/lib/payPeriods";
 import { buildTimesheetWorkbook, loadReportInput } from "@/lib/timesheetReport";
 
@@ -17,6 +18,9 @@ export async function GET(request: Request) {
   }
   if (!isOffice(profile.role) && employee !== profile.id) {
     return NextResponse.json({ error: "You can download only your own hours" }, { status: 403 });
+  }
+  if (isOffice(profile.role) && employee !== profile.id && !canReviewCrewTime(profile.role)) {
+    return NextResponse.json({ error: ATTENDANCE_RESTRICTED }, { status: 403 });
   }
   const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const aal2 = assurance.data?.currentLevel === "aal2";

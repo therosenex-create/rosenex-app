@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { OFFICE, isAdmin, requireRole } from "@/lib/auth";
+import { TIMESHEET_HOURS_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
+import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { dayKey, serverNow, workedMs, type Entry } from "@/lib/time";
 import { PAYROLL_ROLES, TIME_APPROVERS, daysOf, isMonday, mondayKey, otSplit, weekRange, type Timesheet } from "@/lib/approvals";
@@ -14,6 +16,9 @@ const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replac
 export default async function OfficeTimesheets({ searchParams }: PageProps<"/office/timesheets">) {
   const sp = await searchParams;
   const { supabase, profile } = await requireRole(OFFICE);
+  if (!canReviewCrewTime(profile.role)) {
+    return <RestrictedRecords title="Timesheet approvals" detail={TIMESHEET_HOURS_RESTRICTED} />;
+  }
   const current = mondayKey(0);
   const week = typeof sp.week === "string" && isMonday(sp.week) && sp.week <= current ? sp.week : mondayKey(1);
   const { from, to } = weekRange(week);

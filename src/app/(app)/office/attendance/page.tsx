@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
+import { ATTENDANCE_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
+import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { dayKey, serverNow, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { periodOtSplit } from "@/lib/approvals";
@@ -14,7 +16,10 @@ type Job = { id: string; name: string; job_no: string | null };
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  if (!canReviewCrewTime(profile.role)) {
+    return <RestrictedRecords title="Attendance" detail={ATTENDANCE_RESTRICTED} />;
+  }
   const today = dayKey(new Date());
   const week = weekDays(weekStart(0));
   const choicesRpc = await supabase.rpc("list_pay_period_choices");

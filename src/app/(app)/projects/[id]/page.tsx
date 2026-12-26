@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FINANCE, isAdmin, isOffice, isAssignableStaff, requireRole, ROLE_LABEL, STAFF, type Role } from "@/lib/auth";
+import { canReviewCrewTime } from "@/lib/crewAccess";
 import { loadDirectory } from "@/lib/directory";
 import CatalogFileLink from "@/components/CatalogFileLink";
 import { catalogKindFromPath, isStoredObjectPath } from "@/lib/driveLinks";
@@ -65,7 +66,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <div><div className="label">Project manager</div>{name(p.pm_id)}</div>
               <div><div className="label">Superintendent</div>{name(p.super_id)}</div>
               <div><div className="label">Schedule</div>{fmtDate(p.start_date)} – {fmtDate(p.end_date)}</div>
-              {office && <div><div className="label">Labor hours logged</div>{laborHours.toFixed(1)} h</div>}
+              {office && <div><div className="label">Labor hours logged</div>{canReviewCrewTime(profile.role) ? `${laborHours.toFixed(1)} h` : "Restricted to the CEO"}</div>}
               {profile.role === "admin" && <>
                 <div><div className="label">Contract value</div>{p.contract_value != null ? money(Number(p.contract_value), 0) : "Not entered"}</div>
                 <div><div className="label">Cost budget</div>{p.budget != null ? money(Number(p.budget), 0) : "Not entered"}</div>

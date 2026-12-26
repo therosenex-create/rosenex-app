@@ -1,4 +1,5 @@
 import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
+import { CONFIDENTIAL_DOCS_RESTRICTED } from "@/lib/crewAccess";
 import { fmtDate } from "@/lib/format";
 import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
@@ -40,6 +41,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
         <form action={runReminders}><button className="btn">Send due reminders now</button></form>
       </div>
       <Flash sp={sp} />
+      {profile.role === "admin" ? (
       <KpiRow>
         <Kpi label="Documents" value={String(docs.length)} />
         <Kpi label="Expired" value={String(expired)} tone={expired ? "bronze" : undefined} />
@@ -48,6 +50,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
         <Kpi label="Company documents" value={String(docs.filter((d) => !d.holder_id).length)} />
         <Kpi label="Missing a file" value={String(docs.filter((d) => !d.path).length)} />
       </KpiRow>
+      ) : <p className="mt-4 text-[15px] text-mut">{CONFIDENTIAL_DOCS_RESTRICTED}</p>}
       <section className="mt-8">
         <h2 className="h-sec">Uploaded by employees</h2>
         <p className="mt-1 text-[15px] text-mut">Certifications and forms are visible to the office. Identification, contracts, onboarding packets, and personnel records are visible to finance and administrators. The file is not edited; a new copy replaces it.</p>
@@ -84,7 +87,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
               </article>
             );
           })}
-          {!personal.length && !uploaded.error && <p className="text-mut">No employee uploads yet.</p>}
+          {!personal.length && !uploaded.error && <p className="text-mut">{profile.role === "project_manager" ? "Identification, contracts, onboarding packets, and personnel records are restricted to the CEO." : "No employee uploads yet."}</p>}
         </div>
       </section>
       {canWrite && <details className="card mt-6" open={!docs.length}>
@@ -104,7 +107,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
           {canWrite && <div className="mt-4"><DocForm people={list} doc={d} /></div>}
           {canWrite && <form action={deleteDoc} className="mt-3 flex items-center gap-2"><input type="hidden" name="id" value={d.id} /><label className="text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button className="btn min-h-9">Delete document</button></form>}
         </details>); })}
-        {!docs.length && <p className="text-mut">No documents yet. Start with your CSLB license, DIR registration, general liability and workers&apos; comp certificates.</p>}
+        {!docs.length && <p className="text-mut">{profile.role === "admin" ? "No documents yet. Start with your CSLB license, DIR registration, general liability and workers' comp certificates." : CONFIDENTIAL_DOCS_RESTRICTED}</p>}
       </div>
     </div>
   );

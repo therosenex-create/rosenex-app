@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { FINANCE, OFFICE, getSession, homeFor, isAssignableStaff } from "@/lib/auth";
+import { canReviewCrewTime } from "@/lib/crewAccess";
 import type { SearchHit } from "@/components/ShellFrame";
 import { loadDirectory } from "@/lib/directory";
 
@@ -54,7 +55,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ? Promise.resolve({ data: [] as { id: string; organization: string | null; first_name: string; last_name: string; status: string }[] })
       : supabase.from("leads").select("id,organization,first_name,last_name,status").order("created_at", { ascending: false }).limit(200),
     loadDirectory(supabase).then((data) => ({ data: data.slice(0, 200) })),
-    supabase.from("time_corrections").select("id", { count: "exact", head: true }).eq("status", "Pending"),
+    canReviewCrewTime(profile.role)
+      ? supabase.from("time_corrections").select("id", { count: "exact", head: true }).eq("status", "Pending")
+      : Promise.resolve({ count: null }),
     finance
       ? supabase.from("payroll_import_batches").select("id", { count: "exact", head: true }).eq("status", "Review")
       : Promise.resolve({ count: 0 }),
@@ -103,9 +106,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ];
 
   const pending = [
-    { label: "Time corrections", href: "/office/time", count: corrections.count ?? 0 },
-    { label: "Payroll batches in review", href: "/office/payroll", count: batches.count ?? 0 },
-    { label: "Open DIR cases", href: "/office/dir", count: cases.count ?? 0 },
+    ...(canReviewCrewTime(profile.role) ? [{ label: "Time corrections", href: "/office/time", count: corrections.count ?? 0 }] : []),
+    ...(finance ? [{ label: "Payroll batches in review", href: "/office/payroll", count: batches.count ?? 0 }] : []),
+    ...(finance ? [{ label: "Open DIR cases", href: "/office/dir", count: cases.count ?? 0 }] : []),
   ];
 
   return (

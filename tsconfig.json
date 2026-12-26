@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "cloudflare", "mobile", "src/lib/driveLinks.test.ts", "src/lib/dashboard.test.ts", "src/lib/hours.test.ts", "src/lib/compliance.test.ts"]
+  "exclude": ["node_modules", "cloudflare", "mobile", "src/lib/driveLinks.test.ts", "src/lib/dashboard.test.ts", "src/lib/hours.test.ts", "src/lib/compliance.test.ts", "src/lib/crewAccess.test.ts"]
 }

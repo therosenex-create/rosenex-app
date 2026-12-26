@@ -1,0 +1,16 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { canReviewCrewTime, ATTENDANCE_RESTRICTED } from "./crewAccess.ts";
+
+test("only the CEO and project managers can review crew punches", () => {
+  assert.equal(canReviewCrewTime("admin"), true);
+  assert.equal(canReviewCrewTime("project_manager"), true);
+  assert.equal(canReviewCrewTime("executive"), false);
+  assert.equal(canReviewCrewTime("finance"), false);
+  assert.equal(canReviewCrewTime("employee"), false);
+});
+
+test("restricted attendance copy does not describe an empty crew", () => {
+  assert.match(ATTENDANCE_RESTRICTED, /restricted to the CEO/);
+  assert.doesNotMatch(ATTENDANCE_RESTRICTED, /Nobody is checked in|not checked in|0\.00/);
+});
