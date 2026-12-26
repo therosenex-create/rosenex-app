@@ -24,6 +24,6 @@ test("finance cannot see schedules, and punch correction stays with the CEO", ()
   assert.equal(canCorrectPunches("executive"), false);
   assert.match(SCHEDULE_RESTRICTED, /restricted/);
   assert.doesNotMatch(SCHEDULE_RESTRICTED, /No published shifts/);
-  assert.match(EMPLOYEE_DOC_VISIBILITY, /finance/);
-  assert.doesNotMatch(EMPLOYEE_DOC_VISIBILITY, /restricted to the CEO/);
+  assert.match(EMPLOYEE_DOC_VISIBILITY, /restricted to the CEO/);
+  assert.doesNotMatch(EMPLOYEE_DOC_VISIBILITY, /visible to the CEO, executives, and finance/);
 });

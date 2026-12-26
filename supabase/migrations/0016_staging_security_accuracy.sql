@@ -852,7 +852,7 @@ begin
           'Upload a new copy in the app.', '/documents');
       end if;
       if d.category in ('Identification','Employment Agreement / Contract','Onboarding','Personnel Record') then
-        perform public.notify_roles(array['admin','executive','finance'], 'compliance',
+        perform public.notify_roles(array['admin'], 'compliance',
           case when days <= 0 then 'Expired personnel document' else 'Personnel document expires in ' || days || ' days' end,
           d.category, '/office/compliance');
       else
@@ -939,6 +939,139 @@ begin
   return t;
 end $$;
 
+-- Confidential employee files: Identification, contracts, onboarding, personnel records.
+-- The owner still sees and uploads their own. Other staff need the CEO with two-factor.
+-- Certifications and forms stay visible to office staff.
+create or replace function public.is_confidential_employee_doc_category(cat text) returns boolean
+language sql immutable set search_path = public as $$
+  select cat in ('Identification','Employment Agreement / Contract','Onboarding','Personnel Record')
+$$;
+
+drop policy if exists "read own or office by kind" on public.employee_documents;
+create policy "read own or office by kind" on public.employee_documents for select to authenticated using (
+  (owner_id = (select auth.uid()) and (
+      ((select public.my_access()) = 'staff' and (select public.is_staff()))
+      or (select public.my_access()) = 'former'))
+  or (public.is_confidential_employee_doc_category(category) and (select public.is_confidential_officer()))
+  or (category in ('Certification','Form') and (select public.is_office()))
+);
+
+drop policy if exists "employee docs read" on storage.objects;
+create policy "employee docs read" on storage.objects for select to authenticated using (
+  bucket_id = 'employee-docs' and exists (
+    select 1 from public.employee_documents d
+    where d.storage_path = storage.objects.name
+      and (
+        (d.owner_id = (select auth.uid()) and (
+            ((select public.my_access()) = 'staff' and (select public.is_staff()))
+            or (select public.my_access()) = 'former'))
+        or (public.is_confidential_employee_doc_category(d.category) and (select public.is_confidential_officer()))
+        or (d.category in ('Certification','Form') and (select public.is_office()))
+      )));
+
+drop policy if exists "employee docs upload" on storage.objects;
+create policy "employee docs upload" on storage.objects for insert to authenticated with check (
+  bucket_id = 'employee-docs' and exists (
+    select 1 from public.employee_documents d
+    where d.storage_path = storage.objects.name
+      and (
+        (d.owner_id = (select auth.uid())
+          and d.status = 'Submitted'
+          and (select public.my_access()) = 'staff'
+          and (select public.is_staff()))
+        or (d.category in ('Employment Agreement / Contract','Onboarding','Personnel Record')
+            and d.status = 'Accepted'
+            and (select public.is_confidential_officer()))
+      )));
+
+create or replace function public.review_employee_document(p_id uuid, p_status text, p_note text default null)
+returns public.employee_documents
+language plpgsql security definer set search_path = public as $$
+declare d public.employee_documents;
+begin
+  if (select auth.uid()) is null then raise exception 'Not allowed'; end if;
+  if p_status not in ('Accepted','Needs replacement','Withdrawn') then
+    raise exception 'Choose accepted, needs replacement, or withdrawn';
+  end if;
+  select * into d from public.employee_documents where id = p_id for update;
+  if not found then raise exception 'Document not found'; end if;
+  if d.owner_id = (select auth.uid()) then raise exception 'You cannot review your own document'; end if;
+  if d.status = 'Withdrawn' then raise exception 'This document was withdrawn'; end if;
+  if public.is_confidential_employee_doc_category(d.category) then
+    if not public.is_confidential_officer() then raise exception 'Not allowed'; end if;
+  elsif not public.is_office() then
+    raise exception 'Not allowed';
+  end if;
+  if p_status = 'Needs replacement' and coalesce(btrim(p_note), '') = '' then
+    raise exception 'Say what needs to be replaced';
+  end if;
+  perform set_config('crew.trusted_doc', 'on', true);
+  update public.employee_documents set
+    status = p_status,
+    review_note = nullif(btrim(p_note), ''),
+    reviewed_by = (select auth.uid()),
+    reviewed_at = now()
+  where id = p_id returning * into d;
+  if p_status = 'Accepted' and d.replaces_id is not null then
+    update public.employee_documents set
+      status = 'Withdrawn',
+      review_note = 'Replaced',
+      reviewed_by = (select auth.uid()),
+      reviewed_at = now()
+    where id = d.replaces_id and owner_id = d.owner_id and status <> 'Withdrawn';
+  end if;
+  perform set_config('crew.trusted_doc', 'off', true);
+  perform public.notify_user(d.owner_id, 'compliance',
+    case p_status
+      when 'Accepted' then 'Document accepted'
+      when 'Needs replacement' then 'Document needs a new copy'
+      else 'Document withdrawn' end,
+    coalesce(nullif(btrim(p_note), ''), d.name), '/documents');
+  return d;
+end $$;
+
+create or replace function public.office_file_employee_document(
+  p_owner uuid, p_category text, p_name text, p_file_name text,
+  p_issuer text default null, p_document_number text default null,
+  p_issued_on date default null, p_expires_on date default null
+) returns public.employee_documents
+language plpgsql security definer set search_path = public as $$
+declare d public.employee_documents; new_id uuid := gen_random_uuid();
+begin
+  if (select auth.uid()) is null then raise exception 'Not allowed'; end if;
+  if not public.is_confidential_officer() then raise exception 'Not allowed'; end if;
+  if p_category not in ('Employment Agreement / Contract','Onboarding','Personnel Record') then
+    raise exception 'Choose a contract, onboarding packet, or personnel record';
+  end if;
+  if not exists (select 1 from public.profiles p where p.id = p_owner and p.role <> 'customer') then
+    raise exception 'Choose a staff record';
+  end if;
+  perform set_config('crew.trusted_office_doc', 'on', true);
+  insert into public.employee_documents (
+    id, owner_id, category, name, issuer, document_number, issued_on, expires_on,
+    file_name, storage_path, status, reviewed_by, reviewed_at, review_note
+  ) values (
+    new_id, p_owner, p_category, p_name, p_issuer, p_document_number, p_issued_on, p_expires_on,
+    p_file_name, p_owner::text || '/' || new_id::text || '/' || public.employee_doc_filename(p_file_name),
+    'Accepted', (select auth.uid()), now(), 'Filed by the office'
+  ) returning * into d;
+  perform set_config('crew.trusted_office_doc', 'off', true);
+  return d;
+end $$;
+
+create or replace function public.on_employee_document() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_confidential_employee_doc_category(new.category) then
+    perform public.notify_roles(array['admin'], 'compliance',
+      new.category || ' submitted', 'Review it in People or Compliance.', '/office/compliance', new.owner_id);
+  else
+    perform public.notify_roles(array['admin','executive','finance','project_manager'], 'compliance',
+      'Document submitted: ' || new.category, new.name, '/office/compliance', new.owner_id);
+  end if;
+  return null;
+end $$;
+
 grant execute on function public.is_confidential_officer(), public.can_see_all_projects(),
   public.is_confidential_doc_category(text), public.punch_excluded(uuid),
   public.crew_job_card(uuid), public.staff_directory(),
@@ -947,7 +1080,10 @@ grant execute on function public.is_confidential_officer(), public.can_see_all_p
   public.is_payroll_officer(), public.punch_counts_as_open(uuid),
   public.can_review_user(uuid),
   public.admin_correct_punch(uuid, timestamptz, timestamptz, integer, text),
-  public.reopen_timesheet(uuid, text)
+  public.reopen_timesheet(uuid, text),
+  public.is_confidential_employee_doc_category(text),
+  public.review_employee_document(uuid, text, text),
+  public.office_file_employee_document(uuid, text, text, text, text, text, date, date)
   to authenticated;
 
 -- Audit the new exclusion table when the helper exists.

@@ -25,6 +25,7 @@ export default async function Documents({ searchParams }: PageProps<"/documents"
       .eq("status", "Published").order("pay_date", { ascending: false }),
     supabase.from("employee_documents")
       .select("id, owner_id, category, name, issuer, document_number, issued_on, expires_on, storage_path, file_name, status, replaces_id, review_note, created_at")
+      .eq("owner_id", profile.id)
       .order("created_at", { ascending: false }),
   ]);
   const allowed = worker === "contractor" ? CONTRACTOR : W2;

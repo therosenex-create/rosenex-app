@@ -6,7 +6,7 @@ import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import DocForm from "./DocForm";
 import { deleteDoc, reviewEmployeeDocument, runReminders } from "./actions";
-import type { EmployeeDoc } from "@/lib/employeeDocs";
+import { RESTRICTED_DOC_CATEGORIES, type EmployeeDoc } from "@/lib/employeeDocs";
 import { loadDirectory } from "@/lib/directory";
 
 export default async function Compliance({ searchParams }: PageProps<"/office/compliance">) {
@@ -70,7 +70,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
                   {d.issuer && <span>Issuer: {d.issuer}</span>}
                   {d.review_note && <span className="text-mut">{d.review_note}</span>}
                 </div>
-                {d.status !== "Withdrawn" && (
+                {d.status !== "Withdrawn" && (!RESTRICTED_DOC_CATEGORIES.includes(d.category as (typeof RESTRICTED_DOC_CATEGORIES)[number]) || profile.role === "admin") && (
                   <form action={reviewEmployeeDocument} className="mt-4 flex flex-wrap items-end gap-3">
                     <input type="hidden" name="id" value={d.id} />
                     <label className="label">Decision
@@ -87,7 +87,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
               </article>
             );
           })}
-          {!personal.length && !uploaded.error && <p className="text-mut">{profile.role === "project_manager" ? "No certification or form uploads are visible. Identification, contracts, onboarding packets, and personnel records are not shown to project managers." : "No employee uploads yet."}</p>}
+          {!personal.length && !uploaded.error && <p className="text-mut">{profile.role === "admin" ? "No employee uploads yet." : "No certification or form uploads are visible. Identification, contracts, onboarding packets, and personnel records are restricted to the CEO."}</p>}
         </div>
       </section>
       {canWrite && <details className="card mt-6" open={!docs.length}>

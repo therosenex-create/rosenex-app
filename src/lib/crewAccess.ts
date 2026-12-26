@@ -29,4 +29,4 @@ export const CONFIDENTIAL_DOCS_RESTRICTED =
 export const SCHEDULE_RESTRICTED = "The schedule is restricted.";
 
 export const EMPLOYEE_DOC_VISIBILITY =
-  "Certifications and forms are visible to office staff. Identification, contracts, onboarding packets, and personnel records are visible to the CEO, executives, and finance. The file is not edited; a new copy replaces it.";
+  "Certifications and forms are visible to office staff. Identification, contracts, onboarding packets, and personnel records are restricted to the CEO with two-factor. Employees can still see and upload their own documents. The file is not edited; a new copy replaces it.";
