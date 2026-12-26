@@ -24,11 +24,15 @@ update public.dir_registrations
        expires_on = date '2027-06-30',
        confirmed_renewal_on = date '2027-06-30',
        confirmation_source = 'Official DIR contractor search, 2026-12-26: DIR Approved, 2026-07-01 through 2027-06-30',
-       notes = concat_ws(
-         ' · ',
-         nullif(notes, ''),
-         'Staging note 2026-12-26: official DIR search confirmed 2000011009 DIR Approved for 2026-07-01 through 2027-06-30. Display status is still derived from the expiry date.'
-       ),
+       notes = case
+         when coalesce(notes, '') like '%Staging note 2026-12-26: official DIR search confirmed 2000011009%'
+           then notes
+         else concat_ws(
+           ' · ',
+           nullif(notes, ''),
+           'Staging note 2026-12-26: official DIR search confirmed 2000011009 DIR Approved for 2026-07-01 through 2027-06-30. Display status is still derived from the expiry date.'
+         )
+       end,
        reminder_stage = 999,
        reminded_at = null,
        updated_at = now()

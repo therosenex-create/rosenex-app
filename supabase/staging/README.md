@@ -2,7 +2,7 @@
 
 These files are **not** numbered migrations. The app and CI do not apply them.
 
-- `dir_registration_renewal_staging_only.sql` records the 26 December 2026 official DIR lookup for registration 2000011009. Apply it on **staging only**, after review. Do not apply it to production.
-- `dir_2000005933_expiry_staging_only.sql` records the owner decision of 26 December 2026, 12:41 AM PT: set registration 2000005933 expiry to 2026-06-30 and keep status Expired. Apply it on **staging only**, after review. Do not apply it to production.
+- `dir_registration_renewal_staging_only.sql` records the 26 December 2026 official DIR lookup for registration 2000011009. Apply it on **staging only**, after review. Do not apply it to production. Re-running it does not append the staging note again.
+- `dir_2000005933_expiry_staging_only.sql` records the owner decision of 26 December 2026, 12:41 AM PT: set registration 2000005933 expiry to 2026-06-30 and keep status Expired. It does not change the stored start date. Apply it on **staging only**, after review. Do not apply it to production.
 
 Nothing in this folder was applied by the agent that prepared it.

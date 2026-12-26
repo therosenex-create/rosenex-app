@@ -12,24 +12,32 @@
 --   Registration Expired.
 --
 -- The app previously stored expires_on 2025-06-30. This script changes
--- only that stored date, plus issued_on when it is empty or still the
--- earlier period start. Displayed status is derived from the expiry
+-- only that stored expiry. Displayed status is derived from the expiry
 -- date, so 2026-06-30 still reads Expired after 2026-06-30.
 --
+-- issued_on is left unchanged. Staging currently stores 2024-07-01.
+-- Official DIR gives the period start as 2025-07-01. That start-date
+-- difference is noted here and is not rewritten, because the stored
+-- start is not clearly the DIR period start.
+--
 -- This file does not change registration 2000011009.
+-- Re-running this file does not append the staging note again.
 -- =====================================================================
 
 update public.dir_registrations
-   set issued_on = coalesce(issued_on, date '2025-07-01'),
-       expires_on = date '2026-06-30',
+   set expires_on = date '2026-06-30',
        confirmed_renewal_on = null,
        status = 'Expired',
        confirmation_source = 'Official DIR contractor search, 2026-12-26: 2000005933 Registration Expired, 2025-07-01 through 2026-06-30',
-       notes = concat_ws(
-         ' · ',
-         nullif(notes, ''),
-         'Staging note 2026-12-26: owner decision corrected stored expiry from 2025-06-30 to 2026-06-30 to match official DIR. Status remains Expired. Display status is still derived from the expiry date.'
-       ),
+       notes = case
+         when coalesce(notes, '') like '%Staging note 2026-12-26: owner decision corrected stored expiry%'
+           then notes
+         else concat_ws(
+           ' · ',
+           nullif(notes, ''),
+           'Staging note 2026-12-26: owner decision corrected stored expiry from 2025-06-30 to 2026-06-30 to match official DIR. Status remains Expired. Display status is still derived from the expiry date. Stored start date was left unchanged.'
+         )
+       end,
        reminder_stage = 999,
        reminded_at = null,
        updated_at = now()

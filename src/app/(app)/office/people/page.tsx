@@ -28,6 +28,7 @@ export default async function People({ searchParams }: PageProps<"/office/people
     <div>
       <h1 className="h-page">{admin ? "People" : "Directory"}</h1>
       <p className="mt-1 text-mut">{all.filter((p) => p.role !== "customer" && p.active).length} active staff{canSeeCustomers ? ` · ${all.filter((p) => p.role === "customer").length} customer accounts` : ""}</p>
+      {!books && <p className="mt-1 text-[13px] text-mut">This directory shows names and work contact details only. Pay, hire dates, and personnel notes stay with the CEO.</p>}
 
       {admin && (
         <section className="card mt-6">

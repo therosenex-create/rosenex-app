@@ -13,7 +13,7 @@ import { FinancialChart, Funnel, HoursChart, ProportionBar, Ring, Sparkline } fr
 import Portfolio from "@/components/dashboard/Portfolio";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
-  latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, recordedMoney,
+  latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
   snapshotFreshness, taskProgress,
 } from "@/lib/dashboard";
 import { loadDirectory, loadExcludedPunchIds, markExcluded } from "@/lib/directory";
@@ -181,11 +181,14 @@ export default async function Dashboard() {
   const payables = payablesInfo.value;
   const pl = parseProfitAndLoss(plReport?.snapshot);
   const bs = parseBalanceSheet(bsReport?.snapshot);
-  const receivablesHint = receivablesInfo.source === "ar"
-    ? `A/R snapshot${arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}${receivablesInfo.overdueInvoiceCount != null ? ` · ${receivablesInfo.overdueInvoiceCount} overdue` : ""}${receivablesInfo.totalOverdue != null && receivablesInfo.totalOverdue < 0 ? ` · overdue balance ${money(receivablesInfo.totalOverdue)}` : ""}`
-    : receivablesInfo.source === "balance-sheet"
-      ? "Balance sheet accounts receivable"
-      : "No A/R snapshot yet";
+  const overdueHint = receivablesOverdueHint(receivablesInfo.overdueStatus ?? null, receivablesInfo.overdueInvoiceCount);
+  const receivablesHint = !finance
+    ? "Books are restricted to the CEO"
+    : receivablesInfo.source === "ar"
+      ? `A/R snapshot${arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}${overdueHint ? ` · ${overdueHint}` : ""}`
+      : receivablesInfo.source === "balance-sheet"
+        ? "Balance sheet accounts receivable"
+        : "No A/R snapshot yet";
   const openBillBalance = d.bills.reduce((t, b) => t + moneyValue(b.balance), 0);
   const weekHours = hrs(d.week);
   const lastHours = hrs(d.lastWeek);
@@ -257,8 +260,8 @@ export default async function Dashboard() {
           <KpiTile label="Crew hours this week" value={weekHours.toFixed(1)} hint={d.lastWeek.length ? `Last week ${lastHours.toFixed(1)} h` : "No prior period"} href="/office/time" spark={hourDays.map((x) => x.hours)} />
           <KpiTile label="People over 40 h" value={String([...byPerson.values()].filter((h) => h > 40).length)} hint="Current week from time entries" />
           <KpiTile label="Awarded contract value" value={contractSum != null ? money(contractSum, 0) : "Not entered"} hint={contractJobs.length ? `${contractJobs.length} recorded contracts` : "No contract values entered"} />
-          <KpiTile label="Open bills" value={money(openBillBalance)} hint={`${d.bills.length} open vendor bills`} href="/office/accounting?tab=bills" />
-          <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={receivablesHint} href="/office/accounting?tab=reports" />
+          <KpiTile label="Open bills" value={finance ? money(openBillBalance) : "—"} hint={finance ? `${d.bills.length} open vendor bills` : "Books are restricted to the CEO"} href={finance ? "/office/accounting?tab=bills" : undefined} />
+          <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={receivablesHint} href={finance ? "/office/accounting?tab=reports" : undefined} />
           <KpiTile label="Accepted portal quotes" value={money(accepted.reduce((t, r) => t + Number(r.quote_amount ?? 0), 0), 0)} hint={`${accepted.length} accepted`} href="/office/requests" />
           <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total jobs`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} />
           <KpiTile label="Pending actions" value={String(pendingActions)} hint="Corrections, tasks, payroll, DIR" />
@@ -354,7 +357,7 @@ export default async function Dashboard() {
         <KpiTile label="Active bids" value={String(openBids.length + openLeads.filter((l) => l.status === "Quoting").length)} hint={nextDeadline ? `Next deadline ${fmtDate(nextDeadline)}` : "No upcoming deadline on file"} href="/office/bids?show=open" />
         <KpiTile label="Awarded contracts" value={wonBids.length + wonLeads.length ? String(wonBids.length + wonLeads.length) : "None recorded"} hint={contractSum != null ? money(contractSum, 0) : "No awarded value entered"} href="/office/bids?show=Awarded" />
         <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total jobs`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} ring={{ value: activeJobs.length, total: d.jobs.length }} />
-        <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={finance ? receivablesHint : "Finance snapshot"} href={finance ? "/office/accounting?tab=reports" : undefined} />
+        <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={finance ? receivablesHint : "Books are restricted to the CEO"} href={finance ? "/office/accounting?tab=reports" : undefined} />
         <KpiTile label="Weekly workforce hours" value={weekHours.toFixed(1)} hint={`${staff.length} active crew · ${d.lastWeek.length ? `last week ${lastHours.toFixed(1)} h` : "No prior period"}`} href="/office/time" spark={hourDays.map((x) => x.hours)} />
         <KpiTile label="Pending actions" value={String(pendingActions)} hint={`${d.corrections.length} corrections · ${d.tasks.length} tasks · ${d.batches.length} payroll · ${d.cases.length} DIR`} href="/tasks" />
       </div>
@@ -367,7 +370,7 @@ export default async function Dashboard() {
           </div>
           <p className="mt-1 text-[13px] text-mut">Partial ledger from imported transactions. This chart does not reconcile to the QuickBooks P&amp;L.</p>
           <div className="mt-3">
-            {finance ? <FinancialChart series={months} /> : <p className="text-[14px] text-mut">Financial charts are available to finance, executives, and administrators.</p>}
+            {finance ? <FinancialChart series={months} /> : <p className="text-[14px] text-mut">Books are restricted to the CEO.</p>}
           </div>
         </section>
         <section className="card min-w-0">
@@ -495,7 +498,7 @@ export default async function Dashboard() {
             <h2 className="h-sec">Financial overview</h2>
             {finance && <Link href="/office/accounting?tab=reports" className="text-sm font-medium text-bronze-deep underline decoration-bronze/40 underline-offset-4">Reports</Link>}
           </div>
-          {!finance ? <p className="mt-3 text-[14px] text-mut">Books are limited to finance roles.</p> : (
+          {!finance ? <p className="mt-3 text-[14px] text-mut">Books are restricted to the CEO.</p> : (
             <ul className="mt-3 divide-y divide-line text-[13px]">
               <li className="flex justify-between py-2"><span>P&amp;L net income{plReport ? ` · ${fmtDate(plReport.period_start)} to ${fmtDate(plReport.period_end || plReport.as_of)}` : ""}</span><span className="tabular-nums">{pl.netIncome != null ? money(pl.netIncome) : plReport ? "No net income in snapshot" : "No snapshot"}</span></li>
               <li className="flex justify-between py-2"><span>Balance sheet assets{bsReport?.as_of ? ` · as of ${fmtDate(bsReport.as_of)}` : ""}</span><span className="tabular-nums">{bs.totalAssets != null ? money(bs.totalAssets) : bsReport ? "No asset total in snapshot" : "No snapshot"}</span></li>

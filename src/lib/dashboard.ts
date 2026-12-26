@@ -38,7 +38,15 @@ function numAt(root: unknown, path: string[]): number | null {
   return moneyNum(cur);
 }
 
-export type ArAging = { total: number | null; overdueInvoiceCount: number | null; overdueCustomerCount: number | null; totalOverdue: number | null };
+export type ArAging = {
+  total: number | null;
+  overdueInvoiceCount: number | null;
+  overdueCustomerCount: number | null;
+  totalOverdue: number | null;
+  summaryCustomerCount: number | null;
+  summaryOverdue: number | null;
+  overdueStatus: "conflicting" | "unverified" | "agreed" | null;
+};
 export type ApAging = { total: number | null; overdueCount: number | null };
 export type ProfitAndLoss = { netIncome: number | null };
 export type BalanceSheet = {
@@ -51,15 +59,33 @@ export type BalanceSheet = {
   accountsPayable: number | null;
 };
 
-/** Live QBO A/R aging snapshot: snapshot.detail.summary.totalOverdue */
+/** Live QBO A/R aging snapshot. Detail and summary sections can disagree. */
 export function parseArAging(snapshot: unknown): ArAging {
-  const totalReceivables = numAt(snapshot, ["detail", "summary", "totalReceivables"]);
+  const totalReceivables = numAt(snapshot, ["detail", "summary", "totalReceivables"])
+    ?? numAt(snapshot, ["summary", "summary", "totalReceivables"]);
   const totalOverdue = numAt(snapshot, ["detail", "summary", "totalOverdue"]);
+  const overdueInvoiceCount = numAt(snapshot, ["detail", "summary", "overdueInvoiceCount"])
+    ?? numAt(snapshot, ["detail", "summary", "overdueTransactions"]);
+  const overdueCustomerCount = numAt(snapshot, ["detail", "summary", "overdueCustomerCount"]);
+  const summaryCustomerCount = numAt(snapshot, ["summary", "summary", "overdueCustomerCount"]);
+  const summaryOverdue = numAt(snapshot, ["summary", "summary", "totalOverdue"]);
+  const counts = [overdueInvoiceCount, overdueCustomerCount, summaryCustomerCount].filter((n) => n != null);
+  const amounts = [totalOverdue, summaryOverdue].filter((n) => n != null);
+  const countConflict = counts.length > 1 && counts.some((n) => n !== counts[0]);
+  const amountConflict = amounts.length > 1 && amounts.some((n) => n !== amounts[0]);
+  const overdueStatus = countConflict || amountConflict
+    ? "conflicting"
+    : counts.length || amounts.length
+      ? (counts.length > 1 || amounts.length > 1 ? "agreed" : "unverified")
+      : null;
   return {
-    total: totalReceivables ?? totalOverdue,
-    overdueInvoiceCount: numAt(snapshot, ["detail", "summary", "overdueInvoiceCount"]),
-    overdueCustomerCount: numAt(snapshot, ["detail", "summary", "overdueCustomerCount"]),
-    totalOverdue,
+    total: totalReceivables ?? totalOverdue ?? summaryOverdue,
+    overdueInvoiceCount,
+    overdueCustomerCount,
+    totalOverdue: totalOverdue ?? summaryOverdue,
+    summaryCustomerCount,
+    summaryOverdue,
+    overdueStatus,
   };
 }
 
@@ -92,10 +118,25 @@ export function parseBalanceSheet(snapshot: unknown): BalanceSheet {
 
 export function receivablesFromReports(arSnapshot: unknown, balanceSheetSnapshot: unknown) {
   const ar = parseArAging(arSnapshot);
-  if (ar.total != null) return { value: ar.total, source: "ar" as const, overdueInvoiceCount: ar.overdueCustomerCount ?? ar.overdueInvoiceCount, totalOverdue: ar.totalOverdue };
+  if (ar.total != null) {
+    return {
+      value: ar.total,
+      source: "ar" as const,
+      overdueInvoiceCount: ar.overdueStatus === "agreed" ? (ar.summaryCustomerCount ?? ar.overdueCustomerCount ?? ar.overdueInvoiceCount) : null,
+      overdueStatus: ar.overdueStatus,
+      totalOverdue: ar.overdueStatus === "agreed" ? ar.totalOverdue : null,
+    };
+  }
   const bs = parseBalanceSheet(balanceSheetSnapshot);
-  if (bs.accountsReceivable != null) return { value: bs.accountsReceivable, source: "balance-sheet" as const, overdueInvoiceCount: null, totalOverdue: null };
-  return { value: null, source: null, overdueInvoiceCount: null };
+  if (bs.accountsReceivable != null) return { value: bs.accountsReceivable, source: "balance-sheet" as const, overdueInvoiceCount: null, overdueStatus: null, totalOverdue: null };
+  return { value: null, source: null, overdueInvoiceCount: null, overdueStatus: null, totalOverdue: null };
+}
+
+export function receivablesOverdueHint(status: "conflicting" | "unverified" | "agreed" | null, count: number | null) {
+  if (status === "conflicting") return "overdue count conflicting and unverified";
+  if (status === "unverified") return "overdue count unverified";
+  if (status === "agreed" && count != null) return `${count} overdue`;
+  return null;
 }
 
 export function payablesFromReports(apSnapshot: unknown, balanceSheetSnapshot: unknown) {

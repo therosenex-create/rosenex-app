@@ -97,33 +97,35 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           <span className="pill">Void</span>
         </div>
       ) : (
-        <form key={e.id} action={adminEditEntry} className="card grid items-end gap-3 p-3 md:grid-cols-[1.2fr_1fr_1fr_1fr_90px_80px_minmax(180px,auto)]">
-          <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
-          <div><b>{name(e.user_id)}</b><div className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.note ? ` · ${e.note}` : ""}</div>
-            {e.in_lat != null && e.in_lng != null && <a className="text-[13px] text-bronze-deep underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${e.in_lat},${e.in_lng}`}>Clock-in location</a>}</div>
-          <label className="label">In<input type="datetime-local" name="clock_in" defaultValue={isoToPacificInput(e.clock_in)} className="input" disabled={!canEdit} /></label>
-          <label className="label">Out<input type="datetime-local" name="clock_out" defaultValue={isoToPacificInput(e.clock_out)} className="input" disabled={!canEdit} /></label>
-          <div className="text-[15px]">{e.clock_out ? "" : <span className="pill text-ok">On the clock</span>}</div>
-          <label className="label">Break min<input name="break_minutes" defaultValue={e.break_minutes} inputMode="numeric" className="input" disabled={!canEdit} /></label>
-          <div className="num pb-3 font-semibold">{(workedMs(e, now) / 36e5).toFixed(2)} h</div>
-          {canEdit ? <span className="grid gap-2"><input name="reason" required minLength={3} maxLength={300} placeholder="Reason for correction" className="input min-h-9" /><button className="btn">Correct punch</button></span> : <span />}
-          {e.replaces_entry_id && <div className="text-[13px] text-mut md:col-span-7">Replacement punch from a correction. The original is kept, marked void.</div>}
-          {e.excluded_from_hours && <div className="text-[13px] font-semibold text-bronze md:col-span-7">Excluded from payroll hours. The original punch is preserved.</div>}
+        <div key={e.id} className="card space-y-3 overflow-visible p-3">
+          <form action={adminEditEntry} className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_1fr_90px_80px_minmax(180px,auto)]">
+            <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
+            <div><b>{name(e.user_id)}</b><div className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.note ? ` · ${e.note}` : ""}</div>
+              {e.in_lat != null && e.in_lng != null && <a className="text-[13px] text-bronze-deep underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${e.in_lat},${e.in_lng}`}>Clock-in location</a>}</div>
+            <label className="label">In<input type="datetime-local" name="clock_in" defaultValue={isoToPacificInput(e.clock_in)} className="input" disabled={!canEdit} /></label>
+            <label className="label">Out<input type="datetime-local" name="clock_out" defaultValue={isoToPacificInput(e.clock_out)} className="input" disabled={!canEdit} /></label>
+            <div className="text-[15px]">{e.clock_out ? "" : <span className="pill text-ok">On the clock</span>}</div>
+            <label className="label">Break min<input name="break_minutes" defaultValue={e.break_minutes} inputMode="numeric" className="input" disabled={!canEdit} /></label>
+            <div className="num pb-3 font-semibold">{(workedMs(e, now) / 36e5).toFixed(2)} h</div>
+            {canEdit ? <span className="grid gap-2"><input name="reason" required minLength={3} maxLength={300} placeholder="Reason for correction" className="input min-h-9" /><button className="btn">Correct punch</button></span> : <span />}
+          </form>
+          {e.replaces_entry_id && <div className="text-[13px] text-mut">Replacement punch from a correction. The original is kept, marked void.</div>}
+          {e.excluded_from_hours && <div className="text-[13px] font-semibold text-bronze">Excluded from payroll hours. The original punch is preserved.</div>}
           {canEdit && !e.excluded_from_hours && (
-            <form action={excludePunch} className="md:col-span-7 flex flex-wrap items-end gap-2">
+            <form action={excludePunch} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
-              <label className="label flex-1">Exclude from hours<input name="reason" required minLength={3} maxLength={500} className="input" placeholder="Test punch, not working time" /></label>
-              <button className="btn">Exclude from hours</button>
+              <label className="label min-w-[220px] flex-1">Exclude from hours<input name="reason" required minLength={3} maxLength={500} className="input" placeholder="Test punch, not working time" /></label>
+              <button className="btn shrink-0">Exclude from hours</button>
             </form>
           )}
           {canEdit && e.excluded_from_hours && (
-            <form action={restorePunchHours} className="col-span-full flex flex-wrap items-end gap-2">
+            <form action={restorePunchHours} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
-              <label className="label flex-1">Restore to hours<input name="reason" className="input" placeholder="Reason" /></label>
-              <button className="btn">Restore</button>
+              <label className="label min-w-[220px] flex-1">Restore to hours<input name="reason" className="input" placeholder="Reason" /></label>
+              <button className="btn shrink-0">Restore</button>
             </form>
           )}
-        </form>
+        </div>
       ))}{!all.length && <p className="text-mut">No punches this week.</p>}</div>
     </div>
   );

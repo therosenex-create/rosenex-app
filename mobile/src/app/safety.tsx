@@ -1,20 +1,18 @@
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Card, s } from '@/components/ui';
+import { Button, Card, s } from '@/components/ui';
+import SignaturePad from '@/components/SignaturePad';
 import { supabase } from '@/lib/supabase';
 
 type Talk = { id: string; topic: string; talk_date: string };
-
-/** Minimal stroke that satisfies signature_ok when the employee confirms attendance. */
-function attendanceSignature() {
-  return { strokes: [[[8, 24], [40, 18], [72, 28], [110, 16], [148, 30]]] };
-}
+type Signature = { strokes: [number, number][][] };
 
 export default function Safety() {
   const [talks, setTalks] = useState<Talk[]>([]);
   const [signed, setSigned] = useState<Set<string>>(new Set());
   const [training, setTraining] = useState<{ id: string; course: string; completed_on: string }[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, Signature | null>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const load = useCallback(async () => {
@@ -43,10 +41,15 @@ export default function Safety() {
 
   async function sign(talkId: string) {
     setError(null);
+    const signature = drafts[talkId];
+    if (!signature?.strokes.some((stroke) => stroke.length >= 2)) {
+      setError('Sign in the box before recording attendance.');
+      return;
+    }
     const { data: user } = await supabase.auth.getUser();
     if (!user.user) { setError('Sign in to record attendance.'); return; }
     const { error: e } = await supabase.from('toolbox_signatures').insert({
-      talk_id: talkId, user_id: user.user.id, signature: attendanceSignature(),
+      talk_id: talkId, user_id: user.user.id, signature,
     });
     if (e) setError(e.code === '23505' ? 'You already signed this meeting.' : e.message);
     else await load();
@@ -64,7 +67,10 @@ export default function Safety() {
             <Text style={s.body}>{t.topic} · {t.talk_date}</Text>
             {signed.has(t.id)
               ? <Text style={s.muted}>Attendance signed</Text>
-              : <Pressable onPress={() => sign(t.id)}><Text style={[s.body, { fontWeight: '700' }]}>Confirm attendance</Text></Pressable>}
+              : <>
+                  <SignaturePad onChange={(signature) => setDrafts((prev) => ({ ...prev, [t.id]: signature }))} />
+                  <Button title="Sign attendance" onPress={() => sign(t.id)} disabled={!drafts[t.id]} />
+                </>}
           </View>
         ))}
       </Card>

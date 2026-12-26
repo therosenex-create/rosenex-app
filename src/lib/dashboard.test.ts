@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildMonthSeries, parseApAging, parseArAging, parseBalanceSheet, parseProfitAndLoss,
-  latestReport, payablesFromReports, receivablesFromReports, recordedMoney, snapshotFreshness, taskProgress,
+  latestReport, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney, snapshotFreshness, taskProgress,
 } from "./dashboard.ts";
 
 const arAging = {
@@ -40,9 +40,12 @@ const liveBalanceSheet = {
 };
 
 test("QBO A/R aging snapshot reads detail.summary.totalOverdue", () => {
-  assert.deepEqual(parseArAging(arAging), { total: 94869.37, overdueInvoiceCount: 4, overdueCustomerCount: null, totalOverdue: 94869.37 });
+  assert.equal(parseArAging(arAging).total, 94869.37);
+  assert.equal(parseArAging(arAging).overdueInvoiceCount, 4);
+  assert.equal(parseArAging(arAging).overdueStatus, "unverified");
   assert.equal(receivablesFromReports(arAging, balanceSheet).value, 94869.37);
   assert.equal(receivablesFromReports(arAging, balanceSheet).source, "ar");
+  assert.equal(receivablesFromReports(arAging, balanceSheet).overdueInvoiceCount, null);
 });
 
 test("A/R falls back to the balance sheet receivable, never a guessed invoice sum", () => {
@@ -100,11 +103,16 @@ test("latest financial report prefers a newer as_of over a newer created_at", ()
   ], "Balance Sheet")?.as_of, "2026-12-20");
 });
 
-test("A/R overdue label uses the snapshot customer count, including zero", () => {
-  const live = { detail: { summary: { totalReceivables: 94869.37, totalOverdue: -2000, overdueCustomerCount: 0, overdueInvoiceCount: 4 } } };
+test("A/R overdue count stays unverified when QuickBooks sections conflict", () => {
+  const live = {
+    detail: { summary: { totalReceivables: 94869.37, totalOverdue: 94869.37, overdueInvoiceCount: 4 } },
+    summary: { summary: { overdueCustomerCount: 0, totalOverdue: -2000 } },
+  };
   assert.equal(parseArAging(live).total, 94869.37);
-  assert.equal(receivablesFromReports(live, balanceSheet).overdueInvoiceCount, 0);
-  assert.equal(receivablesFromReports(live, balanceSheet).totalOverdue, -2000);
+  assert.equal(parseArAging(live).overdueStatus, "conflicting");
+  assert.equal(receivablesFromReports(live, balanceSheet).value, 94869.37);
+  assert.equal(receivablesFromReports(live, balanceSheet).overdueInvoiceCount, null);
+  assert.equal(receivablesOverdueHint("conflicting", null), "overdue count conflicting and unverified");
 });
 
 test("working capital reads the verified QuickBooks summary path", () => {

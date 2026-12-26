@@ -628,9 +628,152 @@ create policy "office updates archives" on public.safety_form_archives for updat
   using (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)))
   with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
 
+-- Confidential payroll records stay with the CEO/admin and two-factor.
+-- Employees still read their own published pay documents.
+create or replace function public.is_payroll_officer() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.has_role(array['admin']) and public.is_aal2()
+$$;
+
+drop policy if exists "payroll officers" on public.payroll_import_batches;
+create policy "payroll officers" on public.payroll_import_batches for select
+  using (public.is_payroll_officer());
+drop policy if exists "payroll officers create" on public.payroll_import_batches;
+create policy "payroll officers create" on public.payroll_import_batches for insert
+  with check (public.is_payroll_officer() and status = 'Review');
+
+drop policy if exists "own published or officer" on public.payroll_documents;
+create policy "own published or officer" on public.payroll_documents for select using (
+  (employee_id = auth.uid() and status = 'Published'
+    and public.my_access() in ('staff','former')
+    and public.payroll_doc_matches(auth.uid(), doc_type))
+  or public.is_payroll_officer());
+drop policy if exists "officer add" on public.payroll_documents;
+create policy "officer add" on public.payroll_documents for insert
+  with check (public.is_payroll_officer() and status = 'Pending');
+drop policy if exists "officer match" on public.payroll_documents;
+create policy "officer match" on public.payroll_documents for update
+  using (public.is_payroll_officer() and status = 'Pending')
+  with check (public.is_payroll_officer() and status = 'Pending');
+
+drop policy if exists "payroll docs read" on storage.objects;
+create policy "payroll docs read" on storage.objects for select to authenticated using (
+  bucket_id = 'payroll-docs' and exists (
+    select 1 from public.payroll_documents d where d.storage_path = name
+      and ((d.employee_id = auth.uid() and d.status = 'Published'
+            and public.my_access() in ('staff','former')
+            and public.payroll_doc_matches(auth.uid(), d.doc_type))
+        or public.is_payroll_officer())));
+drop policy if exists "payroll docs upload" on storage.objects;
+create policy "payroll docs upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'payroll-docs' and public.is_payroll_officer());
+
+create or replace function public.finance_approve_batch(p_batch uuid) returns public.payroll_import_batches
+language plpgsql security definer set search_path = public as $$
+declare b public.payroll_import_batches; bad integer;
+begin
+  if not public.is_payroll_officer() then raise exception 'Two-factor administrator sign-in required'; end if;
+  select * into b from public.payroll_import_batches where id = p_batch for update;
+  if not found then raise exception 'Batch not found'; end if;
+  if b.status <> 'Review' then raise exception 'Batch is not in review'; end if;
+  if not exists (select 1 from public.payroll_documents where batch_id = p_batch and status = 'Pending') then
+    raise exception 'This batch has no files. Add the QuickBooks PDF first.';
+  end if;
+  select count(*) into bad from public.payroll_documents where batch_id = p_batch and status = 'Pending' and match_status in ('Unmatched','Duplicate');
+  if bad > 0 then raise exception '% document(s) still unmatched or duplicate', bad; end if;
+  update public.payroll_import_batches set status = 'Finance approved', finance_reviewed_by = auth.uid(), finance_reviewed_at = now()
+   where id = p_batch returning * into b;
+  return b;
+end $$;
+
 -- An excluded open punch stays on the original row, but it must not block a
 -- later real clock-in or count as the current open shift.
+-- The lock table is the database guarantee: two simultaneous check-ins cannot
+-- both take the same user_id. Excluded punches release the lock without
+-- changing the original punch row.
 drop index if exists public.one_open_shift;
+create table if not exists public.open_shift_locks (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  entry_id uuid not null unique references public.time_entries(id) on delete cascade
+);
+alter table public.open_shift_locks enable row level security;
+revoke all on public.open_shift_locks from authenticated, anon;
+
+create or replace function public.punch_counts_as_open(p_entry uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.time_entries t
+    where t.id = p_entry
+      and t.clock_out is null
+      and t.voided_at is null
+      and not public.punch_excluded(t.id)
+  )
+$$;
+
+create or replace function public.sync_open_shift_lock(p_entry uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  select user_id into uid from public.time_entries where id = p_entry;
+  if uid is null then return; end if;
+  delete from public.open_shift_locks where entry_id = p_entry;
+  if public.punch_counts_as_open(p_entry) then
+    begin
+      insert into public.open_shift_locks (user_id, entry_id) values (uid, p_entry);
+    exception when unique_violation then
+      raise exception 'Already clocked in' using errcode = '23505';
+    end;
+  end if;
+end $$;
+
+create or replace function public.time_entries_sync_open_lock() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.sync_open_shift_lock(new.id);
+  return new;
+end $$;
+drop trigger if exists time_entries_sync_open_lock on public.time_entries;
+create trigger time_entries_sync_open_lock
+  after insert or update on public.time_entries
+  for each row execute function public.time_entries_sync_open_lock();
+
+create or replace function public.exclusions_sync_open_lock() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.sync_open_shift_lock(coalesce(new.entry_id, old.entry_id));
+  return coalesce(new, old);
+end $$;
+drop trigger if exists exclusions_sync_open_lock on public.time_entry_exclusions;
+create trigger exclusions_sync_open_lock
+  after insert or update on public.time_entry_exclusions
+  for each row execute function public.exclusions_sync_open_lock();
+
+do $$
+begin
+  if exists (
+    select t.user_id
+      from public.time_entries t
+     where t.clock_out is null
+       and t.voided_at is null
+       and not public.punch_excluded(t.id)
+     group by t.user_id
+    having count(*) > 1
+  ) then
+    raise exception 'More than one counted open punch exists for the same person';
+  end if;
+end $$;
+
+delete from public.open_shift_locks l
+ where not public.punch_counts_as_open(l.entry_id);
+
+insert into public.open_shift_locks (user_id, entry_id)
+select t.user_id, t.id
+  from public.time_entries t
+ where t.clock_out is null
+   and t.voided_at is null
+   and not public.punch_excluded(t.id)
+on conflict (user_id) do nothing;
+
 create or replace function public.guard_one_open_shift() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -743,7 +886,8 @@ grant execute on function public.is_confidential_officer(), public.can_see_all_p
   public.is_confidential_doc_category(text), public.punch_excluded(uuid),
   public.crew_job_card(uuid), public.staff_directory(),
   public.exclude_time_entry(uuid, text), public.restore_time_entry_hours(uuid, text),
-  public.dir_registration_display_status(date, date)
+  public.dir_registration_display_status(date, date),
+  public.is_payroll_officer(), public.punch_counts_as_open(uuid)
   to authenticated;
 
 -- Audit the new exclusion table when the helper exists.

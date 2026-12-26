@@ -46,7 +46,7 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
   return (
     <div>
       <h1 className="h-page">Payroll documents</h1>
-      <p className="mt-1 text-mut">QuickBooks Online Payroll is the system of record. Upload its PDFs, match each file to the person, have finance approve the batch, then have an administrator publish it. A W-2 file cannot be published to someone on file as a contractor, and a 1099 cannot be published to a W-2 employee.</p>
+      <p className="mt-1 text-mut">QuickBooks Online Payroll is the system of record. Upload its PDFs, match each file to the person, then have the CEO approve and publish the batch. A W-2 file cannot be published to someone on file as a contractor, and a 1099 cannot be published to a W-2 employee.</p>
       <Flash sp={sp} />
       {batchError && <p className="mt-4 font-semibold text-bronze">{batchError.message}</p>}
       <PayrollDesk people={(people ?? []).map((p) => ({ id: p.id, label: p.full_name || p.email || "Person", worker_class: p.worker_class ?? "w2" }))} />
