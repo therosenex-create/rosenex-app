@@ -12,6 +12,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
   const back = Math.max(0, Number(sp.w ?? 0) || 0);
   const { supabase, profile } = await requireRole(OFFICE);
   const canEdit = isAdmin(profile.role);
+  const canExclude = profile.role === "admin";
   const ws = weekStart(back);
   const we = new Date(ws.getTime() + 7 * 864e5);
   const [{ data: entries }, { data: people }, { data: jobs }, { data: corrections }] = await Promise.all([
@@ -111,14 +112,14 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           </form>
           {e.replaces_entry_id && <div className="text-[13px] text-mut">Replacement punch from a correction. The original is kept, marked void.</div>}
           {e.excluded_from_hours && <div className="text-[13px] font-semibold text-bronze">Excluded from payroll hours. The original punch is preserved.</div>}
-          {canEdit && !e.excluded_from_hours && (
+          {canExclude && !e.excluded_from_hours && (
             <form action={excludePunch} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
               <label className="label min-w-[220px] flex-1">Exclude from hours<input name="reason" required minLength={3} maxLength={500} className="input" placeholder="Test punch, not working time" /></label>
               <button className="btn shrink-0">Exclude from hours</button>
             </form>
           )}
-          {canEdit && e.excluded_from_hours && (
+          {canExclude && e.excluded_from_hours && (
             <form action={restorePunchHours} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
               <label className="label min-w-[220px] flex-1">Restore to hours<input name="reason" className="input" placeholder="Reason" /></label>

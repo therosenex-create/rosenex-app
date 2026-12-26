@@ -1,4 +1,4 @@
-import { ADMIN, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 import { loadDirectory } from "@/lib/directory";
 
@@ -21,7 +21,7 @@ const fmt = (v: unknown) => { const s = v === null || v === undefined ? "empty" 
 export default async function Audit({ searchParams }: PageProps<"/office/audit">) {
   const sp = await searchParams;
   const table = typeof sp.table === "string" && sp.table in TABLES ? sp.table : "";
-  const { supabase } = await requireRole(ADMIN);
+  const { supabase } = await requireRole(["admin"]);
   let q = supabase.from("audit_log").select("*").order("created_at", { ascending: false }).limit(300);
   if (table) q = q.eq("table_name", table);
   const [{ data }, people] = await Promise.all([q, loadDirectory(supabase)]);

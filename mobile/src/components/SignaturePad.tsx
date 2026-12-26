@@ -34,12 +34,20 @@ export default function SignaturePad({ onChange }: { onChange: (signature: { str
         }}
         style={{ height: 120, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: '#fff', overflow: 'hidden' }}
       >
-        {paths.map((stroke, i) => stroke.slice(1).map((point, j) => {
-          const prev = stroke[j];
-          const left = Math.min(prev[0], point[0]);
-          const top = Math.min(prev[1], point[1]);
-          return <View key={`${i}-${j}`} style={{ position: 'absolute', left, top, width: Math.max(2, Math.abs(point[0] - prev[0])), height: Math.max(2, Math.abs(point[1] - prev[1])), backgroundColor: colors.navy }} />;
-        }))}
+        {paths.flatMap((stroke, i) => stroke.map((point, j) => (
+          <View
+            key={`${i}-${j}`}
+            style={{
+              position: 'absolute',
+              left: point[0] - 1.5,
+              top: point[1] - 1.5,
+              width: 3,
+              height: 3,
+              borderRadius: 2,
+              backgroundColor: colors.navy,
+            }}
+          />
+        )))}
       </View>
       <Pressable onPress={() => { setCurrent([]); publish([]); }}>
         <Text style={s.muted}>Clear signature</Text>

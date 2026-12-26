@@ -73,7 +73,24 @@ language sql stable security definer set search_path = public as $$
     and p.role <> 'customer'
 $$;
 
+-- Company-wide punch review is the CEO/admin with two-factor.
+-- Supervisors still review punches for employees on jobs they manage.
+create or replace function public.can_review_user(uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select (public.has_role(array['admin']) and public.is_aal2())
+      or (public.has_role(array['project_manager']) and exists (
+            select 1 from public.project_members m
+            join public.jobs j on j.id = m.project_id
+            where m.user_id = uid and auth.uid() in (j.pm_id, j.super_id)))
+$$;
+
+drop policy if exists "admin reads" on public.audit_log;
+drop policy if exists "ceo reads audit log" on public.audit_log;
+create policy "ceo reads audit log" on public.audit_log for select
+  using (public.is_confidential_officer());
+
 -- ---------- Profiles: coworkers cannot read employment or payroll fields ----------
+drop policy if exists "read own or admin" on public.profiles;
 drop policy if exists "read own, staff directory, office reads all" on public.profiles;
 drop policy if exists "read own or confidential officer" on public.profiles;
 create policy "read own or confidential officer" on public.profiles for select
@@ -321,7 +338,7 @@ declare
   e public.time_entries;
   row public.time_entry_exclusions;
 begin
-  if not (public.is_admin() and public.is_aal2()) then
+  if not (public.has_role(array['admin']) and public.is_aal2()) then
     raise exception 'Only an administrator with two-factor can exclude a punch from hours';
   end if;
   if p_reason is null or length(btrim(p_reason)) < 3 then
@@ -345,7 +362,7 @@ returns public.time_entry_exclusions
 language plpgsql security definer set search_path = public as $$
 declare row public.time_entry_exclusions;
 begin
-  if not (public.is_admin() and public.is_aal2()) then
+  if not (public.has_role(array['admin']) and public.is_aal2()) then
     raise exception 'Only an administrator with two-factor can restore a punch to hours';
   end if;
   update public.time_entry_exclusions
@@ -774,25 +791,10 @@ select t.user_id, t.id
    and not public.punch_excluded(t.id)
 on conflict (user_id) do nothing;
 
-create or replace function public.guard_one_open_shift() returns trigger
-language plpgsql security definer set search_path = public as $$
-begin
-  if new.clock_out is null and new.voided_at is null and exists (
-    select 1 from public.time_entries t
-    where t.user_id = new.user_id
-      and t.clock_out is null
-      and t.voided_at is null
-      and t.id is distinct from new.id
-      and not public.punch_excluded(t.id)
-  ) then
-    raise exception 'Already clocked in' using errcode = '23505';
-  end if;
-  return new;
-end $$;
+-- The unique open_shift_locks row is the concurrency guarantee.
+-- The earlier before-trigger is redundant and is removed on re-run.
 drop trigger if exists guard_one_open_shift on public.time_entries;
-create trigger guard_one_open_shift
-  before insert or update on public.time_entries
-  for each row execute function public.guard_one_open_shift();
+drop function if exists public.guard_one_open_shift();
 
 -- Table-level SELECT still exposes every column, so drop it and grant the
 -- operational columns only. Contract value and budget stay on the CEO RPCs.
@@ -887,7 +889,8 @@ grant execute on function public.is_confidential_officer(), public.can_see_all_p
   public.crew_job_card(uuid), public.staff_directory(),
   public.exclude_time_entry(uuid, text), public.restore_time_entry_hours(uuid, text),
   public.dir_registration_display_status(date, date),
-  public.is_payroll_officer(), public.punch_counts_as_open(uuid)
+  public.is_payroll_officer(), public.punch_counts_as_open(uuid),
+  public.can_review_user(uuid)
   to authenticated;
 
 -- Audit the new exclusion table when the helper exists.

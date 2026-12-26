@@ -26,7 +26,7 @@ type JobRow = {
 type TaskRow = { id: string; title: string; project_id: string | null; assignee_id: string | null; due_date: string | null; status: string };
 type PersonRow = { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null };
 
-async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) {
+async function load(supabase: SupabaseClient, finance: boolean, admin: boolean, ceo: boolean) {
   const week = weekStart(0).toISOString();
   const last = weekStart(1).toISOString();
   const [
@@ -56,7 +56,7 @@ async function load(supabase: SupabaseClient, finance: boolean, admin: boolean) 
     supabase.from("safety_incidents").select("id,incident_date,incident_type,severity,status").order("incident_date", { ascending: false }).limit(8),
     supabase.from("safety_inspections").select("id,inspection_date,inspection_type,result").order("inspection_date", { ascending: false }).limit(8),
     supabase.from("safety_training_records").select("id,course,expires_on").order("completed_on", { ascending: false }).limit(8),
-    admin ? supabase.from("audit_log").select("id,actor_id,action,table_name,row_id,created_at").order("created_at", { ascending: false }).limit(12) : Promise.resolve({ data: [] }),
+    ceo ? supabase.from("audit_log").select("id,actor_id,action,table_name,row_id,created_at").order("created_at", { ascending: false }).limit(12) : Promise.resolve({ data: [] }),
     supabase.from("lead_activity").select("id,lead_id,author_id,kind,body,created_at").order("created_at", { ascending: false }).limit(12),
     supabase.from("company_documents").select("id,name,category,created_at,holder_id").order("created_at", { ascending: false }).limit(8),
     supabase.from("project_files").select("id,project_id,name,created_at,category").order("created_at", { ascending: false }).limit(8),
@@ -127,7 +127,7 @@ export default async function Dashboard() {
   const { supabase, profile } = await requireRole(OFFICE);
   const finance = FINANCE.includes(profile.role);
   const admin = profile.role === "admin" || profile.role === "executive";
-  const d = await load(supabase, finance, admin);
+  const d = await load(supabase, finance, admin, profile.role === "admin");
   if (finance) {
     const moneyRows = await supabase.rpc("job_contract_list");
     const byId = new Map(((moneyRows.data ?? []) as { id: string; contract_value: number | null }[]).map((r) => [r.id, r.contract_value]));

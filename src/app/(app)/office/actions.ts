@@ -106,7 +106,7 @@ export async function adminEditEntry(form: FormData) {
 }
 
 export async function excludePunch(form: FormData) {
-  const { supabase } = await admin();
+  const { supabase } = await requireRole(["admin"]);
   const w = s(form, "w");
   const { error } = await supabase.rpc("exclude_time_entry", { p_entry: s(form, "id"), p_reason: s(form, "reason") });
   if (error) back(`/office/time?w=${w}`, "error", error.message);
@@ -116,7 +116,7 @@ export async function excludePunch(form: FormData) {
 }
 
 export async function restorePunchHours(form: FormData) {
-  const { supabase } = await admin();
+  const { supabase } = await requireRole(["admin"]);
   const w = s(form, "w");
   const { error } = await supabase.rpc("restore_time_entry_hours", { p_entry: s(form, "id"), p_reason: s(form, "reason") });
   if (error) back(`/office/time?w=${w}`, "error", error.message);

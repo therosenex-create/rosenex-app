@@ -6,3 +6,7 @@ These files are **not** numbered migrations. The app and CI do not apply them.
 - `dir_2000005933_expiry_staging_only.sql` records the owner decision of 26 December 2026, 12:41 AM PT: set registration 2000005933 expiry to 2026-06-30 and keep status Expired. It does not change the stored start date. Apply it on **staging only**, after review. Do not apply it to production.
 
 Nothing in this folder was applied by the agent that prepared it.
+
+## Crew web bundle
+
+Do not deploy the committed `public/mobile` folder to staging. Rebuild it for the staging Supabase project with `npm run build:mobile` after the staging public keys are in the environment.
