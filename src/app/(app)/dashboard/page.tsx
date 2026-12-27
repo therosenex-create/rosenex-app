@@ -497,11 +497,10 @@ export default async function Dashboard() {
           </div>
           <ul className="mt-3 divide-y divide-line text-[13px]">
             {profile.role === "executive"
-              ? <li className="py-2 text-mut">Safety incidents are restricted to the CEO with two-factor.</li>
+              ? <li className="py-2 text-mut">Safety records are restricted to the CEO with two-factor.</li>
               : d.incidents.slice(0, 4).map((i) => <li key={i.id} className="flex justify-between py-2"><span>{i.incident_type} · {i.severity}</span><span className="text-mut">{fmtDate(i.incident_date)}</span></li>)}
-            {d.inspections.slice(0, 3).map((i) => <li key={i.id} className="flex justify-between py-2"><span>{i.inspection_type} inspection</span><span className="text-mut">{i.result}</span></li>)}
+            {profile.role !== "executive" && d.inspections.slice(0, 3).map((i) => <li key={i.id} className="flex justify-between py-2"><span>{i.inspection_type} inspection</span><span className="text-mut">{i.result}</span></li>)}
             {profile.role !== "executive" && !d.incidents.length && !d.inspections.length && <Empty>No safety incidents or inspections on file.</Empty>}
-            {profile.role === "executive" && !d.inspections.length && <Empty>No safety inspections on file.</Empty>}
           </ul>
         </section>
         <section className="card">

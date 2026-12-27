@@ -62,10 +62,10 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
       <KpiRow>
         <Kpi label="Open incidents" value={safetyRecordsVisible ? String(incidentRows.filter((i) => i.status !== "Closed").length) : "Restricted"} />
         <Kpi label="Training records" value={safetyRecordsVisible ? String(trainingRows.length) : "Restricted"} />
-        <Kpi label="Inspections" value={String(inspectionRows.length)} />
+        <Kpi label="Inspections" value={safetyRecordsVisible ? String(inspectionRows.length) : "Restricted"} />
         <Kpi label="Archived signed forms" value={safetyRecordsVisible ? String(archiveRows.length) : "Restricted"} />
-        <Kpi label="Live safety forms" value={String(liveForms?.length ?? 0)} />
-        <Kpi label="Recent toolbox talks" value={String(talks?.length ?? 0)} />
+        <Kpi label="Live safety forms" value={safetyRecordsVisible ? String(liveForms?.length ?? 0) : "Restricted"} />
+        <Kpi label="Recent toolbox talks" value={safetyRecordsVisible ? String(talks?.length ?? 0) : "Restricted"} />
       </KpiRow>
       <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
         {TABS.map(([id, label]) => (
@@ -132,7 +132,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
         </>
       )}
 
-      {tab === "inspections" && (
+      {tab === "inspections" && !safetyRecordsVisible && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
+      {tab === "inspections" && safetyRecordsVisible && (
         <>
           <form action={saveInspection} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <h2 className="h-sec sm:col-span-2 lg:col-span-4">Add an inspection</h2>
@@ -178,6 +179,7 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
 
       <section className="mt-10">
         <h2 className="h-sec">Live safety forms and toolbox talks</h2>
+        {!safetyRecordsVisible ? <p className="mt-3 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p> : <>
         <p className="mt-1 text-[15px] text-mut">These stay on the project safety tab. A live form still needs the author&apos;s signature. Historical signed files belong in the archive tab.</p>
         <ul className="mt-3 divide-y divide-line">
           {(liveForms ?? []).map((f) => (
@@ -188,6 +190,7 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
           ))}
           {!liveForms?.length && !talks?.length && <li className="py-2 text-mut">No live safety forms or toolbox talks yet.</li>}
         </ul>
+        </>}
       </section>
     </div>
   );

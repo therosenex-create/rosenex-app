@@ -9,6 +9,7 @@ type Talk = { id: string; topic: string; talk_date: string };
 type Signature = { strokes: [number, number][][] };
 
 export default function Safety() {
+  const [blocked, setBlocked] = useState(false);
   const [talks, setTalks] = useState<Talk[]>([]);
   const [signed, setSigned] = useState<Set<string>>(new Set());
   const [training, setTraining] = useState<{ id: string; course: string; completed_on: string }[]>([]);
@@ -19,6 +20,17 @@ export default function Safety() {
     setLoading(true); setError(null);
     try {
       const { data: user } = await supabase.auth.getUser();
+      const profile = user.user
+        ? await supabase.from('profiles').select('role').eq('id', user.user.id).maybeSingle()
+        : { data: null };
+      const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const role = profile.data?.role;
+      const denied = role === 'executive' || (role === 'admin' && assurance.data?.currentLevel !== 'aal2');
+      setBlocked(denied);
+      if (denied) {
+        setTalks([]); setTraining([]); setSigned(new Set());
+        return;
+      }
       const [t, tr, sig] = await Promise.all([
         supabase.from('toolbox_talks').select('id, topic, talk_date').order('talk_date', { ascending: false }).limit(20),
         user.user
@@ -41,6 +53,7 @@ export default function Safety() {
 
   async function sign(talkId: string) {
     setError(null);
+    if (blocked) { setError('Safety records are restricted to the CEO with two-factor.'); return; }
     const signature = drafts[talkId];
     if (!signature?.strokes.some((stroke) => stroke.length >= 2)) {
       setError('Sign in the box before recording attendance.');
@@ -60,7 +73,8 @@ export default function Safety() {
       <Text style={s.h1}>Safety</Text>
       <Text style={s.muted}>Tailgate meetings and your training records.</Text>
       {error ? <Text style={s.error}>{error}</Text> : null}
-      <Card style={{ gap: 6 }}>
+      {blocked ? <Text style={s.muted}>Safety records are restricted to the CEO with two-factor.</Text> : null}
+      {!blocked && <Card style={{ gap: 6 }}>
         <Text style={s.h2}>Tailgate meetings</Text>
         {talks.length === 0 ? <Text style={s.muted}>No tailgate meetings on file.</Text> : talks.map((t) => (
           <View key={t.id} style={{ gap: 6, paddingVertical: 6 }}>
@@ -73,13 +87,13 @@ export default function Safety() {
                 </>}
           </View>
         ))}
-      </Card>
-      <Card style={{ gap: 6 }}>
+      </Card>}
+      {!blocked && <Card style={{ gap: 6 }}>
         <Text style={s.h2}>My training</Text>
         {training.length === 0 ? <Text style={s.muted}>No training records on file.</Text> : training.map((t) => (
           <Text key={t.id} style={s.body}>{t.course} · {t.completed_on}</Text>
         ))}
-      </Card>
+      </Card>}
     </ScrollView>
   );
 }

@@ -27,5 +27,5 @@ test("finance cannot see schedules, and punch correction stays with the CEO", ()
   assert.match(EMPLOYEE_DOC_VISIBILITY, /restricted to the CEO/);
   assert.doesNotMatch(EMPLOYEE_DOC_VISIBILITY, /visible to the CEO, executives, and finance/);
   assert.match(COMMS_RESTRICTED, /restricted to the CEO with two-factor/);
-  assert.match(SAFETY_RECORDS_RESTRICTED, /archived safety forms/);
+  assert.match(SAFETY_RECORDS_RESTRICTED, /Safety records are restricted to the CEO with two-factor/);
 });

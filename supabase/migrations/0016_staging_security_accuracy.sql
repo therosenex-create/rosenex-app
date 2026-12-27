@@ -23,6 +23,13 @@ language sql stable security definer set search_path = public as $$
   select public.has_role(array['admin']) and public.is_aal2()
 $$;
 
+-- Executives have no safety-record access. An administrator needs two-factor.
+create or replace function public.safety_record_blocked() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.has_role(array['executive'])
+      or (public.has_role(array['admin']) and not public.is_aal2())
+$$;
+
 create or replace function public.can_see_all_projects() returns boolean
 language sql stable security definer set search_path = public as $$
   select public.is_admin() or public.has_role(array['finance'])
@@ -579,7 +586,7 @@ drop policy if exists "office writes training" on public.safety_training_records
 create policy "office or own training" on public.safety_training_records for select
   using (
     public.is_confidential_officer()
-    or (employee_id = auth.uid() and not public.has_role(array['executive']))
+    or (employee_id = auth.uid() and not public.safety_record_blocked())
     or (public.has_role(array['project_manager']) and exists (
       select 1 from public.jobs j
       where auth.uid() in (j.pm_id, j.super_id)
@@ -598,16 +605,40 @@ drop policy if exists "office or assigned inspection" on public.safety_inspectio
 drop policy if exists "office writes inspections" on public.safety_inspections;
 create policy "office or assigned inspection" on public.safety_inspections for select
   using (
-    public.is_admin()
-    or (project_id is not null and public.can_see_project(project_id))
-    or (project_id is not null and public.crew_on_job(project_id))
+    public.is_confidential_officer()
+    or (
+      not public.safety_record_blocked()
+      and project_id is not null
+      and (public.can_see_project(project_id) or public.crew_on_job(project_id))
+    )
   );
 create policy "office writes inspections" on public.safety_inspections for insert
-  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+  with check (
+    public.is_confidential_officer()
+    or (
+      not public.safety_record_blocked()
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  );
 drop policy if exists "office updates inspections" on public.safety_inspections;
 create policy "office updates inspections" on public.safety_inspections for update
-  using (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)))
-  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+  using (
+    public.is_confidential_officer()
+    or (
+      not public.safety_record_blocked()
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  )
+  with check (
+    public.is_confidential_officer()
+    or (
+      not public.safety_record_blocked()
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  );
 
 drop policy if exists "office all" on public.job_costs;
 drop policy if exists "finance job costs" on public.job_costs;
@@ -619,9 +650,9 @@ drop policy if exists "office or assigned incident" on public.safety_incidents;
 create policy "office or assigned incident" on public.safety_incidents for select
   using (
     public.is_confidential_officer()
-    or (employee_id = auth.uid() and not public.has_role(array['executive']))
+    or (employee_id = auth.uid() and not public.safety_record_blocked())
     or (
-      not public.has_role(array['executive'])
+      not public.safety_record_blocked()
       and project_id is not null
       and public.can_see_project(project_id)
     )
@@ -631,7 +662,7 @@ create policy "office writes incidents" on public.safety_incidents for insert
   with check (
     public.is_confidential_officer()
     or (
-      not public.has_role(array['executive'])
+      not public.safety_record_blocked()
       and project_id is not null
       and public.can_manage_project(project_id)
     )
@@ -641,7 +672,7 @@ create policy "office updates incidents" on public.safety_incidents for update
   using (
     public.is_confidential_officer()
     or (
-      not public.has_role(array['executive'])
+      not public.safety_record_blocked()
       and project_id is not null
       and public.can_manage_project(project_id)
     )
@@ -649,7 +680,7 @@ create policy "office updates incidents" on public.safety_incidents for update
   with check (
     public.is_confidential_officer()
     or (
-      not public.has_role(array['executive'])
+      not public.safety_record_blocked()
       and project_id is not null
       and public.can_manage_project(project_id)
     )
@@ -661,7 +692,7 @@ create policy "office or assigned archive" on public.safety_form_archives for se
   using (
     public.is_confidential_officer()
     or (
-      not public.has_role(array['executive'])
+      not public.safety_record_blocked()
       and project_id is not null
       and public.can_see_project(project_id)
     )
@@ -671,7 +702,7 @@ create policy "office writes archives" on public.safety_form_archives for insert
   with check (
     public.is_confidential_officer()
     or (
-      not public.has_role(array['executive'])
+      not public.safety_record_blocked()
       and project_id is not null
       and public.can_manage_project(project_id)
     )
@@ -681,7 +712,7 @@ create policy "office updates archives" on public.safety_form_archives for updat
   using (
     public.is_confidential_officer()
     or (
-      not public.has_role(array['executive'])
+      not public.safety_record_blocked()
       and project_id is not null
       and public.can_manage_project(project_id)
     )
@@ -689,7 +720,7 @@ create policy "office updates archives" on public.safety_form_archives for updat
   with check (
     public.is_confidential_officer()
     or (
-      not public.has_role(array['executive'])
+      not public.safety_record_blocked()
       and project_id is not null
       and public.can_manage_project(project_id)
     )
@@ -718,6 +749,45 @@ create policy "safety archive delete" on storage.objects for delete to authentic
     and not public.has_role(array['executive'])
     and (public.is_confidential_officer() or public.has_role(array['finance','project_manager']))
   );
+
+-- Live safety forms, toolbox talks, and signatures. Employees keep their own
+-- tailgate attendance. Executives and an administrator without two-factor do not.
+drop policy if exists "crew read talks" on public.toolbox_talks;
+create policy "crew read talks" on public.toolbox_talks for select using (
+  not public.safety_record_blocked()
+  and (public.is_confidential_officer() or conducted_by = auth.uid() or public.crew_on_job(project_id)));
+drop policy if exists "crew start talks" on public.toolbox_talks;
+create policy "crew start talks" on public.toolbox_talks for insert with check (
+  not public.safety_record_blocked()
+  and conducted_by = auth.uid()
+  and (public.is_confidential_officer() or public.crew_on_job(project_id)));
+
+drop policy if exists "read signatures with the talk" on public.toolbox_signatures;
+create policy "read signatures with the talk" on public.toolbox_signatures for select using (
+  not public.safety_record_blocked()
+  and exists (select 1 from public.toolbox_talks t where t.id = talk_id
+    and (public.is_confidential_officer() or t.conducted_by = auth.uid() or public.crew_on_job(t.project_id))));
+drop policy if exists "sign the talk" on public.toolbox_signatures;
+create policy "sign the talk" on public.toolbox_signatures for insert with check (
+  not public.safety_record_blocked()
+  and public.signature_ok(signature)
+  and exists (select 1 from public.profiles p where p.id = user_id and p.role <> 'customer' and p.active)
+  and exists (select 1 from public.toolbox_talks t where t.id = talk_id
+    and (public.is_confidential_officer() or public.crew_on_job(t.project_id))
+    and (user_id = auth.uid() or t.conducted_by = auth.uid())));
+
+drop policy if exists "author or job lead reads" on public.safety_forms;
+create policy "author or job lead reads" on public.safety_forms for select using (
+  public.is_confidential_officer()
+  or (
+    not public.safety_record_blocked()
+    and (author_id = auth.uid() or public.manages_this_project(project_id))
+  ));
+drop policy if exists "staff files own form" on public.safety_forms;
+create policy "staff files own form" on public.safety_forms for insert with check (
+  not public.safety_record_blocked()
+  and author_id = auth.uid() and public.is_staff() and public.signature_ok(signature)
+  and (project_id is null or public.crew_on_job(project_id) or public.is_confidential_officer()));
 
 -- Communications history is the CEO/administrator with two-factor.
 drop policy if exists "admin read" on public.comms_snapshot;
@@ -1351,7 +1421,7 @@ begin
   return new;
 end $$;
 
-grant execute on function public.is_confidential_officer(), public.can_see_all_projects(),
+grant execute on function public.safety_record_blocked(), public.is_confidential_officer(), public.can_see_all_projects(),
   public.is_confidential_doc_category(text), public.punch_excluded(uuid),
   public.crew_job_card(uuid), public.staff_directory(),
   public.exclude_time_entry(uuid, text), public.restore_time_entry_hours(uuid, text),

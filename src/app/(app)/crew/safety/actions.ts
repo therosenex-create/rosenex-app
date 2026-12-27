@@ -13,6 +13,12 @@ function signatureOk(raw: string) {
 
 export async function signTailgate(form: FormData) {
   const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
+  if (profile.role === "executive" || profile.role === "admin") {
+    const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (profile.role === "executive" || assurance.data?.currentLevel !== "aal2") {
+      throw new Error("Safety records are restricted to the CEO with two-factor.");
+    }
+  }
   const talkId = String(form.get("talk_id") ?? "");
   const signature = String(form.get("signature") ?? "");
   if (!talkId || !signatureOk(signature)) throw new Error("Sign the tailgate meeting before saving attendance.");

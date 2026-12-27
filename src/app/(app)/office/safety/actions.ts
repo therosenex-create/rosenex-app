@@ -39,7 +39,8 @@ export async function saveTraining(form: FormData) {
 }
 
 export async function saveInspection(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  if (profile.role === "executive") back("/office/safety?tab=inspections", "error", SAFETY_RECORDS_RESTRICTED);
   if (!s(form, "inspection_date")) back("/office/safety?tab=inspections", "error", "Enter the inspection date.");
   const { error } = await supabase.from("safety_inspections").insert({
     project_id: s(form, "project_id") || null, inspection_date: s(form, "inspection_date"),
