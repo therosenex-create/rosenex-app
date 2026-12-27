@@ -28,5 +28,11 @@ export const CONFIDENTIAL_DOCS_RESTRICTED =
 
 export const SCHEDULE_RESTRICTED = "The schedule is restricted.";
 
+export const COMMS_RESTRICTED =
+  "Communications history, including call history, is restricted to the CEO with two-factor.";
+
+export const SAFETY_RECORDS_RESTRICTED =
+  "Safety training records, safety incidents, and archived safety forms are restricted to the CEO with two-factor.";
+
 export const EMPLOYEE_DOC_VISIBILITY =
   "Certifications and forms are visible to office staff. Identification, contracts, onboarding packets, and personnel records are restricted to the CEO with two-factor. Employees can still see and upload their own documents. The file is not edited; a new copy replaces it.";

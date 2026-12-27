@@ -14,6 +14,7 @@ import { isStoredObjectPath } from "@/lib/driveLinks";
 import SafetyArchiveForm from "./SafetyArchiveForm";
 import { saveIncident, saveInspection, saveTraining } from "./actions";
 import { loadDirectory } from "@/lib/directory";
+import { SAFETY_RECORDS_RESTRICTED } from "@/lib/crewAccess";
 
 const TABS = [
   ["incidents", "Incidents"],
@@ -26,7 +27,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
   const sp = await searchParams;
   const tab = TABS.some(([id]) => id === sp.tab) ? String(sp.tab) : "incidents";
   const q = typeof sp.q === "string" ? sp.q.toLowerCase() : "";
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  const safetyRecordsVisible = profile.role !== "executive";
   const [{ data: incidents }, { data: training }, { data: inspections }, { data: archives }, { data: jobs }, { data: people }, { data: liveForms }, { data: talks }] = await Promise.all([
     supabase.from("safety_incidents").select("*").order("incident_date", { ascending: false }).limit(300),
     supabase.from("safety_training_records").select("*").order("completed_on", { ascending: false }).limit(300),
@@ -58,10 +60,10 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
       <p className="mt-1 text-mut">Incident, training, and inspection registers, plus historical signed forms. Live toolbox talks and safety forms still require a signature in the app and are listed below.</p>
       <Flash sp={sp} />
       <KpiRow>
-        <Kpi label="Open incidents" value={String(incidentRows.filter((i) => i.status !== "Closed").length)} tone={incidentRows.some((i) => i.status === "Open") ? "bronze" : undefined} />
-        <Kpi label="Training records" value={String(trainingRows.length)} />
+        <Kpi label="Open incidents" value={safetyRecordsVisible ? String(incidentRows.filter((i) => i.status !== "Closed").length) : "Restricted"} />
+        <Kpi label="Training records" value={safetyRecordsVisible ? String(trainingRows.length) : "Restricted"} />
         <Kpi label="Inspections" value={String(inspectionRows.length)} />
-        <Kpi label="Archived signed forms" value={String(archiveRows.length)} />
+        <Kpi label="Archived signed forms" value={safetyRecordsVisible ? String(archiveRows.length) : "Restricted"} />
         <Kpi label="Live safety forms" value={String(liveForms?.length ?? 0)} />
         <Kpi label="Recent toolbox talks" value={String(talks?.length ?? 0)} />
       </KpiRow>
@@ -76,7 +78,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
         <button className="btn">Search</button>
       </form>
 
-      {tab === "incidents" && (
+      {tab === "incidents" && !safetyRecordsVisible && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
+      {tab === "incidents" && safetyRecordsVisible && (
         <>
           <form action={saveIncident} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <h2 className="h-sec sm:col-span-2 lg:col-span-4">Record an incident</h2>
@@ -105,7 +108,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
         </>
       )}
 
-      {tab === "training" && (
+      {tab === "training" && !safetyRecordsVisible && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
+      {tab === "training" && safetyRecordsVisible && (
         <>
           <form action={saveTraining} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <h2 className="h-sec sm:col-span-2 lg:col-span-4">Add a training record</h2>
@@ -154,7 +158,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
         </>
       )}
 
-      {tab === "archive" && (
+      {tab === "archive" && !safetyRecordsVisible && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
+      {tab === "archive" && safetyRecordsVisible && (
         <>
           <SafetyArchiveForm jobs={(jobs ?? []).map((j) => ({ id: j.id, name: j.name }))} types={[...ARCHIVE_FORM_TYPES]} />
           <div className="mt-4 space-y-3">{shownArchive.map((r) => (

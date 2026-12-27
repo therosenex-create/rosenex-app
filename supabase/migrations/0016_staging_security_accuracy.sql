@@ -578,8 +578,8 @@ drop policy if exists "office or own training" on public.safety_training_records
 drop policy if exists "office writes training" on public.safety_training_records;
 create policy "office or own training" on public.safety_training_records for select
   using (
-    public.is_admin()
-    or employee_id = auth.uid()
+    public.is_confidential_officer()
+    or (employee_id = auth.uid() and not public.has_role(array['executive']))
     or (public.has_role(array['project_manager']) and exists (
       select 1 from public.jobs j
       where auth.uid() in (j.pm_id, j.super_id)
@@ -588,10 +588,10 @@ create policy "office or own training" on public.safety_training_records for sel
     ))
   );
 create policy "office writes training" on public.safety_training_records for insert
-  with check (public.is_admin());
+  with check (public.is_confidential_officer());
 drop policy if exists "office updates training" on public.safety_training_records;
 create policy "office updates training" on public.safety_training_records for update
-  using (public.is_admin()) with check (public.is_admin());
+  using (public.is_confidential_officer()) with check (public.is_confidential_officer());
 
 drop policy if exists "office safety" on public.safety_inspections;
 drop policy if exists "office or assigned inspection" on public.safety_inspections;
@@ -618,32 +618,141 @@ drop policy if exists "office safety" on public.safety_incidents;
 drop policy if exists "office or assigned incident" on public.safety_incidents;
 create policy "office or assigned incident" on public.safety_incidents for select
   using (
-    public.is_admin()
-    or employee_id = auth.uid()
-    or (project_id is not null and public.can_see_project(project_id))
+    public.is_confidential_officer()
+    or (employee_id = auth.uid() and not public.has_role(array['executive']))
+    or (
+      not public.has_role(array['executive'])
+      and project_id is not null
+      and public.can_see_project(project_id)
+    )
   );
 drop policy if exists "office writes incidents" on public.safety_incidents;
 create policy "office writes incidents" on public.safety_incidents for insert
-  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+  with check (
+    public.is_confidential_officer()
+    or (
+      not public.has_role(array['executive'])
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  );
 drop policy if exists "office updates incidents" on public.safety_incidents;
 create policy "office updates incidents" on public.safety_incidents for update
-  using (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)))
-  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+  using (
+    public.is_confidential_officer()
+    or (
+      not public.has_role(array['executive'])
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  )
+  with check (
+    public.is_confidential_officer()
+    or (
+      not public.has_role(array['executive'])
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  );
 
 drop policy if exists "office safety" on public.safety_form_archives;
 drop policy if exists "office or assigned archive" on public.safety_form_archives;
 create policy "office or assigned archive" on public.safety_form_archives for select
   using (
-    public.is_admin()
-    or (project_id is not null and public.can_see_project(project_id))
+    public.is_confidential_officer()
+    or (
+      not public.has_role(array['executive'])
+      and project_id is not null
+      and public.can_see_project(project_id)
+    )
   );
 drop policy if exists "office writes archives" on public.safety_form_archives;
 create policy "office writes archives" on public.safety_form_archives for insert
-  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+  with check (
+    public.is_confidential_officer()
+    or (
+      not public.has_role(array['executive'])
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  );
 drop policy if exists "office updates archives" on public.safety_form_archives;
 create policy "office updates archives" on public.safety_form_archives for update
-  using (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)))
-  with check (public.is_admin() or (project_id is not null and public.can_manage_project(project_id)));
+  using (
+    public.is_confidential_officer()
+    or (
+      not public.has_role(array['executive'])
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  )
+  with check (
+    public.is_confidential_officer()
+    or (
+      not public.has_role(array['executive'])
+      and project_id is not null
+      and public.can_manage_project(project_id)
+    )
+  );
+
+-- Executives cannot read or write the safety archive bucket. Finance keeps
+-- the office access it already had. The administrator needs two-factor.
+drop policy if exists "safety archive read" on storage.objects;
+create policy "safety archive read" on storage.objects for select to authenticated
+  using (
+    bucket_id = 'safety-archive'
+    and not public.has_role(array['executive'])
+    and (public.is_confidential_officer() or public.has_role(array['finance','project_manager']))
+  );
+drop policy if exists "safety archive upload" on storage.objects;
+create policy "safety archive upload" on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'safety-archive'
+    and not public.has_role(array['executive'])
+    and (public.is_confidential_officer() or public.has_role(array['finance','project_manager']))
+  );
+drop policy if exists "safety archive delete" on storage.objects;
+create policy "safety archive delete" on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'safety-archive'
+    and not public.has_role(array['executive'])
+    and (public.is_confidential_officer() or public.has_role(array['finance','project_manager']))
+  );
+
+-- Communications history is the CEO/administrator with two-factor.
+drop policy if exists "admin read" on public.comms_snapshot;
+drop policy if exists "ceo reads comms snapshot" on public.comms_snapshot;
+create policy "ceo reads comms snapshot" on public.comms_snapshot for select
+  using (public.is_confidential_officer());
+drop policy if exists "admin all" on public.comms_writers;
+drop policy if exists "ceo manages comms writers" on public.comms_writers;
+create policy "ceo manages comms writers" on public.comms_writers for all
+  using (public.is_confidential_officer()) with check (public.is_confidential_officer());
+
+create or replace function public.comms_import(p jsonb) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare gen timestamptz;
+begin
+  if auth.uid() is null
+     or not (public.is_confidential_officer() or exists (select 1 from public.comms_writers w where w.user_id = auth.uid())) then
+    raise exception 'Not allowed' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p) is distinct from 'object' or (p ->> 'schema_version') is distinct from '1'
+     or jsonb_typeof(p -> 'communications') is distinct from 'array'
+     or jsonb_typeof(p -> 'callbacks') is distinct from 'array'
+     or jsonb_typeof(p -> 'caller_history') is distinct from 'array' then
+    raise exception 'Not a schema_version 1 dashboard export' using errcode = '22023';
+  end if;
+  gen := (p ->> 'generated_at')::timestamptz;
+  if gen is null then raise exception 'generated_at is required' using errcode = '22023'; end if;
+  insert into public.comms_snapshot (id, schema_version, generated_at, payload)
+  values (true, 1, gen, p)
+  on conflict (id) do update
+    set schema_version = 1, generated_at = excluded.generated_at, payload = excluded.payload,
+        imported_at = now(), imported_by = auth.uid()
+    where public.comms_snapshot.generated_at <= excluded.generated_at;
+  return (select generated_at from public.comms_snapshot where id);
+end $$;
 
 -- Confidential payroll records stay with the CEO/admin and two-factor.
 -- Employees still read their own published pay documents.

@@ -1,12 +1,14 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { OFFICE, requireRole } from "@/lib/auth";
+import { SAFETY_RECORDS_RESTRICTED } from "@/lib/crewAccess";
 import { back } from "@/lib/flash";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 export async function saveIncident(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  if (profile.role === "executive") back("/office/safety?tab=incidents", "error", SAFETY_RECORDS_RESTRICTED);
   if (!s(form, "incident_date") || !s(form, "description")) back("/office/safety?tab=incidents", "error", "Enter the date and what happened.");
   const { error } = await supabase.from("safety_incidents").insert({
     project_id: s(form, "project_id") || null, employee_id: s(form, "employee_id") || null,
@@ -21,7 +23,8 @@ export async function saveIncident(form: FormData) {
 }
 
 export async function saveTraining(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  if (profile.role === "executive") back("/office/safety?tab=training", "error", SAFETY_RECORDS_RESTRICTED);
   if (!s(form, "employee_id") || !s(form, "course") || !s(form, "completed_on")) {
     back("/office/safety?tab=training", "error", "Choose the person, course, and completion date.");
   }
@@ -50,7 +53,8 @@ export async function saveInspection(form: FormData) {
 }
 
 export async function saveArchiveForm(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  if (profile.role === "executive") back("/office/safety?tab=archive", "error", SAFETY_RECORDS_RESTRICTED);
   const fileName = s(form, "file_name") || "signed-form.pdf";
   const path = s(form, "storage_path");
   if (!path) back("/office/safety?tab=archive", "error", "Upload the signed form after saving, or enter the stored file path.");

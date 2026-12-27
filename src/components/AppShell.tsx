@@ -79,7 +79,7 @@ function officeSections(role: Role): NavSection[] {
       links: [
         { href: "/office/people", label: role === "project_manager" || role === "finance" ? "Directory" : "People" },
         { href: "/board", label: "Board" },
-        ...(adminish ? [{ href: "/office/communications", label: "Phone & messages" }] : []),
+        ...(role === "admin" ? [{ href: "/office/communications", label: "Phone & messages" }] : []),
         ...(role === "admin" ? [{ href: "/office/audit", label: "Audit log" }] : []),
       ],
     },
