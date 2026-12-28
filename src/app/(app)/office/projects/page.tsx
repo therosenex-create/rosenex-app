@@ -6,6 +6,7 @@ import StatusPill from "@/components/StatusPill";
 import { createProject } from "../../projects/actions";
 import { loadDirectory } from "@/lib/directory";
 import { PageHeader } from "@/components/ui";
+import RingStat from "@/components/RingStat";
 
 export default async function Projects({ searchParams }: PageProps<"/office/projects">) {
   const sp = await searchParams;
@@ -32,6 +33,11 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   return (
     <div>
       <PageHeader eyebrow="Office records" title="Projects" detail="Awarded bids become projects automatically. Crews clock into Pre-construction and Active projects." />
+      <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <RingStat label="Shown projects" value={String(rows.length)} hint={`${(data ?? []).length} jobs on file`} pct={(data ?? []).length ? rows.length / (data ?? []).length : null} />
+        <RingStat label="With open tasks" value={String(rows.filter((p) => openTasks(p.id).length).length)} hint="From stored tasks" pct={rows.length ? rows.filter((p) => openTasks(p.id).length).length / rows.length : null} />
+        <RingStat label="Contract entered" value={books ? String(rows.filter((p) => p.contract_value != null).length) : "Restricted"} hint={books ? "Stored contract values only" : "Books are restricted to the CEO"} pct={books && rows.length ? rows.filter((p) => p.contract_value != null).length / rows.length : null} />
+      </div>
       <details className="card mt-5">
         <summary className="cursor-pointer font-semibold text-ink">New project</summary>
         <form action={createProject} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

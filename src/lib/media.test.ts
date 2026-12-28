@@ -6,6 +6,7 @@ test("media kind follows the stored file name", () => {
   assert.equal(mediaKind("site-photo.JPG"), "image");
   assert.equal(mediaKind("toolbox-talk.mp4"), "video");
   assert.equal(mediaKind("orientation.m4a"), "audio");
+  assert.equal(mediaKind("site.HEIC"), "heic");
   assert.equal(mediaKind("license.pdf"), "document");
   assert.equal(mediaKind(null), "document");
 });

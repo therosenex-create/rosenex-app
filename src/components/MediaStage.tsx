@@ -21,6 +21,12 @@ export default function MediaStage({ items, empty }: { items: MediaItem[]; empty
         const kind = mediaKind(item.name);
         return (
           <figure key={item.id} className="overflow-hidden rounded-[20px] border border-line bg-white shadow-[0_10px_30px_rgba(26,25,23,0.05)]">
+            {kind === "heic" && (
+              <div className="px-4 py-6 text-[14px] text-mut">
+                This HEIC photo is stored, but this browser cannot display HEIC. Open the file to download it.
+                <a href={item.url!} target="_blank" rel="noreferrer" className="mt-2 block font-semibold text-bronze-deep underline">Open {item.name}</a>
+              </div>
+            )}
             {kind === "image" && (
               // Signed storage URLs are short-lived and host-specific.
               // eslint-disable-next-line @next/next/no-img-element

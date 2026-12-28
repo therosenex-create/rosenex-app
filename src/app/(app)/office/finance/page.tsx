@@ -7,6 +7,8 @@ import StatusPill from "@/components/StatusPill";
 import { Kpi, KpiRow } from "@/components/ui";
 import RingStat from "@/components/RingStat";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
+import { latestReport, receivablesFromReports } from "@/lib/dashboard";
+import type { FinancialReport } from "@/lib/business";
 
 const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
@@ -14,12 +16,13 @@ export default async function FinanceOverview() {
   const { supabase } = await requireRole(FINANCE);
   const moneyRows = await supabase.rpc("job_contract_list");
   const moneyById = new Map(((moneyRows.data ?? []) as { id: string; contract_value: number | null; budget: number | null }[]).map((r) => [r.id, r]));
-  const [{ data: jobs }, { data: apps }, { data: cos }, { data: costs }, { data: lines }] = await Promise.all([
+  const [{ data: jobs }, { data: apps }, { data: cos }, { data: costs }, { data: lines }, { data: reports }] = await Promise.all([
     supabase.from("jobs").select("id,name,job_no,client,location,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").order("name"),
     supabase.from("pay_apps").select("*").order("submitted_at", { ascending: true }),
     supabase.from("change_orders").select("*"),
     supabase.from("job_costs").select("project_id,amount,category"),
     supabase.from("pay_app_lines").select("pay_app_id,this_period,stored_materials"),
+    supabase.from("financial_reports").select("id,report_type,period_start,period_end,as_of,snapshot,created_at").order("as_of", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(40),
   ]);
   const projects = ((jobs ?? []) as Project[]).map((p) => ({ ...p, contract_value: moneyById.get(p.id)?.contract_value ?? null, budget: moneyById.get(p.id)?.budget ?? null }));
   const appList = (apps ?? []) as PayApp[];
@@ -29,7 +32,10 @@ export default async function FinanceOverview() {
   const pname = (id: string) => projects.find((p) => p.id === id)?.name ?? "—";
   const open = appList.filter((a) => ["Submitted", "Approved"].includes(a.status));
   const buckets = AGING_BUCKETS.map(([label, lo, hi]) => ({ label, items: open.filter((a) => { const d = ageDays(a.submitted_at!); return d >= lo && d <= hi; }) }));
-  const ar = open.reduce((t, a) => t + n(a.amount_due), 0);
+  const reportRows = (reports ?? []) as FinancialReport[];
+  const storedReceivables = receivablesFromReports(latestReport(reportRows, "A/R aging")?.snapshot, latestReport(reportRows, "Balance Sheet")?.snapshot);
+  const payAppReceivables = open.length ? open.reduce((t, a) => t + n(a.amount_due), 0) : null;
+  const receivablesLabel = storedReceivables.value != null ? money(storedReceivables.value) : payAppReceivables != null ? money(payAppReceivables) : "Not entered";
   const rows = projects.filter((p) => n(p.contract_value) || appList.some((a) => a.project_id === p.id) || costList.some((c) => c.project_id === p.id)).map((p) => {
     const mine = appList.filter((a) => a.project_id === p.id);
     const work = lineList.filter((l) => mine.some((a) => a.id === l.pay_app_id)).reduce((t, l) => t + n(l.this_period), 0);
@@ -51,13 +57,13 @@ export default async function FinanceOverview() {
         {invoices.length > 0 && <a className="btn-ink" download="rosenex_invoices.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Invoices CSV (QuickBooks import)</a>}
       </div>
       <div className="mt-6 grid gap-3 md:grid-cols-3">
-        <RingStat label="Open pay apps" value={String(open.length)} hint={open.length ? money(ar, 0) : "None outstanding"} pct={invoices.length ? open.length / invoices.length : null} />
+        <RingStat label="Open pay apps" value={String(open.length)} hint={open.length ? money(payAppReceivables ?? 0, 0) : "None outstanding"} pct={invoices.length ? open.length / invoices.length : null} />
         <RingStat label="Pending change orders" value={String(pendingCO.length)} hint={`${coList.length} change orders on file`} pct={coList.length ? pendingCO.length / coList.length : null} />
         <RingStat label="Projects with cost records" value={String(rows.length)} hint={`${projects.length} projects`} pct={projects.length ? rows.length / projects.length : null} />
       </div>
       <KpiRow>
-        <Kpi label="Open receivables" value={money(ar, 0)} tone={ar ? "bronze" : undefined} />
-        {buckets.map((b) => <Kpi key={b.label} label={`AR ${b.label}`} value={money(b.items.reduce((t, a) => t + n(a.amount_due), 0), 0)} tone={b.label === "Over 90" && b.items.length ? "bronze" : undefined} />)}
+        <Kpi label="Open receivables" value={receivablesLabel} tone={storedReceivables.value ? "bronze" : undefined} />
+        {buckets.map((b) => <Kpi key={b.label} label={`AR ${b.label}`} value={open.length ? money(b.items.reduce((t, a) => t + n(a.amount_due), 0), 0) : "Not entered"} tone={b.label === "Over 90" && b.items.length ? "bronze" : undefined} />)}
         <Kpi label="Change orders pending" value={String(pendingCO.length)} href="/approvals?view=all" />
       </KpiRow>
 

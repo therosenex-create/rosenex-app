@@ -8,6 +8,7 @@ import {
 } from "@/lib/business";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
+import RingStat from "@/components/RingStat";
 import OfficeFileAttach from "@/components/OfficeFileAttach";
 import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
@@ -64,6 +65,13 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
       <h1 className="h-page mt-1">Safety records</h1>
       <p className="mt-2 max-w-2xl text-mut">Incident, training, and inspection registers, plus historical signed forms. Live toolbox talks and safety forms still require a signature in the app and are listed below.</p>
       <Flash sp={sp} />
+      {safetyRecordsVisible ? (
+        <div className="mt-5 grid gap-3 md:grid-cols-3">
+          <RingStat label="Closed incidents" value={String(incidentRows.filter((i) => i.status === "Closed").length)} hint={`${incidentRows.length} incidents on file`} pct={incidentRows.length ? incidentRows.filter((i) => i.status === "Closed").length / incidentRows.length : null} />
+          <RingStat label="Training records" value={String(trainingRows.length)} hint="Stored training rows" pct={null} />
+          <RingStat label="Inspections" value={String(inspectionRows.length)} hint="Stored inspection rows" pct={null} />
+        </div>
+      ) : null}
       <KpiRow>
         <Kpi label="Open incidents" value={safetyRecordsVisible ? String(incidentRows.filter((i) => i.status !== "Closed").length) : "Restricted"} />
         <Kpi label="Training records" value={safetyRecordsVisible ? String(trainingRows.length) : "Restricted"} />

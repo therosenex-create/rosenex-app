@@ -12,6 +12,7 @@ import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import { saveAccount, saveBill, saveReport, saveTransaction, saveVendor } from "./actions";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
+import RingStat from "@/components/RingStat";
 
 const TABS = [
   ["accounts", "Chart of accounts"],
@@ -67,10 +68,15 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
       <h1 className="h-page mt-1">Accounting</h1>
       <p className="mt-2 max-w-2xl text-mut">Chart of accounts, general ledger, vendor bills, and report snapshots. QuickBooks Online stays the payroll system of record. This page does not calculate pay.</p>
       <Flash sp={sp} />
+      <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <RingStat label="Active accounts" value={String(acct.filter((a) => a.active).length)} hint={`${acct.length} accounts on file`} pct={acct.length ? acct.filter((a) => a.active).length / acct.length : null} />
+        <RingStat label="Open bills" value={String(billRows.filter((b) => b.status === "Open" || b.status === "Partial").length)} hint={billRows.length ? "From stored vendor bills" : "No vendor bills stored"} pct={null} />
+        <RingStat label="Report snapshots" value={String(reportRows.length)} hint="Stored QuickBooks snapshots" pct={null} />
+      </div>
       <KpiRow>
         <Kpi label="Accounts" value={String(acct.length)} />
         <Kpi label="Ledger rows" value={String(ledger.length)} />
-        <Kpi label="Open bills" value={money(openBills, 0)} tone={openBills ? "bronze" : undefined} />
+        <Kpi label="Open bills" value={billRows.length ? money(openBills, 0) : "Not entered"} tone={openBills ? "bronze" : undefined} />
         <Kpi label="Vendors" value={String(vendorRows.length)} />
         <Kpi label="Report snapshots" value={String(reportRows.length)} />
       </KpiRow>

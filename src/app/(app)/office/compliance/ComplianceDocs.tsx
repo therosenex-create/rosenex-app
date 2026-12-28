@@ -100,7 +100,7 @@ export default function ComplianceDocs({
         {shown.rows.map((d) => {
           const e = expiryLabel(daysLeft(d.expires_on));
           return (
-            <details key={d.id} className="card">
+            <details key={d.id} className="card min-w-0 max-w-full overflow-hidden">
               <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3">
                 <span className="min-w-0">
                   <b className="text-ink">{d.name}</b>

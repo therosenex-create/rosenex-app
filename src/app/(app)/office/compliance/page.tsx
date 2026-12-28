@@ -4,6 +4,7 @@ import { fmtDate } from "@/lib/format";
 import { daysLeft, expiryLabel, libraryCategories, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
+import RingStat from "@/components/RingStat";
 import DocForm from "./DocForm";
 import ComplianceDocs from "./ComplianceDocs";
 import { reviewEmployeeDocument, runReminders } from "./actions";
@@ -49,7 +50,12 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
         <form action={runReminders}><button className="btn">Send due reminders now</button></form>
       </div>
       <Flash sp={sp} />
-      {profile.role === "admin" ? (
+      {profile.role === "admin" ? (<>
+      <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <RingStat label="Current documents" value={String(docs.length - expired)} hint={`${docs.length} company documents on file`} pct={docs.length ? (docs.length - expired) / docs.length : null} />
+        <RingStat label="With a stored file" value={String(docs.filter((d) => d.path).length)} hint="From stored file paths" pct={docs.length ? docs.filter((d) => d.path).length / docs.length : null} />
+        <RingStat label="Expiring in 30 days" value={String(soon)} hint="From stored expiry dates" pct={null} />
+      </div>
       <KpiRow>
         <Kpi label="Documents" value={String(docs.length)} />
         <Kpi label="Expired" value={String(expired)} tone={expired ? "bronze" : undefined} />
@@ -58,7 +64,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
         <Kpi label="Company documents" value={String(docs.filter((d) => !d.holder_id).length)} />
         <Kpi label="Missing a file" value={String(docs.filter((d) => !d.path).length)} />
       </KpiRow>
-      ) : <p className="mt-4 text-[15px] text-mut">{CONFIDENTIAL_DOCS_RESTRICTED}</p>}
+      </>) : <p className="mt-4 text-[15px] text-mut">{CONFIDENTIAL_DOCS_RESTRICTED}</p>}
       <section className="mt-8">
         <h2 className="h-sec">Uploaded by employees</h2>
         <p className="mt-1 text-[15px] text-mut">{EMPLOYEE_DOC_VISIBILITY}</p>

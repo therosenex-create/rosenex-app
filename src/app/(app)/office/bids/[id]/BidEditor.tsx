@@ -98,8 +98,31 @@ export default function BidEditor({ initial, projectId }: { initial: Bid; projec
             </div>
           </div>
           <p className="mt-2 text-[13px] text-mut">Enter direct unit costs. Bid unit prices are built up with the markups on the right; allowances carry at face value. Price-list costs are 2025–26 Southern California starting points with prevailing wage labor. Replace them with your own numbers.</p>
-          <div className="mt-3 min-w-0">
-            <table className="tbl w-full table-fixed text-sm">
+          <div className="mt-3 grid gap-3 md:hidden">
+            {b.items.map((it, k) => (
+              <article key={it.id} className="card grid gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <b>Line {k + 1}</b>
+                  <button className="px-2 text-mut" aria-label={`Delete line ${k + 1}`} onClick={() => { setUndo({ item: it, k }); setB((x) => ({ ...x, items: x.items.filter((_, i) => i !== k) })); flash("Line deleted."); }}>Delete</button>
+                </div>
+                <label className="label">Description<input className="input" value={it.desc} onChange={(e) => setItem(k, { desc: e.target.value })} /></label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="label">Unit<select className="input" value={it.unit} onChange={(e) => setItem(k, { unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></label>
+                  <label className="label">Est. qty<input className="input text-right" inputMode="decimal" value={it.qty} onChange={(e) => setItem(k, { qty: e.target.value })} /></label>
+                  <label className="label">Unit cost<input className="input text-right" inputMode="decimal" value={it.cost} onChange={(e) => setItem(k, { cost: e.target.value })} /></label>
+                  <div><div className="label">Bid unit</div><div className="mt-1 tabular-nums">{entered ? money(c.rows[k].u) : "Not entered"}</div></div>
+                  <div><div className="label">Extended</div><div className="mt-1 tabular-nums">{entered ? money(c.rows[k].ext) : "Not entered"}</div></div>
+                </div>
+              </article>
+            ))}
+            {!b.items.length && <p className="rounded-[20px] border border-dashed border-line px-4 py-6 text-center text-[14px] text-mut">No line items. Add from the price list or add a blank line.</p>}
+            <div className="flex items-center justify-between rounded-[20px] border border-line bg-white px-4 py-3 font-bold">
+              <span>Total bid</span>
+              <span className="tabular-nums">{shown(c.total)}</span>
+            </div>
+          </div>
+          <div className="mt-3 hidden min-w-0 overflow-x-auto md:block">
+            <table className="tbl min-w-[860px] text-sm">
               <colgroup>
                 <col className="w-12" />
                 <col />

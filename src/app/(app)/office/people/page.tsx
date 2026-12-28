@@ -4,6 +4,7 @@ import { fmtDate } from "@/lib/format";
 import { inviteStaff, revokeInvite } from "../actions";
 import { loadDirectory, type DirectoryPerson } from "@/lib/directory";
 import { sessionAal2 } from "@/lib/auth";
+import RingStat from "@/components/RingStat";
 
 const STAFF_ROLES: Role[] = ["employee", "project_manager", "finance", "executive", "admin"];
 
@@ -29,6 +30,10 @@ export default async function People({ searchParams }: PageProps<"/office/people
       <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">People</p>
       <h1 className="h-page mt-1">{admin ? "People" : "Directory"}</h1>
       <p className="mt-2 text-mut">{all.filter((p) => p.role !== "customer" && p.active).length} active staff{canSeeCustomers ? ` · ${all.filter((p) => p.role === "customer").length} customer accounts` : ""}</p>
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <RingStat label="Active staff" value={String(all.filter((p) => p.role !== "customer" && p.active).length)} hint={`${all.filter((p) => p.role !== "customer").length} staff records`} pct={all.filter((p) => p.role !== "customer").length ? all.filter((p) => p.role !== "customer" && p.active).length / all.filter((p) => p.role !== "customer").length : null} />
+        <RingStat label="Shown in this view" value={String(list.length)} hint="After the current search" pct={null} />
+      </div>
       {!books && <p className="mt-1 text-[13px] text-mut">This directory shows names and work contact details only. Pay, hire dates, and personnel notes stay with the CEO.</p>}
 
       {admin && (

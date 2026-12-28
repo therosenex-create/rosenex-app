@@ -46,6 +46,15 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing
 .app-canvas .input {
   border-radius: 14px;
   background: #fffdf9;
+  min-width: 0;
+  max-width: 100%;
+}
+.app-canvas form,
+.app-canvas label,
+.app-canvas details,
+.app-canvas .card {
+  min-width: 0;
+  max-width: 100%;
 }
 .app-canvas .table-shell {
   border-radius: 20px;
@@ -106,12 +115,14 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-ink-2 px-5 text-[15px] font-medium text-white transition hover:bg-ink disabled:opacity-50;
   }
   .input {
-    @apply min-h-11 w-full rounded-md border border-line bg-white px-3 py-2 text-base outline-none transition focus:border-bronze-deep focus:ring-2 focus:ring-bronze/30;
+    @apply min-h-11 w-full min-w-0 max-w-full rounded-md border border-line bg-white px-3 py-2 text-base outline-none transition focus:border-bronze-deep focus:ring-2 focus:ring-bronze/30;
   }
   textarea.input {
     field-sizing: content;
     overflow: hidden;
     resize: none;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .label { @apply block text-[12px] font-medium tracking-[0.04em] text-mut; }
   .label > .input { @apply mt-1; }

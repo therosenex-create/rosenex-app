@@ -57,19 +57,19 @@ export default async function Documents({ searchParams }: PageProps<"/documents"
       {personal.error && <p className="mt-4 font-semibold text-bronze">{personal.error.message}</p>}
 
       <h2 className="h-sec mt-8">Pay and tax documents</h2>
-      <ul className="mt-3 divide-y divide-line">
+      <div className="mt-3 grid gap-3">
         {docs.map((d) => {
           const u = payUrl(d.storage_path);
           const when = d.doc_type === "Pay stub" ? `${d.pay_period_start ?? ""} to ${d.pay_period_end ?? ""}${d.pay_date ? ` · paid ${d.pay_date}` : ""}` : (d.tax_year ? String(d.tax_year) : "On file");
           return (
-            <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <article key={d.id} className="card flex flex-wrap items-center justify-between gap-3">
               <span><b>{d.doc_type}</b><span className="block text-[13px] text-mut">{when}</span></span>
               {u ? <a className="btn" href={u} target="_blank" rel="noreferrer">Open</a> : <span className="text-mut">File not available</span>}
-            </li>
+            </article>
           );
         })}
-        {!docs.length && !error && <li className="py-3 text-mut">Nothing has been published for you yet.</li>}
-      </ul>
+        {!docs.length && !error && <p className="text-mut">Nothing has been published for you yet.</p>}
+      </div>
 
       <h2 className="h-sec mt-8">Certifications, identification, forms, contracts, and personnel records</h2>
       <ul className="mt-3 divide-y divide-line">

@@ -30,4 +30,13 @@ Signed-in before-and-after screenshots need a staging login. This environment do
 
 - Project finance line tables and the pay-app schedule remain dense tables inside the design system.
 - No staging sample video was uploaded. Players work only when a real stored file exists.
+## Retest 17 fixes
+
+- Compliance edit fields stay inside the phone card, including long file names.
+- The bid schedule uses line cards on a phone, so description, extended amount, and total stay visible.
+- Dashboard rings no longer claim 100% without a stored comparison, and duplicate project and hour tiles were removed.
+- Finance receivables use the stored A/R snapshot when one exists. Aging tiles say Not entered when there are no pay applications.
+- HEIC photos say the browser cannot display them and offer the stored file.
+- No staging video was uploaded. The video player remains untested.
+
 - Staging retest of the signed-in redesign is still required.

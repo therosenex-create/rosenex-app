@@ -367,8 +367,8 @@ export default async function Dashboard() {
         <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Company position</p>
       <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <RingStat label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} jobs on file`} pct={d.jobs.length ? activeJobs.length / d.jobs.length : null} />
-        <RingStat label="Awarded records" value={wonBids.length + wonLeads.length ? String(wonBids.length + wonLeads.length) : "None recorded"} hint={`${openBids.length} open bids`} pct={(wonBids.length + openBids.length) ? wonBids.length / (wonBids.length + openBids.length) : null} />
-        <RingStat label="Workforce hours" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? "This week from time entries" : ATTENDANCE_RESTRICTED} pct={crewTime && lastHours ? Math.min(1, weekHours / Math.max(lastHours, weekHours, 1)) : crewTime ? (weekHours ? 1 : 0) : null} />
+        <RingStat label="Awarded records" value={wonBids.length + wonLeads.length ? String(wonBids.length + wonLeads.length) : "None recorded"} hint={`${openBids.length} open bids · no completion percentage`} pct={null} />
+        <RingStat label="Workforce hours" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? (d.lastWeek.length ? `Last week ${lastHours.toFixed(1)} h` : "No prior week to compare") : ATTENDANCE_RESTRICTED} pct={null} />
         <RingStat label="Open tasks" value={String(d.tasks.length)} hint={`${d.allTasks.filter((t) => t.status === "Done").length} completed tasks on file`} pct={d.allTasks.length ? d.allTasks.filter((t) => t.status === "Done").length / d.allTasks.length : null} />
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
@@ -376,9 +376,7 @@ export default async function Dashboard() {
         <KpiTile label="Open pipeline value" value={pipeline != null ? money(pipeline, 0) : "Not entered"} hint={pipeline != null ? `${openLeads.length} open inquiries · ${openBids.length} open bids` : "No verified pipeline amounts entered"} href="/office/inquiries" />
         <KpiTile label="Active bids" value={String(openBids.length + openLeads.filter((l) => l.status === "Quoting").length)} hint={nextDeadline ? `Next deadline ${fmtDate(nextDeadline)}` : "No upcoming deadline on file"} href="/office/bids?show=open" />
         <KpiTile label="Awarded contracts" value={wonBids.length + wonLeads.length ? String(wonBids.length + wonLeads.length) : "None recorded"} hint={finance ? (contractSum != null ? money(contractSum, 0) : "No awarded value entered") : BOOKS_RESTRICTED} href="/office/bids?show=Awarded" />
-        <KpiTile label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} total jobs`} href="/office/projects" bar={{ value: activeJobs.length, total: d.jobs.length }} ring={{ value: activeJobs.length, total: d.jobs.length }} />
-        <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "—"} hint={finance ? receivablesHint : "Books are restricted to the CEO"} href={finance ? "/office/accounting?tab=reports" : undefined} />
-        <KpiTile label="Weekly workforce hours" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? `${staff.length} active crew · ${d.lastWeek.length ? `last week ${lastHours.toFixed(1)} h` : "No prior period"}` : ATTENDANCE_RESTRICTED} href="/office/time" spark={crewTime ? hourDays.map((x) => x.hours) : undefined} />
+        <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "Not entered"} hint={finance ? receivablesHint : "Books are restricted to the CEO"} href={finance ? "/office/accounting?tab=reports" : undefined} />
         <KpiTile label="Pending actions" value={String(pendingActions)} hint={`${crewTime ? `${d.corrections.length} corrections · ` : ""}${d.tasks.length} tasks${finance ? ` · ${d.batches.length} payroll · ${d.cases.length} DIR` : ""}`} href="/tasks" />
       </div>
       </div>

@@ -46,7 +46,7 @@ export default function DocForm({ people, doc, categories = DOC_CATEGORIES }: { 
     router.refresh();
   }
   return (
-    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form onSubmit={submit} className="grid min-w-0 max-w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <label className="label sm:col-span-2 lg:col-span-4">Document<textarea name="name" defaultValue={doc?.name} required maxLength={200} rows={2} className="input min-h-11" placeholder="e.g. General liability certificate, CSLB license, OSHA 30 card" /></label>
       <label className="label">Type<select name="category" defaultValue={doc?.category ?? "Insurance"} className="input">{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
       <label className="label">Belongs to<select name="holder_id" defaultValue={doc?.holder_id ?? ""} className="input"><option value="">Company</option>{people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
