@@ -75,7 +75,7 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
   const max = niceMax(Math.max(0, ...shown.flatMap((p) => [p.revenue, p.expenses, p.cashIn, p.cashOut])));
   const w = 640;
   const h = 220;
-  const pad = { l: 44, r: 12, t: 12, b: 28 };
+  const pad = { l: 84, r: 16, t: 12, b: 28 };
   const innerW = w - pad.l - pad.r;
   const innerH = h - pad.t - pad.b;
   const group = shown.length ? innerW / shown.length : innerW;
@@ -101,13 +101,13 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
         <p className="mt-8 text-[14px] text-mut">No ledger or payment rows in this range. Current period has no recorded activity yet.</p>
       ) : (
         <div className="relative mt-3 w-full min-w-0 overflow-x-auto">
-          <svg viewBox={`0 0 ${w} ${h}`} className="h-[220px] w-full max-w-full" role="img" aria-label="Monthly financial performance">
+          <svg viewBox={`0 0 ${w} ${h}`} className="h-[220px] w-full max-w-full overflow-visible" role="img" aria-label="Monthly financial performance">
             {[0, 0.5, 1].map((t) => {
               const y = pad.t + innerH - t * innerH;
               return (
                 <g key={t}>
                   <line x1={pad.l} x2={w - pad.r} y1={y} y2={y} stroke="#E5E1D8" />
-                  <text x={pad.l - 6} y={y + 3} textAnchor="end" fontSize="10" fill={MUTED}>{money(max * t, 0)}</text>
+                  <text x={pad.l - 8} y={y + 3} textAnchor="end" fontSize="10" fill={MUTED}>{money(max * t, 0)}</text>
                 </g>
               );
             })}
@@ -268,7 +268,7 @@ export function SignedBars({ rows, empty }: { rows: { key: string; label: string
   if (!rows.length || max <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
   const w = 640;
   const h = 240;
-  const pad = { l: 72, r: 12, t: 16, b: 32 };
+  const pad = { l: 84, r: 16, t: 16, b: 32 };
   const innerW = w - pad.l - pad.r;
   const innerH = h - pad.t - pad.b;
   const zero = pad.t + innerH / 2;

@@ -46,6 +46,11 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   return (
     <div>
       <PageHeader eyebrow="Office records" title="Projects" detail="Awarded bids become projects automatically. Crews clock into Pre-construction and Active projects." />
+      <section className="card mt-5">
+        <h2 className="h-sec">Projects by status</h2>
+        <p className="mt-1 text-[13px] text-mut">Counts come from stored project statuses.</p>
+        <div className="mt-3"><CountBars rows={statusCounts} empty="No stored project statuses." /></div>
+      </section>
       <details className="card mt-5">
         <summary className="cursor-pointer font-semibold text-ink">New project</summary>
         <form action={createProject} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -69,7 +74,6 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
         <label className="label w-48">Status<select name="status" defaultValue={status} className="input"><option value="">Open projects</option>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <button className="btn">Filter</button>
       </form>
-      {statusCounts.length ? <section className="card mt-5"><h2 className="h-sec">Projects by status</h2><div className="mt-3"><CountBars rows={statusCounts} empty="No stored project statuses." /></div></section> : null}
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {rows.map((p) => {
           const t = openTasks(p.id);

@@ -218,6 +218,24 @@ export default async function Dashboard() {
     ...(decisions ? [[`${decisions} request${decisions === 1 ? "" : "s"} to decide`, "/approvals?view=waiting"] as [string, string]] : []),
     ...(toLock ? [[`${toLock} approved timesheet${toLock === 1 ? "" : "s"} for payroll`, "/office/timesheets?week=" + (d.sheets.find((t) => t.status === "Approved")?.week_start ?? "")] as [string, string]] : []),
   ];
+  const storedDeadlines = [
+    ...attention.map(([label, href]) => ({ key: href, href, title: label, detail: "Waiting on you" })),
+    ...d.bids.filter((b) => b.due_date && (daysTo(b.due_date) ?? -1) >= 0).sort((a, b) => a.due_date!.localeCompare(b.due_date!)).map((b) => ({
+      key: `bid-${b.id}`, href: `/office/bids/${b.id}`, title: b.name, detail: `${b.status} · due ${fmtDate(b.due_date)}`,
+    })),
+    ...upcomingLeads.filter((l) => l.bid_due).slice(0, 4).map((l) => ({
+      key: `lead-${l.id}`, href: `/office/inquiries/${l.id}`, title: l.organization || `${l.first_name} ${l.last_name}`, detail: `Inquiry bid due ${fmtDate(l.bid_due)}`,
+    })),
+    ...(finance ? d.bills.filter((b) => b.due_date).sort((a, b) => a.due_date!.localeCompare(b.due_date!)).slice(0, 4).map((b) => ({
+      key: `bill-${b.id}`, href: "/office/accounting?tab=bills", title: b.invoice_no ? `Bill ${b.invoice_no}` : "Open vendor bill", detail: `Due ${fmtDate(b.due_date)}`,
+    })) : []),
+    ...(finance ? d.cases.filter((c) => c.response_due).map((c) => ({
+      key: `dir-${c.id}`, href: "/office/dir", title: c.case_number || c.agency || "DIR case", detail: `Response due ${fmtDate(c.response_due)}`,
+    })) : []),
+    ...(crewTime ? d.corrections.slice(0, 3).map((c) => ({
+      key: `corr-${c.id}`, href: "/office/time", title: `${name(c.user_id)} punch correction`, detail: c.kind,
+    })) : []),
+  ];
 
   const leadRow = (l: Lead) => (
     <li key={l.id} className="flex justify-between gap-3 py-2">
@@ -386,19 +404,26 @@ export default async function Dashboard() {
         <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "Not entered"} hint={finance ? receivablesHint : "Books are restricted to the CEO"} href={finance ? "/office/accounting?tab=reports" : undefined} />
         <KpiTile label="Pending actions" value={String(pendingActions)} hint={`${crewTime ? `${d.corrections.length} corrections · ` : ""}${d.tasks.length} tasks${finance ? ` · ${d.batches.length} payroll · ${d.cases.length} DIR` : ""}`} href="/tasks" />
       </div>
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
         <section className="card min-w-0">
           <h2 className="h-sec">Monthly financial performance</h2>
           <p className="mt-1 text-[13px] text-mut">Partial ledger from imported transactions. This chart does not reconcile to the QuickBooks P&amp;L.</p>
           <div className="mt-3">{finance ? <FinancialChart series={months} /> : <p className="text-[14px] text-mut">Books are restricted to the CEO.</p>}</div>
         </section>
-        <section className="card">
+        <section className="card min-w-0">
           <h2 className="h-sec">Deadlines and alerts</h2>
-          <ul className="mt-3 divide-y divide-line text-[14px]">
-            {attention.map(([label, href]) => <li key={href} className="py-2"><Link href={href} className="font-medium text-bronze-deep underline">{label}</Link></li>)}
-            {upcomingBids.slice(0, 3).map((b) => <li key={b.id} className="py-2"><Link href={`/office/bids/${b.id}`} className="font-medium text-bronze-deep underline">{b.name}</Link><span className="block text-[13px] text-mut">Due {fmtDate(b.due_date)}</span></li>)}
-            {!attention.length && !upcomingBids.length && <li className="py-2 text-mut">No pending approvals or upcoming bid deadlines.</li>}
-          </ul>
+          {storedDeadlines.length ? (
+            <ul className="mt-3 divide-y divide-line text-[14px]">
+              {storedDeadlines.map((item) => (
+                <li key={item.key} className="py-2">
+                  <Link href={item.href} className="font-medium text-bronze-deep underline">{item.title}</Link>
+                  <span className="block text-[13px] text-mut">{item.detail}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 rounded-[16px] bg-paper-2 px-4 py-5 text-[14px] text-mut">No stored deadlines or alerts. Bid due dates, bill due dates, DIR response dates, and pending approvals appear here when those records exist.</p>
+          )}
         </section>
       </div>
       </div>

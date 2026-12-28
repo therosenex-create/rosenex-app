@@ -52,7 +52,12 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
       <p className="mt-2 max-w-2xl text-mut">QuickBooks Online Payroll is the system of record. Upload its PDFs, match each file to the person, then have the CEO approve and publish the batch. A W-2 file cannot be published to someone on file as a contractor, and a 1099 cannot be published to a W-2 employee.</p>
       <Flash sp={sp} />
       {batchError && <p className="mt-4 font-semibold text-bronze">{batchError.message}</p>}
-      {((batches ?? []) as Batch[]).length ? <section className="card mt-6"><h2 className="h-sec">Stored payroll batches</h2><p className="mt-1 text-[13px] text-mut">Counts only. This page does not calculate pay.</p><div className="mt-3"><CountBars rows={[...new Set(((batches ?? []) as Batch[]).map((b) => b.status))].map((status) => ({ key: status, label: status, count: ((batches ?? []) as Batch[]).filter((b) => b.status === status).length }))} empty="No stored payroll batches." /></div></section> : null}
+      <section className="card mt-6">
+        <h2 className="h-sec">Stored payroll batches</h2>
+        <p className="mt-1 text-[13px] text-mut">Counts only. This page does not calculate pay.</p>
+        <div className="mt-3"><CountBars rows={[...new Set(((batches ?? []) as Batch[]).map((b) => b.status))].map((status) => ({ key: status, label: status, count: ((batches ?? []) as Batch[]).filter((b) => b.status === status).length }))} empty="No stored payroll batches." /></div>
+      </section>
+      {((batches ?? []) as Batch[]).length ? <section className="card mt-4"><h2 className="h-sec">Batches by document type</h2><p className="mt-1 text-[13px] text-mut">Counts come from stored batch document types.</p><div className="mt-3"><CountBars rows={[...new Set(((batches ?? []) as Batch[]).map((b) => b.doc_type))].map((docType) => ({ key: docType, label: docType, count: ((batches ?? []) as Batch[]).filter((b) => b.doc_type === docType).length }))} empty="No stored payroll document types." /></div></section> : null}
       <nav className="mt-6 flex flex-wrap gap-2" aria-label="Payroll sections">
         <a href="#upload" className="btn">Upload</a>
         <a href="#review" className="btn">In review</a>

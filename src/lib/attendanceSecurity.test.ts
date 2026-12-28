@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const sql = readFileSync(new URL("../../supabase/migrations/0019_attendance_writer_lock.sql", import.meta.url), "utf8");
 const later = readFileSync(new URL("../../supabase/migrations/0021_admin_punch_source_guard.sql", import.meta.url), "utf8");
+const closed = readFileSync(new URL("../../supabase/migrations/0022_admin_closed_punch.sql", import.meta.url), "utf8");
 const addPunch = readFileSync(new URL("../app/(app)/office/actions.ts", import.meta.url), "utf8");
 
 test("clients cannot execute the attendance writer or its trigger helpers", () => {
@@ -31,4 +32,13 @@ test("administrator punches use an allowed source and are not GPS-verified", () 
   assert.match(later, /new\.source := 'Admin'/);
   assert.match(later, /Not independently GPS-verified/);
   assert.match(later, /source in \('App', 'Web'\) then 'Offline'/);
+});
+
+test("an administrator close keeps the original source and records the close", () => {
+  assert.match(closed, /admin_closed_at/);
+  assert.match(closed, /new\.admin_closed_by := auth\.uid\(\)/);
+  assert.match(closed, /new\.user_id is distinct from auth\.uid\(\)/);
+  assert.match(closed, /if old\.clock_out is null and new\.clock_out is not null/);
+  assert.doesNotMatch(closed, /admin_closed_at := now\(\);\s*new\.source/);
+  assert.match(closed, /Does not change source labels/);
 });

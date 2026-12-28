@@ -13,7 +13,7 @@ import { Kpi, KpiRow } from "@/components/ui";
 import { loadDirectory, loadExcludedPunchIds, markExcluded } from "@/lib/directory";
 
 type Person = { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null; employee_no?: string | null };
-type Punch = Entry & { meal_status?: string | null; meal_premium?: boolean | null; source?: string | null; out_lat?: number | null; out_lng?: number | null };
+type Punch = Entry & { meal_status?: string | null; meal_premium?: boolean | null; source?: string | null; out_lat?: number | null; out_lng?: number | null; admin_closed_at?: string | null };
 type Job = { id: string; name: string; job_no: string | null; geofence_lat?: number | null; geofence_lng?: number | null; geofence_radius_m?: number | null; geofence_label?: string | null };
 type PresenceEvent = {
   id: string; entry_id: string; user_id: string; job_id: string | null; job_name: string | null;
@@ -172,14 +172,31 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                 })}
               </RecordBoard>
               <h2 className="h-sec mt-8">Location exceptions</h2>
-              <RecordBoard empty="No location exceptions in this period.">
-                {reviewEvents.map((ev) => (
-                  <RecordCard key={ev.id} title={name(ev.user_id)} meta={`${fmtDate(ev.occurred_at)} · ${ev.job_name ?? "No job"} · ${ev.event_kind.replace("_", " ")}`} aside={reviewReason(ev)}>
-                    <p>{reviewReason(ev)}</p>
-                    <p className="mt-1 text-mut">{ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"} · {accuracyLabel(ev.accuracy_m)}</p>
-                  </RecordCard>
-                ))}
-              </RecordBoard>
+              {reviewEvents.length ? (
+                <div className="mt-3 space-y-5">
+                  {[...reviewEvents.reduce((groups, ev) => {
+                    const reason = reviewReason(ev);
+                    groups.set(reason, [...(groups.get(reason) ?? []), ev]);
+                    return groups;
+                  }, new Map<string, PresenceEvent[]>())].map(([reason, events]) => (
+                    <section key={reason} className="card">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 className="font-display text-[18px] font-medium text-ink">{reason}</h3>
+                        <span className="text-[13px] tabular-nums text-mut">{events.length} record{events.length === 1 ? "" : "s"}</span>
+                      </div>
+                      <div className="mt-3">
+                        <RecordBoard empty="No location exceptions in this group.">
+                          {events.map((ev) => (
+                            <RecordCard key={ev.id} title={name(ev.user_id)} meta={`${fmtDateTime(ev.occurred_at)} · ${ev.job_name ?? "No job"} · ${ev.event_kind.replace("_", " ")}`} aside={reason}>
+                              <p className="text-mut">{ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"} · {accuracyLabel(ev.accuracy_m)}</p>
+                            </RecordCard>
+                          ))}
+                        </RecordBoard>
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              ) : <p className="mt-3 text-mut">No location exceptions in this period.</p>}
             </>
           )}
         </>
@@ -202,7 +219,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           <article key={e.id} className="card">
             <b>{name(e.user_id)}</b>
             <p className="text-[15px]">{fmtTime(e.clock_in)} – {e.clock_out ? fmtTime(e.clock_out) : "open"} · {(workedMs(e, now) / 36e5).toFixed(2)} h</p>
-            <p className="text-[13px] text-mut">{e.job_name ?? "No job"}</p>
+            <p className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.source ? ` · ${e.source}` : ""}</p>
+            {e.admin_closed_at ? <p className="text-[13px] font-semibold text-bronze-deep">Closed by an administrator. The original source label stays on the punch.</p> : null}
           </article>
         ))}
         {!todayPunches.length && <p className="text-mut">No punches today.</p>}
