@@ -8,5 +8,6 @@ export default async function BidPage({ params }: PageProps<"/office/bids/[id]">
   const { supabase } = await requireRole(OFFICE);
   const { data } = await supabase.from("bids").select("*").eq("id", id).single<Bid>();
   if (!data) notFound();
-  return <BidEditor key={data.id} initial={{ ...data, items: data.items ?? [], addenda: data.addenda ?? [], checklist: data.checklist ?? {}, takeoff_notes: data.takeoff_notes ?? "", quote_log: data.quote_log ?? [] }} />;
+  const { data: job } = await supabase.from("jobs").select("id,name").eq("bid_id", id).maybeSingle();
+  return <BidEditor key={data.id} projectId={job?.id ?? null} initial={{ ...data, items: data.items ?? [], addenda: data.addenda ?? [], checklist: data.checklist ?? {}, takeoff_notes: data.takeoff_notes ?? "", quote_log: data.quote_log ?? [] }} />;
 }

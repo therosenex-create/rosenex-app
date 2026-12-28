@@ -24,15 +24,22 @@ export default function DocForm({ people, doc }: { people: Person[]; doc?: Compa
     const supabase = createClient();
     const row = { name: s("name"), category: s("category"), holder_id: s("holder_id") || null, issuer: s("issuer") || null, number: s("number") || null,
       issued_on: s("issued_on") || null, expires_on: s("expires_on") || null, notes: s("notes") || null };
-    const res = doc ? await supabase.from("company_documents").update(row).eq("id", doc.id).select("id,path").single()
-                    : await supabase.from("company_documents").insert(row).select("id,path").single();
+    const res = doc ? await supabase.from("company_documents").update(row).eq("id", doc.id).select("id,path,file_name,version_no").single()
+                    : await supabase.from("company_documents").insert(row).select("id,path,file_name,version_no").single();
     if (res.error) { setBusy(false); return setError(res.error.message); }
     if (file && file.size) {
       const path = `${res.data.id}/${Date.now()}-${safeFileName(file.name)}`;
       const up = await supabase.storage.from("company-docs").upload(path, file, { contentType: file.type || undefined });
       if (up.error) { setBusy(false); return setError(`Saved, but the file didn't upload: ${up.error.message}`); }
-      await supabase.from("company_documents").update({ path, file_name: file.name }).eq("id", res.data.id);
-      if (res.data.path) await supabase.storage.from("company-docs").remove([res.data.path]);
+      const nextVersion = (res.data.version_no ?? 1) + (doc && res.data.path ? 1 : 0);
+      if (doc && res.data.path) {
+        const kept = await supabase.from("company_document_versions").insert({
+          document_id: res.data.id, version_no: res.data.version_no ?? 1, path: res.data.path, file_name: res.data.file_name,
+          notes: "Replaced by a new file. The previous file stays in this version record.",
+        });
+        if (kept.error) { setBusy(false); return setError(kept.error.message); }
+      }
+      await supabase.from("company_documents").update({ path, file_name: file.name, version_no: doc && res.data.path ? nextVersion : (res.data.version_no ?? 1) }).eq("id", res.data.id);
     }
     setBusy(false);
     if (!doc) form.reset();

@@ -73,6 +73,9 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               </>}
               <div className="sm:col-span-3"><div className="label">Scope</div><p className="whitespace-pre-wrap">{p.description || "—"}</p></div>
               {p.bid_id && office && <div className="sm:col-span-3"><Link href={`/office/bids/${p.bid_id}`} className="text-bronze-deep underline">Open the original bid</Link></div>}
+              <div><div className="label">Open tasks</div>{taskList.filter((t) => t.status !== "Done").length}</div>
+              <div><div className="label">Daily reports</div>{reportList.length}</div>
+              <div><div className="label">Team</div>{teamIds.size}</div>
             </section>
             <section className="card">
               <div className="flex items-baseline justify-between"><h2 className="h-sec">Latest daily reports</h2><Link href={`/projects/${p.id}/reports/new`} className="btn-bronze">New daily report</Link></div>
@@ -201,9 +204,10 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <h2 className="h-sec">Project activity</h2>
           <ol className="mt-3 space-y-3">
             {[
+              { id: "created", at: p.created_at, title: `Project opened · ${p.status}`, href: `/projects/${p.id}` },
               ...reportList.map((r) => ({ id: `r-${r.id}`, at: r.created_at, title: `Daily report · ${fmtDate(r.report_date)}`, href: `/projects/${p.id}/reports/${r.id}` })),
               ...fileList.map((f) => ({ id: `f-${f.id}`, at: f.created_at, title: `${f.category}: ${f.name}`, href: `/projects/${p.id}?tab=files` })),
-              ...taskList.map((t) => ({ id: `t-${t.id}`, at: t.updated_at || t.created_at, title: `Task · ${t.title}`, href: `/tasks/${t.id}` })),
+              ...taskList.map((t) => ({ id: `t-${t.id}`, at: t.updated_at || t.created_at, title: `Task · ${t.title} · ${t.status}`, href: `/tasks/${t.id}` })),
             ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40).map((item) => (
               <li key={item.id} className="border-l-2 border-line pl-3">
                 <Link href={item.href} className="text-[13px] font-medium text-ink hover:text-bronze-deep">{item.title}</Link>

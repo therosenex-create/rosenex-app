@@ -8,7 +8,7 @@ import { deleteBid, duplicateBid, syncJobForBid } from "../../actions";
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export default function BidEditor({ initial }: { initial: Bid }) {
+export default function BidEditor({ initial, projectId }: { initial: Bid; projectId: string | null }) {
   const [b, setB] = useState<Bid>(initial);
   const [saved, setSaved] = useState("Saved");
   const [undo, setUndo] = useState<{ item: Item; k: number } | null>(null);
@@ -76,7 +76,11 @@ export default function BidEditor({ initial }: { initial: Bid }) {
         <label className="label">Status<select className="input" value={b.status} onChange={(e) => set("status", e.target.value)}>{BID_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         {field("estimator", "Estimator")}{field("eng_estimate", "Engineer's estimate ($)")}
       </div>
-      {["Awarded", "In progress"].includes(b.status) && <p className="mt-2 text-sm text-ok">This bid is an active job, so crews can clock into it.</p>}
+      {["Awarded", "In progress"].includes(b.status) && (
+        <p className="mt-2 text-sm text-ok">
+          {projectId ? <>This bid is an active job. <Link href={`/projects/${projectId}`} className="font-semibold underline">Open the project</Link>.</> : "Awarded. Save the bid to create the project crews can clock into."}
+        </p>
+      )}
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">

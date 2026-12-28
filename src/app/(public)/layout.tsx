@@ -7,7 +7,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <PublicHeader />
       <main className="flex-1">{children}</main>
       <footer className="border-t border-line py-6 text-center text-[13px] text-mut">
-        {COMPANY.name} · {COMPANY.license} · <a className="underline underline-offset-4" href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> · {COMPANY.phoneMain}
+        {COMPANY.name} · {COMPANY.license} · {COMPANY.address} · <a className="underline underline-offset-4" href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> · {COMPANY.phoneMain}
       </footer>
     </>
   );

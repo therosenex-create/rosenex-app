@@ -5,7 +5,8 @@ import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import DocForm from "./DocForm";
-import { deleteDoc, reviewEmployeeDocument, runReminders } from "./actions";
+import { deleteDoc, reviewEmployeeDocument, runReminders, saveDocumentSignature } from "./actions";
+import { SIGNATURE_STATUSES, type CompanyDocVersion } from "@/lib/compliance";
 import { RESTRICTED_DOC_CATEGORIES, type EmployeeDoc } from "@/lib/employeeDocs";
 import { loadDirectory } from "@/lib/directory";
 
@@ -13,11 +14,13 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
   const sp = await searchParams;
   const { supabase, profile } = await requireRole(OFFICE);
   const canWrite = profile.role === "admin";
-  const [{ data }, { data: people }, uploaded] = await Promise.all([
+  const [{ data }, { data: people }, uploaded, versions] = await Promise.all([
     supabase.from("company_documents").select("*").order("expires_on", { ascending: true, nullsFirst: false }),
     loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("employee_documents").select("id, owner_id, category, name, issuer, document_number, issued_on, expires_on, storage_path, file_name, status, replaces_id, review_note, created_at").order("created_at", { ascending: false }),
+    supabase.from("company_document_versions").select("id, document_id, version_no, path, file_name, notes, created_at").order("version_no", { ascending: false }),
   ]);
+  const versionRows = (versions.data ?? []) as CompanyDocVersion[];
   const docs = (data ?? []) as CompanyDoc[];
   const personal = (uploaded.data ?? []) as EmployeeDoc[];
   const paths = docs.filter((d) => d.path).map((d) => d.path!);
@@ -103,7 +106,24 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
           <div className="mt-4 flex flex-wrap gap-3 text-[15px]">
             {url(d.path) ? <a href={url(d.path)!} target="_blank" rel="noreferrer" className="font-semibold text-bronze-deep underline">Open {d.file_name}</a> : <span className="text-mut">No file attached</span>}
             {d.issuer && <span>Issuer: {d.issuer}</span>}{d.issued_on && <span>Issued {fmtDate(d.issued_on)}</span>}
+            {d.signed_on && <span>Signed {fmtDate(d.signed_on)}{d.signed_by ? ` by ${d.signed_by}` : ""}</span>}
           </div>
+          {versionRows.some((v) => v.document_id === d.id) && (
+            <ul className="mt-3 divide-y divide-line text-[13px]">
+              {versionRows.filter((v) => v.document_id === d.id).map((v) => (
+                <li key={v.id} className="py-2">Version {v.version_no} · {v.file_name ?? "No file name"} · {fmtDate(v.created_at)}{v.notes ? ` · ${v.notes}` : ""}</li>
+              ))}
+            </ul>
+          )}
+          {canWrite && (
+            <form action={saveDocumentSignature} className="mt-4 grid gap-3 sm:grid-cols-3">
+              <input type="hidden" name="id" value={d.id} />
+              <label className="label">Signature<select name="signature_status" defaultValue={d.signature_status ?? "Not required"} className="input">{SIGNATURE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
+              <label className="label">Signed on<input type="date" name="signed_on" defaultValue={d.signed_on ?? ""} className="input" /></label>
+              <label className="label">Signed by<input name="signed_by" defaultValue={d.signed_by ?? ""} className="input" /></label>
+              <div><button className="btn">Save signature status</button></div>
+            </form>
+          )}
           {canWrite && <div className="mt-4"><DocForm people={list} doc={d} /></div>}
           {canWrite && <form action={deleteDoc} className="mt-3 flex items-center gap-2"><input type="hidden" name="id" value={d.id} /><label className="text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button className="btn min-h-9">Delete document</button></form>}
         </details>); })}

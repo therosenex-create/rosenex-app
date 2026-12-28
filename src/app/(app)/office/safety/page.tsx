@@ -12,7 +12,7 @@ import OfficeFileAttach from "@/components/OfficeFileAttach";
 import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import SafetyArchiveForm from "./SafetyArchiveForm";
-import { saveIncident, saveInspection, saveTraining } from "./actions";
+import { saveIncident, saveInspection, saveTraining, updateIncidentStatus } from "./actions";
 import { loadDirectory } from "@/lib/directory";
 import { SAFETY_RECORDS_RESTRICTED } from "@/lib/crewAccess";
 
@@ -29,7 +29,7 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
   const q = typeof sp.q === "string" ? sp.q.toLowerCase() : "";
   const { supabase, profile } = await requireRole(OFFICE);
   const safetyRecordsVisible = profile.role !== "executive";
-  const [{ data: incidents }, { data: training }, { data: inspections }, { data: archives }, { data: jobs }, { data: people }, { data: liveForms }, { data: talks }] = await Promise.all([
+  const [{ data: incidents }, { data: training }, { data: inspections }, { data: archives }, { data: jobs }, { data: people }, { data: liveForms }, { data: talks }, signatures] = await Promise.all([
     supabase.from("safety_incidents").select("*").order("incident_date", { ascending: false }).limit(300),
     supabase.from("safety_training_records").select("*").order("completed_on", { ascending: false }).limit(300),
     supabase.from("safety_inspections").select("*").order("inspection_date", { ascending: false }).limit(300),
@@ -38,7 +38,9 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
     loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("safety_forms").select("id, form_type, form_date, description, project_id").order("form_date", { ascending: false }).limit(20),
     supabase.from("toolbox_talks").select("id, topic, talk_date, project_id").order("talk_date", { ascending: false }).limit(20),
+    supabase.from("toolbox_signatures").select("talk_id"),
   ]);
+  const signatureCount = (talkId: string) => (signatures.data ?? []).filter((s) => s.talk_id === talkId).length;
   const incidentRows = (incidents ?? []) as SafetyIncident[];
   const trainingRows = (training ?? []) as SafetyTraining[];
   const inspectionRows = (inspections ?? []) as SafetyInspection[];
@@ -101,6 +103,13 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
               </div>
               <p className="mt-1 text-[15px]">{r.description}</p>
               <p className="mt-1 text-[13px] text-mut">{jobName(r.project_id)} · {person(r.employee_id)}{r.corrective_action ? ` · ${r.corrective_action}` : ""}</p>
+              {profile.role === "admin" && (
+                <form action={updateIncidentStatus} className="mt-3 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="id" value={r.id} />
+                  <label className="label">Status<select name="status" defaultValue={r.status} className="input">{INCIDENT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
+                  <button className="btn">Save status</button>
+                </form>
+              )}
               <ModuleFileLink path={r.storage_path} name={r.file_name ?? "incident"} fields={[r.description]} signedUrl={fileUrl(r.storage_path)}
                 missing={<OfficeFileAttach bucket="safety-archive" table="safety_incidents" id={r.id} pathPrefix={`incidents/${r.id}`} />} />
             </article>
@@ -186,7 +195,7 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
             <li key={f.id} className="py-2"><b>{f.form_type}</b> <span className="text-mut">{fmtDate(f.form_date)} · {jobName(f.project_id)} · {f.description}</span></li>
           ))}
           {(talks ?? []).map((t) => (
-            <li key={t.id} className="py-2"><b>Toolbox talk</b> <span className="text-mut">{fmtDate(t.talk_date)} · {jobName(t.project_id)} · {t.topic}</span></li>
+            <li key={t.id} className="py-2"><b>Toolbox talk</b> <span className="text-mut">{fmtDate(t.talk_date)} · {jobName(t.project_id)} · {t.topic} · {signatureCount(t.id)} signed</span></li>
           ))}
           {!liveForms?.length && !talks?.length && <li className="py-2 text-mut">No live safety forms or toolbox talks yet.</li>}
         </ul>

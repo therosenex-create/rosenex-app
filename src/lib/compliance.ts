@@ -1,6 +1,11 @@
 export type CompanyDoc = {
   id: string; name: string; category: string; holder_id: string | null; issuer: string | null; number: string | null;
   issued_on: string | null; expires_on: string | null; path: string | null; file_name: string | null; notes: string | null; created_at: string;
+  version_no?: number; signature_status?: string; signed_on?: string | null; signed_by?: string | null;
+};
+export const SIGNATURE_STATUSES = ["Not required", "Awaiting signature", "Signed", "Declined"] as const;
+export type CompanyDocVersion = {
+  id: string; document_id: string; version_no: number; path: string | null; file_name: string | null; notes: string | null; created_at: string;
 };
 export const DOC_CATEGORIES = ["License", "Insurance", "Bond", "DIR / prevailing wage", "Certification", "Safety", "Tax / W-9", "Other"];
 /** Days until expiry in Pacific time (negative = expired), or null when there is no expiry. */

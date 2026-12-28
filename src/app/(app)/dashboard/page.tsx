@@ -448,7 +448,7 @@ export default async function Dashboard() {
               <li key={`rpt-${row.user_id}-${row.project_id}`} className="py-2 text-[13px]"><Link href="/office/attendance" className="font-medium text-bronze-deep underline">Missing daily report</Link><span className="block text-mut">{name(row.user_id)} · {d.jobs.find((j) => j.id === row.project_id)?.name ?? "Project"}</span></li>
             ))}
             {d.corrections.slice(0, 4).map((c) => (
-              <li key={c.id} className="flex justify-between gap-2 py-2 text-[13px]"><span><b>Time correction</b><span className="block text-mut">{name(c.user_id)} · {c.kind}</span></span><span className="text-bronze-deep">Pending</span></li>
+              <li key={c.id} className="flex justify-between gap-2 py-2 text-[13px]"><span><Link href="/office/time" className="font-medium text-bronze-deep underline">Time correction</Link><span className="block text-mut">{name(c.user_id)} · {c.kind}</span></span><span className="text-bronze-deep">Pending</span></li>
             ))}
             {d.tasks.slice(0, 4).map((t) => (
               <li key={t.id} className="py-2 text-[13px]"><Link href={`/tasks/${t.id}`} className="font-medium text-bronze-deep underline">{t.title}</Link><span className="block text-mut">{t.due_date ? fmtDate(t.due_date) : "No due date"}</span></li>

@@ -38,6 +38,17 @@ export async function saveTraining(form: FormData) {
   back("/office/safety?tab=training", "ok", "Training record saved.");
 }
 
+export async function updateIncidentStatus(form: FormData) {
+  const { supabase } = await requireRole(["admin"]);
+  const id = s(form, "id");
+  const status = s(form, "status");
+  if (!["Open", "Investigating", "Closed"].includes(status)) back("/office/safety?tab=incidents", "error", "Choose a status.");
+  const { error } = await supabase.from("safety_incidents").update({ status }).eq("id", id);
+  if (error) back("/office/safety?tab=incidents", "error", error.message);
+  revalidatePath("/office/safety");
+  back("/office/safety?tab=incidents", "ok", "Incident status saved.");
+}
+
 export async function saveInspection(form: FormData) {
   const { supabase, profile } = await requireRole(OFFICE);
   if (profile.role === "executive") back("/office/safety?tab=inspections", "error", SAFETY_RECORDS_RESTRICTED);
