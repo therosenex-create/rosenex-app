@@ -100,14 +100,15 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
       {empty ? (
         <p className="mt-8 text-[14px] text-mut">No ledger or payment rows in this range. Current period has no recorded activity yet.</p>
       ) : (
-        <div className="relative mt-3 grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-2">
-          <div className="flex h-[188px] flex-col justify-between pt-1 text-right text-[12px] tabular-nums text-mut sm:h-[208px] sm:text-[13px]">
-            <span>{money(max, 0)}</span>
-            <span>{money(max / 2, 0)}</span>
-            <span>{money(0, 0)}</span>
+        <div className="relative mt-3 w-full min-w-0">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-2">
+          <div className="relative text-right text-[12px] tabular-nums text-mut sm:text-[13px]">
+            <div className="invisible whitespace-nowrap">{money(max, 0)}</div>
+            {[1, 0.5, 0].map((t) => (
+              <span key={t} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${((pad.t + innerH - t * innerH) / h) * 100}%` }}>{money(max * t, 0)}</span>
+            ))}
           </div>
-          <div className="min-w-0">
-          <svg viewBox={`0 0 ${w} ${h}`} className="h-[188px] w-full max-w-full sm:h-[208px]" role="img" aria-label="Monthly financial performance">
+          <svg viewBox={`0 0 ${w} ${h}`} className="block h-auto w-full max-w-full" role="img" aria-label="Monthly financial performance">
             {[0, 0.5, 1].map((t) => {
               const y = pad.t + innerH - t * innerH;
               return <line key={t} x1={pad.l} x2={w - pad.r} y1={y} y2={y} stroke="#E5E1D8" />;
@@ -134,9 +135,10 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
               );
             })}
           </svg>
-          <div className="mt-1 grid text-center text-[11px] text-mut sm:text-[12px]" style={{ gridTemplateColumns: `repeat(${Math.max(shown.length, 1)}, minmax(0, 1fr))` }}>
-            {shown.map((p) => <span key={p.key} className="truncate">{p.label}</span>)}
           </div>
+          <div className="mt-1 grid gap-2 text-center text-[11px] text-mut sm:text-[12px]" style={{ gridTemplateColumns: `auto repeat(${Math.max(shown.length, 1)}, minmax(0, 1fr))` }}>
+            <span className="invisible whitespace-nowrap pr-2 text-[12px] sm:text-[13px]">{money(max, 0)}</span>
+            {shown.map((p) => <span key={p.key} className="truncate">{p.label}</span>)}
           </div>
           {tip && (
             <div className="pointer-events-none fixed z-50 max-w-xs rounded-md border border-line bg-white px-2.5 py-1.5 text-[12px] text-ink shadow-lg" style={{ left: tip.x + 12, top: tip.y + 12 }}>{tip.label}</div>
@@ -240,7 +242,7 @@ export function CountBars({ rows, empty }: { rows: { key: string; label: string;
         </ul>
       </div>
       <div className="min-w-0 overflow-x-auto">
-        <svg viewBox={`0 0 ${w} ${h}`} className="h-[248px] w-full max-w-full" role="img" aria-label="Stored counts">
+        <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full max-w-full" role="img" aria-label="Stored counts">
           {[0, 0.5, 1].map((t) => {
             const y = pad.t + innerH - t * innerH;
             return (

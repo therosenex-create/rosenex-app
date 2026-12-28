@@ -185,24 +185,31 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                     groups.set(reason, [...(groups.get(reason) ?? []), ev]);
                     return groups;
                   }, new Map<string, PresenceEvent[]>())].map(([reason, events]) => (
-                    <details key={reason} className="card" open>
-                      <summary className="cursor-pointer list-none">
+                    <details key={reason} className="card group" open>
+                      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <h3 className="font-display text-[18px] font-medium text-ink">{reason}</h3>
-                          <span className="text-[13px] tabular-nums text-mut">{events.length} record{events.length === 1 ? "" : "s"}</span>
+                          <span className="inline-flex items-center gap-2 text-[13px] tabular-nums text-mut">
+                            {events.length} record{events.length === 1 ? "" : "s"}
+                            <span className="rounded-full border border-line px-2 py-0.5 text-[12px] font-medium text-ink group-open:hidden">Show records</span>
+                            <span className="hidden rounded-full border border-line px-2 py-0.5 text-[12px] font-medium text-ink group-open:inline">Hide records</span>
+                          </span>
                         </div>
                       </summary>
                       <ul className="mt-3 divide-y divide-line">
-                        {events.map((ev) => (
+                        {events.map((ev) => {
+                          const accuracy = accuracyLabel(ev.accuracy_m);
+                          return (
                           <li key={ev.id} className="py-2.5">
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <b className="text-[15px]">{name(ev.user_id)}</b>
                               <span className="text-[13px] text-mut">{fmtDateTime(ev.occurred_at)}</span>
                             </div>
-                            <p className="mt-0.5 text-[13px] text-mut">{ev.job_name ?? "No job"} · {ev.event_kind.replace("_", " ")} · {ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"} · {accuracyLabel(ev.accuracy_m)}</p>
+                            <p className="mt-0.5 text-[13px] text-mut">{ev.job_name ?? "No job"} · {ev.event_kind.replace("_", " ")} · {ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"}{accuracy !== reason ? ` · ${accuracy}` : ""}</p>
                             {replaced.has(ev.entry_id) ? <p className="mt-0.5 text-[13px] font-semibold text-bronze-deep">Replaced by a correction. The original attendance record stays.</p> : null}
                           </li>
-                        ))}
+                          );
+                        })}
                       </ul>
                     </details>
                   ))}
