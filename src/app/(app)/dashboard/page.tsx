@@ -218,22 +218,27 @@ export default async function Dashboard() {
     ...(decisions ? [[`${decisions} request${decisions === 1 ? "" : "s"} to decide`, "/approvals?view=waiting"] as [string, string]] : []),
     ...(toLock ? [[`${toLock} approved timesheet${toLock === 1 ? "" : "s"} for payroll`, "/office/timesheets?week=" + (d.sheets.find((t) => t.status === "Approved")?.week_start ?? "")] as [string, string]] : []),
   ];
+  const pastDue = (date?: string | null) => Boolean(date && date.slice(0, 10) < today);
   const storedDeadlines = [
-    ...attention.map(([label, href]) => ({ key: href, href, title: label, detail: "Waiting on you" })),
+    ...attention.map(([label, href]) => ({ key: href, href, title: label, detail: "Waiting on you", pastDue: false })),
     ...d.bids.filter((b) => b.due_date && (daysTo(b.due_date) ?? -1) >= 0).sort((a, b) => a.due_date!.localeCompare(b.due_date!)).map((b) => ({
-      key: `bid-${b.id}`, href: `/office/bids/${b.id}`, title: b.name, detail: `${b.status} · due ${fmtDate(b.due_date)}`,
+      key: `bid-${b.id}`, href: `/office/bids/${b.id}`, title: b.name, detail: `${b.status} · due ${fmtDate(b.due_date)}`, pastDue: false,
     })),
     ...upcomingLeads.filter((l) => l.bid_due).slice(0, 4).map((l) => ({
-      key: `lead-${l.id}`, href: `/office/inquiries/${l.id}`, title: l.organization || `${l.first_name} ${l.last_name}`, detail: `Inquiry bid due ${fmtDate(l.bid_due)}`,
+      key: `lead-${l.id}`, href: `/office/inquiries/${l.id}`, title: l.organization || `${l.first_name} ${l.last_name}`, detail: `Inquiry bid due ${fmtDate(l.bid_due)}`, pastDue: false,
     })),
     ...(finance ? d.bills.filter((b) => b.due_date).sort((a, b) => a.due_date!.localeCompare(b.due_date!)).slice(0, 4).map((b) => ({
-      key: `bill-${b.id}`, href: "/office/accounting?tab=bills", title: b.invoice_no ? `Bill ${b.invoice_no}` : "Open vendor bill", detail: `Due ${fmtDate(b.due_date)}`,
+      key: `bill-${b.id}`, href: "/office/accounting?tab=bills", title: b.invoice_no ? `Bill ${b.invoice_no}` : "Open vendor bill",
+      detail: pastDue(b.due_date) ? `Past due · was due ${fmtDate(b.due_date)}` : `Due ${fmtDate(b.due_date)}`,
+      pastDue: pastDue(b.due_date),
     })) : []),
     ...(finance ? d.cases.filter((c) => c.response_due).map((c) => ({
-      key: `dir-${c.id}`, href: "/office/dir", title: c.case_number || c.agency || "DIR case", detail: `Response due ${fmtDate(c.response_due)}`,
+      key: `dir-${c.id}`, href: "/office/dir", title: c.case_number || c.agency || "DIR case",
+      detail: pastDue(c.response_due) ? `Past due · response was due ${fmtDate(c.response_due)}` : `Response due ${fmtDate(c.response_due)}`,
+      pastDue: pastDue(c.response_due),
     })) : []),
     ...(crewTime ? d.corrections.slice(0, 3).map((c) => ({
-      key: `corr-${c.id}`, href: "/office/time", title: `${name(c.user_id)} punch correction`, detail: c.kind,
+      key: `corr-${c.id}`, href: "/office/time", title: `${name(c.user_id)} punch correction`, detail: c.kind, pastDue: false,
     })) : []),
   ];
 
@@ -416,8 +421,11 @@ export default async function Dashboard() {
             <ul className="mt-3 divide-y divide-line text-[14px]">
               {storedDeadlines.map((item) => (
                 <li key={item.key} className="py-2">
-                  <Link href={item.href} className="font-medium text-bronze-deep underline">{item.title}</Link>
-                  <span className="block text-[13px] text-mut">{item.detail}</span>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <Link href={item.href} className="font-medium text-bronze-deep underline">{item.title}</Link>
+                    {item.pastDue ? <span className="rounded-full bg-[#F4EDE3] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-bronze-deep">Past due</span> : null}
+                  </div>
+                  <span className={`block text-[13px] ${item.pastDue ? "font-semibold text-bronze-deep" : "text-mut"}`}>{item.detail}</span>
                 </li>
               ))}
             </ul>

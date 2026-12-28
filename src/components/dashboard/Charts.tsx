@@ -74,12 +74,12 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
   }, [range, series]);
   const max = niceMax(Math.max(0, ...shown.flatMap((p) => [p.revenue, p.expenses, p.cashIn, p.cashOut])));
   const w = 640;
-  const h = 220;
-  const pad = { l: 84, r: 16, t: 12, b: 28 };
+  const h = 240;
+  const pad = { l: 8, r: 8, t: 8, b: 8 };
   const innerW = w - pad.l - pad.r;
   const innerH = h - pad.t - pad.b;
   const group = shown.length ? innerW / shown.length : innerW;
-  const barW = Math.max(4, Math.min(14, group / 5));
+  const barW = Math.max(6, Math.min(16, group / 5));
   const empty = shown.every((p) => !p.revenue && !p.expenses && !p.cashIn && !p.cashOut);
 
   return (
@@ -100,16 +100,17 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
       {empty ? (
         <p className="mt-8 text-[14px] text-mut">No ledger or payment rows in this range. Current period has no recorded activity yet.</p>
       ) : (
-        <div className="relative mt-3 w-full min-w-0 overflow-x-auto">
-          <svg viewBox={`0 0 ${w} ${h}`} className="h-[220px] w-full max-w-full overflow-visible" role="img" aria-label="Monthly financial performance">
+        <div className="relative mt-3 grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-2">
+          <div className="flex h-[188px] flex-col justify-between pt-1 text-right text-[12px] tabular-nums text-mut sm:h-[208px] sm:text-[13px]">
+            <span>{money(max, 0)}</span>
+            <span>{money(max / 2, 0)}</span>
+            <span>{money(0, 0)}</span>
+          </div>
+          <div className="min-w-0">
+          <svg viewBox={`0 0 ${w} ${h}`} className="h-[188px] w-full max-w-full sm:h-[208px]" role="img" aria-label="Monthly financial performance">
             {[0, 0.5, 1].map((t) => {
               const y = pad.t + innerH - t * innerH;
-              return (
-                <g key={t}>
-                  <line x1={pad.l} x2={w - pad.r} y1={y} y2={y} stroke="#E5E1D8" />
-                  <text x={pad.l - 8} y={y + 3} textAnchor="end" fontSize="10" fill={MUTED}>{money(max * t, 0)}</text>
-                </g>
-              );
+              return <line key={t} x1={pad.l} x2={w - pad.r} y1={y} y2={y} stroke="#E5E1D8" />;
             })}
             {shown.map((p, i) => {
               const x = pad.l + i * group + group / 2;
@@ -129,11 +130,14 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
                     const bh = (b.v / max) * innerH;
                     return <rect key={b.c + b.dx} x={x + b.dx * barW - barW / 2} y={pad.t + innerH - bh} width={barW} height={Math.max(bh, b.v ? 1 : 0)} fill={b.c} rx="1" />;
                   })}
-                  <text x={x} y={h - 8} textAnchor="middle" fontSize="10" fill={MUTED}>{p.label}</text>
                 </g>
               );
             })}
           </svg>
+          <div className="mt-1 grid text-center text-[11px] text-mut sm:text-[12px]" style={{ gridTemplateColumns: `repeat(${Math.max(shown.length, 1)}, minmax(0, 1fr))` }}>
+            {shown.map((p) => <span key={p.key} className="truncate">{p.label}</span>)}
+          </div>
+          </div>
           {tip && (
             <div className="pointer-events-none fixed z-50 max-w-xs rounded-md border border-line bg-white px-2.5 py-1.5 text-[12px] text-ink shadow-lg" style={{ left: tip.x + 12, top: tip.y + 12 }}>{tip.label}</div>
           )}
@@ -201,8 +205,8 @@ export function CountBars({ rows, empty }: { rows: { key: string; label: string;
   const max = niceMax(Math.max(0, ...rows.map((r) => r.count)));
   if (!rows.length || total <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
   const w = 640;
-  const h = 220;
-  const pad = { l: 36, r: 12, t: 18, b: 36 };
+  const h = 248;
+  const pad = { l: 36, r: 12, t: 18, b: 64 };
   const innerW = w - pad.l - pad.r;
   const innerH = h - pad.t - pad.b;
   const group = innerW / rows.length;
@@ -229,14 +233,14 @@ export function CountBars({ rows, empty }: { rows: { key: string; label: string;
         <ul className="min-w-0 flex-1 space-y-1 text-[12px] md:mt-3">
           {rows.map((row, i) => (
             <li key={row.key} className="flex justify-between gap-2">
-              <span className="truncate"><i className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: COUNT_COLORS[i % COUNT_COLORS.length] }} />{row.label}</span>
+              <span className="min-w-0 break-words"><i className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: COUNT_COLORS[i % COUNT_COLORS.length] }} />{row.label}</span>
               <span className="tabular-nums text-mut">{row.count}</span>
             </li>
           ))}
         </ul>
       </div>
       <div className="min-w-0 overflow-x-auto">
-        <svg viewBox={`0 0 ${w} ${h}`} className="h-[220px] w-full max-w-full" role="img" aria-label="Stored counts">
+        <svg viewBox={`0 0 ${w} ${h}`} className="h-[248px] w-full max-w-full" role="img" aria-label="Stored counts">
           {[0, 0.5, 1].map((t) => {
             const y = pad.t + innerH - t * innerH;
             return (
@@ -253,7 +257,14 @@ export function CountBars({ rows, empty }: { rows: { key: string; label: string;
               <g key={row.key}>
                 <rect x={x - barW / 2} y={pad.t + innerH - bh} width={barW} height={Math.max(bh, row.count ? 2 : 0)} rx="6" fill={COUNT_COLORS[i % COUNT_COLORS.length]} />
                 <text x={x} y={pad.t + innerH - bh - 6} textAnchor="middle" fontSize="11" fill={INK} className="tabular-nums">{row.count}</text>
-                <text x={x} y={h - 12} textAnchor="middle" fontSize="10" fill={MUTED}>{row.label.length > 16 ? `${row.label.slice(0, 15)}…` : row.label}</text>
+                <text x={x} y={h - 36} textAnchor="middle" fontSize="11" fill={MUTED}>
+                  {row.label.length > 14 ? (
+                    <>
+                      <tspan x={x} dy="0">{row.label.slice(0, row.label.lastIndexOf(" ", 14) > 0 ? row.label.lastIndexOf(" ", 14) : 14)}</tspan>
+                      <tspan x={x} dy="13">{row.label.slice((row.label.lastIndexOf(" ", 14) > 0 ? row.label.lastIndexOf(" ", 14) : 14)).trim()}</tspan>
+                    </>
+                  ) : row.label}
+                </text>
               </g>
             );
           })}

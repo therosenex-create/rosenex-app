@@ -83,6 +83,11 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     if ((ev.event_kind === "check_in" || ev.event_kind === "check_out") && !latestByUser.has(ev.user_id)) latestByUser.set(ev.user_id, ev);
   }
   const reviewEvents = presence.filter((ev) => ev.needs_review && (ev.event_kind === "check_in" || ev.event_kind === "check_out" || ev.event_kind === "duplicate_event" || ev.event_kind === "location_discrepancy"));
+  const reviewEntryIds = [...new Set(presence.map((ev) => ev.entry_id))];
+  const replacedQuery = reviewEntryIds.length
+    ? await supabase.from("time_entries").select("id, voided_at, void_reason").in("id", reviewEntryIds)
+    : { data: [] };
+  const replaced = new Map(((replacedQuery.data ?? []) as { id: string; voided_at: string | null; void_reason: string | null }[]).filter((row) => row.voided_at).map((row) => [row.id, row.void_reason || "Replaced by a correction"]));
   const unsetFences = ((jobs ?? []) as Job[]).filter((j) => j.geofence_lat == null || j.geofence_lng == null || j.geofence_radius_m == null);
   const missing = exceptionRows.length ? exceptionRows : list.filter((e) => !e.clock_out && dayKey(e.clock_in) < today).map((e) => ({
     kind: "Missing clock-out", user_id: e.user_id, work_date: dayKey(e.clock_in), detail: "Open punch",
@@ -167,33 +172,39 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                       <p>{fence}{last?.distance_m != null ? ` · ${Math.round(Number(last.distance_m))} m from boundary center` : ""}</p>
                       <p className="mt-1 text-mut">{last ? `${last.event_kind === "check_out" ? "Check-out" : "Check-in"} · ${fmtDateTime(last.occurred_at)}${last.lat != null && last.lng != null ? ` · ${last.lat.toFixed(5)}, ${last.lng.toFixed(5)}` : " · no coordinates"} · ${accuracyLabel(last.accuracy_m)}` : "No attendance location recorded yet."}</p>
                       {last ? <p className="mt-1 text-bronze-deep">{reviewReason(last)}</p> : null}
+                      {last && replaced.has(last.entry_id) ? <p className="mt-1 text-[13px] font-semibold text-bronze-deep">Replaced by a correction. The original attendance record stays.</p> : null}
                     </RecordCard>
                   );
                 })}
               </RecordBoard>
               <h2 className="h-sec mt-8">Location exceptions</h2>
               {reviewEvents.length ? (
-                <div className="mt-3 space-y-5">
+                <div className="mt-3 space-y-3">
                   {[...reviewEvents.reduce((groups, ev) => {
                     const reason = reviewReason(ev);
                     groups.set(reason, [...(groups.get(reason) ?? []), ev]);
                     return groups;
                   }, new Map<string, PresenceEvent[]>())].map(([reason, events]) => (
-                    <section key={reason} className="card">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="font-display text-[18px] font-medium text-ink">{reason}</h3>
-                        <span className="text-[13px] tabular-nums text-mut">{events.length} record{events.length === 1 ? "" : "s"}</span>
-                      </div>
-                      <div className="mt-3">
-                        <RecordBoard empty="No location exceptions in this group.">
-                          {events.map((ev) => (
-                            <RecordCard key={ev.id} title={name(ev.user_id)} meta={`${fmtDateTime(ev.occurred_at)} · ${ev.job_name ?? "No job"} · ${ev.event_kind.replace("_", " ")}`} aside={reason}>
-                              <p className="text-mut">{ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"} · {accuracyLabel(ev.accuracy_m)}</p>
-                            </RecordCard>
-                          ))}
-                        </RecordBoard>
-                      </div>
-                    </section>
+                    <details key={reason} className="card" open>
+                      <summary className="cursor-pointer list-none">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h3 className="font-display text-[18px] font-medium text-ink">{reason}</h3>
+                          <span className="text-[13px] tabular-nums text-mut">{events.length} record{events.length === 1 ? "" : "s"}</span>
+                        </div>
+                      </summary>
+                      <ul className="mt-3 divide-y divide-line">
+                        {events.map((ev) => (
+                          <li key={ev.id} className="py-2.5">
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                              <b className="text-[15px]">{name(ev.user_id)}</b>
+                              <span className="text-[13px] text-mut">{fmtDateTime(ev.occurred_at)}</span>
+                            </div>
+                            <p className="mt-0.5 text-[13px] text-mut">{ev.job_name ?? "No job"} · {ev.event_kind.replace("_", " ")} · {ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"} · {accuracyLabel(ev.accuracy_m)}</p>
+                            {replaced.has(ev.entry_id) ? <p className="mt-0.5 text-[13px] font-semibold text-bronze-deep">Replaced by a correction. The original attendance record stays.</p> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   ))}
                 </div>
               ) : <p className="mt-3 text-mut">No location exceptions in this period.</p>}
