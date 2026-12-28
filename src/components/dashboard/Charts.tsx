@@ -74,7 +74,7 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
   }, [range, series]);
   const max = niceMax(Math.max(0, ...shown.flatMap((p) => [p.revenue, p.expenses, p.cashIn, p.cashOut])));
   const w = 640;
-  const h = 240;
+  const h = 360;
   const pad = { l: 8, r: 8, t: 8, b: 8 };
   const innerW = w - pad.l - pad.r;
   const innerH = h - pad.t - pad.b;
@@ -138,7 +138,15 @@ export function FinancialChart({ series }: { series: MonthPoint[] }) {
           </div>
           <div className="mt-1 grid gap-2 text-center text-[11px] text-mut sm:text-[12px]" style={{ gridTemplateColumns: `auto repeat(${Math.max(shown.length, 1)}, minmax(0, 1fr))` }}>
             <span className="invisible whitespace-nowrap pr-2 text-[12px] sm:text-[13px]">{money(max, 0)}</span>
-            {shown.map((p) => <span key={p.key} className="truncate">{p.label}</span>)}
+            {shown.map((p) => {
+              const [month, year] = p.label.split(" ");
+              return (
+                <span key={p.key} className="leading-tight">
+                  <span className="block">{month}</span>
+                  {year ? <span className="block">{year}</span> : null}
+                </span>
+              );
+            })}
           </div>
           {tip && (
             <div className="pointer-events-none fixed z-50 max-w-xs rounded-md border border-line bg-white px-2.5 py-1.5 text-[12px] text-ink shadow-lg" style={{ left: tip.x + 12, top: tip.y + 12 }}>{tip.label}</div>
