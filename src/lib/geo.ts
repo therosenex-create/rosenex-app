@@ -18,8 +18,20 @@ export type LocationVerdict = {
 };
 
 const EARTH_M = 6_371_000;
-/** GPS worse than this is treated as a location discrepancy for supervisor review. */
+/** GPS worse than this is unreliable and needs administrator review. */
 export const ACCURACY_REVIEW_M = 150;
+
+export function accuracyLabel(accuracyM: number | null | undefined) {
+  if (accuracyM == null || !Number.isFinite(Number(accuracyM))) return "Accuracy not recorded";
+  return `Accuracy ${Math.round(Number(accuracyM))} m`;
+}
+
+export function accuracyUnreliable(accuracyM: number | null | undefined, radiusM?: number | null) {
+  if (accuracyM == null || !Number.isFinite(Number(accuracyM)) || Number(accuracyM) <= 0) return true;
+  if (Number(accuracyM) > ACCURACY_REVIEW_M) return true;
+  if (radiusM != null && Number.isFinite(radiusM) && radiusM > 0 && Number(accuracyM) > radiusM) return true;
+  return false;
+}
 /** Check-in and check-out farther apart than this need review when no tighter rule applies. */
 export const SHIFT_SPAN_REVIEW_M = 5_000;
 
@@ -69,16 +81,18 @@ export function classifyPunchLocation(input: {
   if (status !== "captured" || !isFiniteCoord(input.lat, input.lng)) {
     return { verified: false, needsReview: true, exception: "gps_unavailable", distanceM: null, label: "GPS unavailable" };
   }
+  if (accuracyUnreliable(input.accuracyM, input.geofence?.radiusM)) {
+    return {
+      verified: false, needsReview: true, exception: "location_discrepancy", distanceM: null,
+      label: input.accuracyM == null || !Number.isFinite(input.accuracyM)
+        ? "Accuracy not recorded. Administrator review required"
+        : "Location accuracy is unreliable and needs administrator review",
+    };
+  }
   if (!input.geofence) {
     return { verified: false, needsReview: true, exception: "geofence_not_set", distanceM: null, label: "Geofence not set" };
   }
   const distanceM = haversineMeters(input.lat as number, input.lng as number, input.geofence.lat, input.geofence.lng);
-  if (input.accuracyM != null && Number.isFinite(input.accuracyM) && input.accuracyM > ACCURACY_REVIEW_M) {
-    return {
-      verified: false, needsReview: true, exception: "location_discrepancy", distanceM,
-      label: "Location accuracy needs supervisor review",
-    };
-  }
   if (distanceM > input.geofence.radiusM) {
     return {
       verified: false, needsReview: true,

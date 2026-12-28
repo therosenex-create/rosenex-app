@@ -26,10 +26,17 @@ Signed-in before-and-after screenshots need a staging login. This environment do
 - The People desktop table remains so Since dates stay fully visible at 1280px.
 - Crew home has a field-desk header, and shared crew cards and buttons follow the design system.
 
+## Third pass
+
+- Portal bid requests, the crew schedule, crew recent shifts, communications lists, project finance lines, change orders, pay applications, and job costs now use record cards.
+- The pay-application continuation sheet uses line cards so each billing amount is entered once.
+- Weekly hour grids remain tables because a day-by-day hours matrix is the right tool.
+- The People desktop table remains so Since dates stay fully visible at 1280px.
+
 ## Unfinished
 
-- Project finance line tables and the pay-app schedule remain dense tables inside the design system.
 - No staging sample video was uploaded. Players work only when a real stored file exists.
+- Signed-in redesign screenshots still need a staging login.
 ## Retest 17 fixes
 
 - Compliance edit fields stay inside the phone card, including long file names.

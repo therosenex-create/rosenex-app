@@ -3,6 +3,7 @@ import { fmtDate } from "@/lib/format";
 import Flash from "@/components/Flash";
 import { publishShift } from "../actions";
 import { loadDirectory } from "@/lib/directory";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 export default async function SchedulePage({ searchParams }: PageProps<"/office/schedule">) {
   const sp = await searchParams;
@@ -43,15 +44,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
         <div><button className="btn-ink">Save shift</button></div>
       </form>
       {error && <p className="mt-4 font-semibold text-bronze">{error.message}</p>}
-      <ul className="mt-6 divide-y divide-line">
+      <RecordBoard empty="No upcoming shifts.">
         {(rows ?? []).map((r) => (
-          <li key={r.id} className="flex flex-wrap justify-between gap-2 py-2">
-            <span><b>{fmtDate(r.work_date)}</b> · {name(r.user_id)} · {job(r.project_id)}<span className="block text-[13px] text-mut">{String(r.start_time).slice(0, 5)} to {String(r.end_time).slice(0, 5)}{r.notes ? ` · ${r.notes}` : ""}</span></span>
-            <span className="text-[13px] text-mut">{r.published_at ? "Published" : "Hidden"}</span>
-          </li>
+          <RecordCard key={r.id} title={`${fmtDate(r.work_date)} · ${name(r.user_id)}`} meta={`${job(r.project_id)} · ${String(r.start_time).slice(0, 5)} to ${String(r.end_time).slice(0, 5)}${r.notes ? ` · ${r.notes}` : ""}`} aside={r.published_at ? "Published" : "Hidden"} />
         ))}
-        {!rows?.length && !error && <li className="py-3 text-mut">No upcoming shifts.</li>}
-      </ul>
+      </RecordBoard>
     </div>
   );
 }

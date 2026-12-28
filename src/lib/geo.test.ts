@@ -52,12 +52,22 @@ test("unavailable GPS, denied permission, and a failed location are flagged", ()
   }).exception, "offline_location_failed");
 });
 
-test("poor accuracy and a large check-in to check-out gap need review", () => {
+test("missing or poor accuracy is unreliable and never verified", () => {
+  const missing = classifyPunchLocation({
+    lat: 32.7, lng: -117.1, accuracyM: null, gpsStatus: "captured", geofence: TEST_FENCE, event: "check_in",
+  });
+  assert.equal(missing.verified, false);
+  assert.equal(missing.needsReview, true);
+  assert.equal(missing.exception, "location_discrepancy");
   const poor = classifyPunchLocation({
     lat: 32.7, lng: -117.1, accuracyM: 400, gpsStatus: "captured", geofence: TEST_FENCE, event: "check_in",
   });
   assert.equal(poor.verified, false);
   assert.equal(poor.exception, "location_discrepancy");
+  const widerThanFence = classifyPunchLocation({
+    lat: 32.7, lng: -117.1, accuracyM: 180, gpsStatus: "captured", geofence: { ...TEST_FENCE, radiusM: 100 }, event: "check_out",
+  });
+  assert.equal(widerThanFence.verified, false);
   const gap = shiftLocationDiscrepancy({ lat: 32.7, lng: -117.1 }, { lat: 32.9, lng: -117.1 });
   assert.ok(gap);
   assert.equal(gap?.exception, "location_discrepancy");

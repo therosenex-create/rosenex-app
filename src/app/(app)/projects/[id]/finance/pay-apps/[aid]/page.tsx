@@ -70,15 +70,22 @@ export default async function PayAppPage({ params, searchParams }: PageProps<"/p
       <form action={savePayAppLines}>
         <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="pay_app_id" value={a.id} />
         <h2 className="h-sec mt-8">Continuation sheet</h2>
-        <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[1000px]">
-          <thead><tr><th>Item</th><th>Description</th><th className="num">Scheduled value</th><th className="num">Previous</th><th className="num">This period</th><th className="num">Materials stored</th><th className="num">Completed & stored</th><th className="num">%</th><th className="num">Balance</th></tr></thead>
-          <tbody>{rows.map((r) => { const tp = n(r.line?.this_period), sm = n(r.line?.stored_materials), done = r.prev + tp + sm; return (
-            <tr key={r.key}><td>{r.label}</td><td>{r.desc}</td><td className="num">{money(r.value)}</td><td className="num">{money(r.prev)}</td>
-              <td className="num">{draft && r.line ? <><input type="hidden" name="line_id" value={r.line.id} /><input name={`tp_${r.line.id}`} defaultValue={tp || ""} inputMode="decimal" className="input w-32 text-right" /></> : money(tp)}</td>
-              <td className="num">{draft && r.line ? <input name={`sm_${r.line.id}`} defaultValue={sm || ""} inputMode="decimal" className="input w-28 text-right" /> : money(sm)}</td>
-              <td className="num">{money(done)}</td><td className="num">{r.value ? ((done / r.value) * 100).toFixed(0) : 0}%</td><td className="num">{money(r.value - done)}</td></tr>); })}
-            <tr className="font-bold"><td colSpan={2}>Totals</td><td className="num">{money(tot.value)}</td><td className="num">{money(tot.prev)}</td><td className="num">{money(tot.tp)}</td><td className="num">{money(tot.sm)}</td><td className="num">{money(tot.prev + tot.tp + tot.sm)}</td><td className="num">{tot.value ? (((tot.prev + tot.tp + tot.sm) / tot.value) * 100).toFixed(0) : 0}%</td><td className="num">{money(tot.value - tot.prev - tot.tp - tot.sm)}</td></tr>
-          </tbody></table></div>
+        <div className="mt-3 grid gap-3">
+          {rows.map((r) => { const tp = n(r.line?.this_period), sm = n(r.line?.stored_materials), done = r.prev + tp + sm; return (
+            <article key={r.key} className="card">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><b>{r.label}</b><p className="text-[15px]">{r.desc}</p></div>
+                <div className="text-right text-[14px] tabular-nums">{money(r.value)}</div>
+              </div>
+              <p className="mt-1 text-[13px] text-mut">Previous {money(r.prev)} · completed and stored {money(done)} · {r.value ? ((done / r.value) * 100).toFixed(0) : 0}% · balance {money(r.value - done)}</p>
+              {draft && r.line ? <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <input type="hidden" name="line_id" value={r.line.id} />
+                <label className="label">This period<input name={`tp_${r.line.id}`} defaultValue={tp || ""} inputMode="decimal" className="input" /></label>
+                <label className="label">Materials stored<input name={`sm_${r.line.id}`} defaultValue={sm || ""} inputMode="decimal" className="input" /></label>
+              </div> : <p className="mt-1 text-[15px]">This period {money(tp)} · stored {money(sm)}</p>}
+            </article>); })}
+          <p className="font-semibold">Totals · scheduled {money(tot.value)} · previous {money(tot.prev)} · this period {money(tot.tp)} · stored {money(tot.sm)} · balance {money(tot.value - tot.prev - tot.tp - tot.sm)}</p>
+        </div>
         {draft && (
           <div className="card mt-4 flex flex-wrap items-end gap-3 print:hidden">
             <label className="label">Period to<input type="date" name="period_to" defaultValue={a.period_to} className="input" /></label>

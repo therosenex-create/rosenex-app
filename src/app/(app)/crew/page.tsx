@@ -91,7 +91,7 @@ export default async function Crew() {
       <div className="mt-8 grid min-w-0 gap-6 lg:grid-cols-[1.2fr_1fr]">
         <section className="min-w-0 max-w-full">
           <h2 className="h-sec">Recent shifts</h2>
-          <div className="mt-3 grid gap-2 md:hidden">
+          <div className="mt-3 grid gap-2">
             {list.map((e) => (
               <article key={e.id} className="card min-w-0">
                 <b>{fmtDate(dayKey(e.clock_in))}</b>
@@ -102,12 +102,6 @@ export default async function Crew() {
             ))}
             {!list.length && <p className="text-mut">No shifts in the last two weeks.</p>}
           </div>
-          <div className="mt-3 hidden max-w-full overflow-x-auto md:block"><table className="tbl w-full">
-            <thead><tr><th>Date</th><th>Job</th><th>In</th><th>Out</th><th className="num">Break</th><th className="num">Hours</th></tr></thead>
-            <tbody>{list.map((e) => (
-              <tr key={e.id}><td className="whitespace-nowrap">{fmtDate(dayKey(e.clock_in))}</td><td>{e.job_name ?? "—"}</td><td>{fmtTime(e.clock_in)}</td><td>{e.clock_out ? fmtTime(e.clock_out) : "open"}</td><td className="num">{Math.max(e.break_minutes, e.meal_minutes ?? 0)}m{e.meal_minutes ? ` · ${e.meal_minutes}m meal` : ""}</td><td className="num">{(workedMs(e, now) / 36e5).toFixed(2)}</td></tr>
-            ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No shifts in the last two weeks.</td></tr>}</tbody>
-          </table></div>
         </section>
         <section>
           <h2 className="h-sec">Company board</h2>

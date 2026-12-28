@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { ATTENDANCE_RESTRICTED, canReviewCrewTime, canReviewJobsitePresence } from "@/lib/crewAccess";
-import { exceptionLabel } from "@/lib/geo";
+import { accuracyLabel, exceptionLabel } from "@/lib/geo";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtTime } from "@/lib/format";
@@ -159,7 +159,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                   return (
                     <RecordCard key={p.id} title={p.full_name || p.email || "Unknown"} meta={openShift ? `Checked in · ${openShift.job_name ?? "No job"}` : "Checked out"} aside={last?.verified ? "Verified" : last ? "Needs review" : "No location event"}>
                       <p>{fence}{last?.distance_m != null ? ` · ${Math.round(Number(last.distance_m))} m from boundary center` : ""}</p>
-                      <p className="mt-1 text-mut">{last ? `${last.event_kind === "check_out" ? "Check-out" : "Check-in"} · ${fmtTime(last.occurred_at)}${last.lat != null && last.lng != null ? ` · ${last.lat.toFixed(5)}, ${last.lng.toFixed(5)}` : " · no coordinates"}` : "No attendance location recorded yet."}</p>
+                      <p className="mt-1 text-mut">{last ? `${last.event_kind === "check_out" ? "Check-out" : "Check-in"} · ${fmtTime(last.occurred_at)}${last.lat != null && last.lng != null ? ` · ${last.lat.toFixed(5)}, ${last.lng.toFixed(5)}` : " · no coordinates"} · ${accuracyLabel(last.accuracy_m)}` : "No attendance location recorded yet."}</p>
                       {last?.exception_code ? <p className="mt-1 text-bronze-deep">{exceptionLabel(last.exception_code)}</p> : null}
                     </RecordCard>
                   );
@@ -170,7 +170,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                 {reviewEvents.map((ev) => (
                   <RecordCard key={ev.id} title={name(ev.user_id)} meta={`${fmtDate(ev.occurred_at)} · ${ev.job_name ?? "No job"} · ${ev.event_kind.replace("_", " ")}`} aside={exceptionLabel(ev.exception_code)}>
                     <p>{ev.detail ?? exceptionLabel(ev.exception_code)}</p>
-                    <p className="mt-1 text-mut">{ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"}{ev.accuracy_m != null ? ` · accuracy ${Math.round(Number(ev.accuracy_m))} m` : ""}</p>
+                    <p className="mt-1 text-mut">{ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"} · {accuracyLabel(ev.accuracy_m)}</p>
                   </RecordCard>
                 ))}
               </RecordBoard>
