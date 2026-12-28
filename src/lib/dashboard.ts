@@ -1,5 +1,8 @@
 /** Pure helpers for the executive dashboard. Every figure is derived from loaded rows. */
 
+const moneyLabel = (v: number) =>
+  (v < 0 ? "-" : "") + "$" + Math.abs(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export const REVENUE_TYPES = ["Invoice", "Sales Receipt"] as const;
 export const EXPENSE_TYPES = ["Expense", "Check", "Bill Payment", "Payroll Check", "Tax Payment", "Credit Card Payment"] as const;
 export const OPEN_CASES = ["Open", "Notice received", "Response filed", "Hearing"] as const;
@@ -143,11 +146,11 @@ export function arAgingConflictLabel(
   if (!gap && detailOverdue == null) return null;
   const parts = [];
   if (gap) {
-    parts.push(`Open receivables are ${gap.total.toFixed(2)}. The stored buckets add to ${gap.bucketSum.toFixed(2)}`);
-    if (gap.negative.length) parts.push(gap.negative.map((b) => `${b.label} is ${Number(b.value).toFixed(2)}`).join(", "));
+    parts.push(`Open receivables are ${moneyLabel(gap.total)}. The stored buckets add to ${moneyLabel(gap.bucketSum)}`);
+    if (gap.negative.length) parts.push(gap.negative.map((b) => `${b.label} is ${moneyLabel(Number(b.value))}`).join(", "));
   }
   if (detailOverdue != null && currentBucket != null && Math.abs(detailOverdue - currentBucket) > 0.005) {
-    parts.push(`The snapshot detail treats ${detailOverdue.toFixed(2)} as overdue, while the aging buckets put ${currentBucket.toFixed(2)} in Current`);
+    parts.push(`The snapshot detail treats ${moneyLabel(detailOverdue)} as overdue, while the aging buckets put ${moneyLabel(currentBucket)} in Current`);
   }
   if (!parts.length) return null;
   return `The stored A/R snapshot is internally inconsistent. ${parts.join(". ")}. These stored figures are shown as recorded. No reconciled total is calculated.`;

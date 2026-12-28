@@ -165,7 +165,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                   return (
                     <RecordCard key={p.id} title={p.full_name || p.email || "Unknown"} meta={openShift ? `Checked in · ${openShift.job_name ?? "No job"}` : "Checked out"} aside={last?.verified ? "Verified" : last ? "Needs review" : "No location event"}>
                       <p>{fence}{last?.distance_m != null ? ` · ${Math.round(Number(last.distance_m))} m from boundary center` : ""}</p>
-                      <p className="mt-1 text-mut">{last ? `${last.event_kind === "check_out" ? "Check-out" : "Check-in"} · ${fmtTime(last.occurred_at)}${last.lat != null && last.lng != null ? ` · ${last.lat.toFixed(5)}, ${last.lng.toFixed(5)}` : " · no coordinates"} · ${accuracyLabel(last.accuracy_m)}` : "No attendance location recorded yet."}</p>
+                      <p className="mt-1 text-mut">{last ? `${last.event_kind === "check_out" ? "Check-out" : "Check-in"} · ${fmtDateTime(last.occurred_at)}${last.lat != null && last.lng != null ? ` · ${last.lat.toFixed(5)}, ${last.lng.toFixed(5)}` : " · no coordinates"} · ${accuracyLabel(last.accuracy_m)}` : "No attendance location recorded yet."}</p>
                       {last ? <p className="mt-1 text-bronze-deep">{reviewReason(last)}</p> : null}
                     </RecordCard>
                   );

@@ -194,38 +194,112 @@ export function Donut({ rows }: { rows: NamedCount[] }) {
   );
 }
 
+const COUNT_COLORS = [GREEN, BRONZE, INK, STONE, "#7F623E", "#8A8478"];
+
 export function CountBars({ rows, empty }: { rows: { key: string; label: string; count: number }[]; empty: string }) {
-  const max = Math.max(0, ...rows.map((r) => r.count));
-  if (!rows.length || max <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
+  const max = niceMax(Math.max(0, ...rows.map((r) => r.count)));
+  if (!rows.length || total <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
+  const w = 640;
+  const h = 220;
+  const pad = { l: 36, r: 12, t: 18, b: 36 };
+  const innerW = w - pad.l - pad.r;
+  const innerH = h - pad.t - pad.b;
+  const group = innerW / rows.length;
+  const barW = Math.max(10, Math.min(36, group * 0.46));
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  const slices = rows.map((row, i) => ({
+    row,
+    color: COUNT_COLORS[i % COUNT_COLORS.length],
+    len: (row.count / total) * c,
+    dash: rows.slice(0, i).reduce((sum, prev) => sum + (prev.count / total) * c, 0),
+  }));
   return (
-    <div className="flex h-44 items-end gap-3">
-      {rows.map((r) => (
-        <div key={r.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-          <span className="text-[12px] tabular-nums text-ink">{r.count}</span>
-          <div className="flex h-28 w-full items-end rounded-[12px] bg-paper-2 px-1.5 pb-1.5">
-            <div className="w-full rounded-[8px] bg-bronze" style={{ height: `${Math.max(8, (r.count / max) * 100)}%` }} />
-          </div>
-          <span className="w-full truncate text-center text-[11px] text-mut">{r.label}</span>
-        </div>
-      ))}
+    <div className="grid items-center gap-5 md:grid-cols-[160px_minmax(0,1fr)]">
+      <div className="flex items-center gap-3 md:block">
+        <svg width="132" height="132" viewBox="0 0 120 120" role="img" aria-label="Stored count share">
+          <circle cx="60" cy="60" r={r} fill="none" stroke="#EDE6DA" strokeWidth="14" />
+          {slices.map((slice) => (
+            <circle key={slice.row.key} cx="60" cy="60" r={r} fill="none" stroke={slice.color} strokeWidth="14" strokeDasharray={`${slice.len} ${c - slice.len}`} strokeDashoffset={-slice.dash} transform="rotate(-90 60 60)" />
+          ))}
+          <text x="60" y="58" textAnchor="middle" fontSize="18" fill={INK} className="tabular-nums">{total}</text>
+          <text x="60" y="74" textAnchor="middle" fontSize="9" fill={MUTED}>stored</text>
+        </svg>
+        <ul className="min-w-0 flex-1 space-y-1 text-[12px] md:mt-3">
+          {rows.map((row, i) => (
+            <li key={row.key} className="flex justify-between gap-2">
+              <span className="truncate"><i className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: COUNT_COLORS[i % COUNT_COLORS.length] }} />{row.label}</span>
+              <span className="tabular-nums text-mut">{row.count}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="min-w-0 overflow-x-auto">
+        <svg viewBox={`0 0 ${w} ${h}`} className="h-[220px] w-full max-w-full" role="img" aria-label="Stored counts">
+          {[0, 0.5, 1].map((t) => {
+            const y = pad.t + innerH - t * innerH;
+            return (
+              <g key={t}>
+                <line x1={pad.l} x2={w - pad.r} y1={y} y2={y} stroke="#E5E1D8" />
+                <text x={pad.l - 6} y={y + 3} textAnchor="end" fontSize="10" fill={MUTED}>{Math.round(max * t)}</text>
+              </g>
+            );
+          })}
+          {rows.map((row, i) => {
+            const x = pad.l + i * group + group / 2;
+            const bh = (row.count / max) * innerH;
+            return (
+              <g key={row.key}>
+                <rect x={x - barW / 2} y={pad.t + innerH - bh} width={barW} height={Math.max(bh, row.count ? 2 : 0)} rx="6" fill={COUNT_COLORS[i % COUNT_COLORS.length]} />
+                <text x={x} y={pad.t + innerH - bh - 6} textAnchor="middle" fontSize="11" fill={INK} className="tabular-nums">{row.count}</text>
+                <text x={x} y={h - 12} textAnchor="middle" fontSize="10" fill={MUTED}>{row.label.length > 16 ? `${row.label.slice(0, 15)}…` : row.label}</text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
     </div>
   );
 }
 
 export function SignedBars({ rows, empty }: { rows: { key: string; label: string; value: number }[]; empty: string }) {
-  const max = Math.max(0, ...rows.map((r) => Math.abs(r.value)));
+  const max = niceMax(Math.max(0, ...rows.map((r) => Math.abs(r.value))));
   if (!rows.length || max <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
+  const w = 640;
+  const h = 240;
+  const pad = { l: 72, r: 12, t: 16, b: 32 };
+  const innerW = w - pad.l - pad.r;
+  const innerH = h - pad.t - pad.b;
+  const zero = pad.t + innerH / 2;
+  const group = innerW / rows.length;
+  const barW = Math.max(12, Math.min(42, group * 0.42));
   return (
-    <div className="flex h-48 items-end gap-3">
-      {rows.map((r) => (
-        <div key={r.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-          <span className="w-full truncate text-center text-[11px] tabular-nums text-ink">{money(r.value)}</span>
-          <div className="flex h-28 w-full items-end rounded-[12px] bg-paper-2 px-1.5 pb-1.5">
-            <div className={`w-full rounded-[8px] ${r.value < 0 ? "bg-bronze" : "bg-ok"}`} style={{ height: `${Math.max(8, (Math.abs(r.value) / max) * 100)}%` }} />
-          </div>
-          <span className="w-full truncate text-center text-[11px] text-mut">{r.label}</span>
-        </div>
-      ))}
+    <div className="min-w-0 overflow-x-auto">
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-[240px] w-full max-w-full" role="img" aria-label="Stored amounts">
+        {[-1, -0.5, 0, 0.5, 1].map((t) => {
+          const y = zero - t * (innerH / 2);
+          return (
+            <g key={t}>
+              <line x1={pad.l} x2={w - pad.r} y1={y} y2={y} stroke={t === 0 ? "#C9C2B4" : "#E5E1D8"} />
+              <text x={pad.l - 8} y={y + 3} textAnchor="end" fontSize="10" fill={MUTED}>{money(max * t, 0)}</text>
+            </g>
+          );
+        })}
+        {rows.map((row) => {
+          const i = rows.indexOf(row);
+          const x = pad.l + i * group + group / 2;
+          const bh = (Math.abs(row.value) / max) * (innerH / 2);
+          const y = row.value < 0 ? zero : zero - bh;
+          return (
+            <g key={row.key}>
+              <rect x={x - barW / 2} y={y} width={barW} height={Math.max(bh, row.value ? 2 : 0)} rx="6" fill={row.value < 0 ? BRONZE : GREEN} />
+              <text x={x} y={row.value < 0 ? y + bh + 14 : y - 6} textAnchor="middle" fontSize="10" fill={INK} className="tabular-nums">{money(row.value)}</text>
+              <text x={x} y={h - 10} textAnchor="middle" fontSize="10" fill={MUTED}>{row.label}</text>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }

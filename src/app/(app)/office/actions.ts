@@ -136,7 +136,7 @@ export async function addPunch(form: FormData) {
   const { error } = await supabase.from("time_entries").insert({
     user_id: s(form, "user_id"), job_id: jobId, job_name: job?.name ?? null, clock_in: clockIn, clock_out: clockOut,
     break_minutes: Number(s(form, "break_minutes")) || 0, note: s(form, "note") || "Added by office",
-    source: "Office",
+    source: "Admin",
     in_lat: coordOrNull(s(form, "in_lat")), in_lng: coordOrNull(s(form, "in_lng")),
     out_lat: coordOrNull(s(form, "out_lat")), out_lng: coordOrNull(s(form, "out_lng")),
     in_gps_status: s(form, "in_lat") ? "captured" : null, out_gps_status: s(form, "out_lat") ? "captured" : null,
