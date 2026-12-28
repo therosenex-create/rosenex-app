@@ -5,6 +5,7 @@ import { AGING_BUCKETS, ageDays, n, type ChangeOrder, type JobCost, type PayApp,
 import type { Project } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { Kpi, KpiRow } from "@/components/ui";
+import RingStat from "@/components/RingStat";
 
 const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
@@ -47,6 +48,11 @@ export default async function FinanceOverview() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p><h1 className="h-page mt-1">Finance</h1><p className="mt-2 text-mut">Receivables, billing and job cost across all projects</p></div>
         {invoices.length > 0 && <a className="btn-ink" download="rosenex_invoices.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Invoices CSV (QuickBooks import)</a>}
+      </div>
+      <div className="mt-6 grid gap-3 md:grid-cols-3">
+        <RingStat label="Open pay apps" value={String(open.length)} hint={open.length ? money(ar, 0) : "None outstanding"} pct={invoices.length ? open.length / invoices.length : null} />
+        <RingStat label="Pending change orders" value={String(pendingCO.length)} hint={`${coList.length} change orders on file`} pct={coList.length ? pendingCO.length / coList.length : null} />
+        <RingStat label="Projects with cost records" value={String(rows.length)} hint={`${projects.length} projects`} pct={projects.length ? rows.length / projects.length : null} />
       </div>
       <KpiRow>
         <Kpi label="Open receivables" value={money(ar, 0)} tone={ar ? "bronze" : undefined} />

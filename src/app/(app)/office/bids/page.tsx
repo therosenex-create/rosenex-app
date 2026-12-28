@@ -32,17 +32,33 @@ export default async function Bids({ searchParams }: PageProps<"/office/bids">) 
         <button className="btn self-end">Filter</button>
       </form>
       {rows.length ? (
-        <div className="table-shell mt-5"><table className="tbl min-w-[760px]">
-          <thead><tr><th>Project</th><th>Agency</th><th>Bid no.</th><th>Bid due</th><th>Status</th><th className="num">Bid total</th></tr></thead>
-          <tbody>{rows.map((b) => { const d = daysTo(b.due_date); const un = (b.addenda ?? []).filter((a) => !a.ack).length; const hot = d !== null && d >= 0 && d <= 7 && OPEN.includes(b.status); return (
-            <tr key={b.id}>
-              <td><Link href={`/office/bids/${b.id}`} className="font-semibold text-bronze-deep underline">{b.name}</Link>{un > 0 && <div className="text-[13px] font-semibold text-bronze">{un} addend{un > 1 ? "a" : "um"} not acknowledged</div>}</td>
-              <td>{b.agency || "—"}</td><td>{b.bid_no || "—"}</td>
-              <td className={`whitespace-nowrap ${hot ? "font-semibold text-bronze" : ""}`}>{fmtDate(b.due_date)}{d !== null && d >= 0 && OPEN.includes(b.status) ? ` · ${d}d` : ""}</td>
-              <td><StatusPill status={b.status} /></td><td className="num">{bidAmountsEntered(b) ? money(calc(b).total) : "Not entered"}</td>
-            </tr>); })}</tbody>
-        </table></div>
-      ) : <div className="mt-6 rounded-xl border border-dashed border-line p-10 text-center text-mut">No bids here. Pick a template and press New bid.</div>}
+        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {rows.map((b) => {
+            const d = daysTo(b.due_date);
+            const un = (b.addenda ?? []).filter((a) => !a.ack).length;
+            const hot = d !== null && d >= 0 && d <= 7 && OPEN.includes(b.status);
+            return (
+              <Link key={b.id} href={`/office/bids/${b.id}`} className="card block transition hover:-translate-y-0.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-display text-[20px] font-medium tracking-tight">{b.name}</div>
+                    <div className="mt-1 text-[13px] text-mut">{b.agency || "No agency"} · {b.bid_no || "No bid number"}</div>
+                  </div>
+                  <StatusPill status={b.status} />
+                </div>
+                <div className="mt-4 flex items-end justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] uppercase tracking-[0.14em] text-mut">Bid total</div>
+                    <div className="mt-1 font-display text-[22px] tabular-nums">{bidAmountsEntered(b) ? money(calc(b).total) : "Not entered"}</div>
+                  </div>
+                  <div className={`text-right text-[13px] ${hot ? "font-semibold text-bronze-deep" : "text-mut"}`}>{fmtDate(b.due_date)}{d !== null && d >= 0 && OPEN.includes(b.status) ? ` · ${d}d` : ""}</div>
+                </div>
+                {un > 0 && <p className="mt-3 text-[13px] font-semibold text-bronze-deep">{un} addend{un > 1 ? "a" : "um"} not acknowledged</p>}
+              </Link>
+            );
+          })}
+        </div>
+      ) : <div className="mt-6 rounded-[20px] border border-dashed border-line p-10 text-center text-mut">No bids here. Pick a template and press New bid.</div>}
     </div>
   );
 }

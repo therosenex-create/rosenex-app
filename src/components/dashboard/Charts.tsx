@@ -153,7 +153,7 @@ export function StatusBars({ rows, active, onSelect }: { rows: NamedCount[]; act
           <button type="button" onClick={() => onSelect?.(r.key)} className={`w-full rounded-md px-1 py-1 text-left transition hover:bg-paper-2 ${active === r.key ? "bg-paper-2" : ""}`}>
             <div className="flex items-baseline justify-between gap-3 text-[13px]">
               <span className="font-medium text-ink">{r.label}</span>
-              <span className="tabular-nums text-mut">{r.count}{r.value ? ` · ${money(r.value, 0)}` : ""}</span>
+              <span className="tabular-nums text-mut">{r.count}{r.value ? ` · ${money(r.value, 0)}` : " · Not entered"}</span>
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-paper-2">
               <div className="h-full rounded-full bg-ink-2" style={{ width: `${(r.count / max) * 100}%` }} />
@@ -203,7 +203,7 @@ export function Funnel({ rows }: { rows: NamedCount[] }) {
         <li key={r.key}>
           <div className="flex items-baseline justify-between gap-3 text-[13px]">
             <span className="font-medium">{r.label}</span>
-            <span className="tabular-nums text-mut">{r.count} · {money(r.value, 0)}</span>
+            <span className="tabular-nums text-mut">{r.count} · {r.value ? money(r.value, 0) : "Not entered"}</span>
           </div>
           <div className="mt-1 h-2 overflow-hidden rounded-sm bg-paper-2">
             <div className="h-full bg-bronze" style={{ width: `${(r.count / max) * 100}%` }} />

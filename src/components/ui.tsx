@@ -3,7 +3,7 @@ import Link from "next/link";
 export function Kpi({ label, value, href, tone }: { label: string; value: string; href?: string; tone?: "bronze" | "ok" }) {
   const color = tone === "bronze" ? "text-bronze-deep" : tone === "ok" ? "text-ok" : "text-ink";
   return (
-    <div className="bg-white px-4 py-5">
+    <div className="rounded-[20px] border border-line bg-white px-4 py-5 shadow-[0_10px_28px_rgba(26,25,23,0.04)]">
       <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-mut">{label}</div>
       <div className={`mt-2 font-display text-[28px] font-medium leading-none tabular-nums tracking-tight ${color}`}>
         {href ? <Link href={href} className="hover:underline">{value}</Link> : value}
@@ -13,7 +13,7 @@ export function Kpi({ label, value, href, tone }: { label: string; value: string
 }
 
 export function KpiRow({ children }: { children: React.ReactNode }) {
-  return <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">{children}</div>;
+  return <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{children}</div>;
 }
 
 export function Panel({ title, href, linkLabel, children }: { title: string; href?: string; linkLabel?: string; children: React.ReactNode }) {

@@ -16,6 +16,7 @@ import { saveIncident, saveInspection, saveTraining, updateIncidentStatus } from
 import { loadDirectory } from "@/lib/directory";
 import { SAFETY_RECORDS_RESTRICTED } from "@/lib/crewAccess";
 import ScrollTabs from "@/components/ScrollTabs";
+import MediaStage from "@/components/MediaStage";
 
 const TABS = [
   ["incidents", "Incidents"],
@@ -132,6 +133,12 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
             <label className="label lg:col-span-2">Notes<input name="notes" className="input" /></label>
             <div className="flex items-end"><button className="btn-ink">Save training</button></div>
           </form>
+          <div className="mt-4">
+            <MediaStage
+              items={shownTraining.map((r) => ({ id: r.id, name: r.file_name ?? r.course, url: fileUrl(r.storage_path) ?? null, hint: `${person(r.employee_id)} · ${r.course}` }))}
+              empty="No training video or photo is stored yet."
+            />
+          </div>
           <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[760px]">
             <thead><tr><th>Employee</th><th>Course</th><th>Completed</th><th>Expires</th><th>File</th></tr></thead>
             <tbody>{shownTraining.map((r) => (

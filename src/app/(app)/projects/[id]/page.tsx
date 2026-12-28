@@ -10,6 +10,7 @@ import { MEMBER_ROLES, PROJECT_STATUSES, TASK_STATUSES, type DailyReport, type P
 import { serverNow, workedMs, type Entry } from "@/lib/time";
 import StatusPill from "@/components/StatusPill";
 import FileUploader from "@/components/FileUploader";
+import MediaStage from "@/components/MediaStage";
 import ScrollTabs from "@/components/ScrollTabs";
 import { addMember, createTask, deleteFile, removeMember, saveProject, setTaskStatus } from "../actions";
 
@@ -51,7 +52,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   return (
     <div>
       {office ? <Link href="/office/projects" className="text-sm font-semibold text-bronze-deep">← Projects</Link> : <Link href="/crew" className="text-sm font-semibold text-bronze-deep">← My work</Link>}
-      <div className="mt-3 rounded-md border border-line bg-white px-5 py-5">
+      <div className="mt-3 rounded-[24px] border border-line bg-[linear-gradient(135deg,#fffdf9,#f4ede3)] px-5 py-5 shadow-[0_16px_40px_rgba(26,25,23,0.05)]">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <h1 className="h-page">{p.name}</h1>
           <div className="flex flex-wrap items-center gap-2"><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}</div>
@@ -164,6 +165,15 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
       {tab === "files" && (
         <div className="mt-6 space-y-5">
           <section className="card"><h2 className="h-sec">Upload</h2><div className="mt-3"><FileUploader projectId={p.id} userId={profile.id} /></div></section>
+          <section>
+            <h2 className="h-sec">Photos and video</h2>
+            <div className="mt-3">
+              <MediaStage
+                items={fileList.map((f) => ({ id: f.id, name: f.name, url: catalogKindFromPath(f.path) ? null : url(f.path), hint: f.category }))}
+                empty="No project photos or videos are stored yet."
+              />
+            </div>
+          </section>
           <div className="overflow-x-auto"><table className="tbl min-w-[760px]">
             <thead><tr><th>File</th><th>Category</th><th>Uploaded</th><th>By</th><th className="num">Size</th><th></th></tr></thead>
             <tbody>{fileList.map((f) => { const catalog = catalogKindFromPath(f.path); const u = catalog ? null : url(f.path); return (

@@ -55,19 +55,31 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
         <label className="label w-48">Status<select name="status" defaultValue={status} className="input"><option value="">Open projects</option>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <button className="btn">Filter</button>
       </form>
-      <div className="table-shell mt-4"><table className="tbl min-w-[980px]">
-        <thead><tr><th>Project</th><th>Client</th><th>PM</th><th>Schedule</th><th className="num">Open tasks</th><th className="num">Contract</th><th>Status</th></tr></thead>
-        <tbody>{rows.map((p) => { const t = openTasks(p.id); const late = t.filter((x) => x.due_date && x.due_date < today).length; return (
-          <tr key={p.id}>
-            <td><Link href={`/projects/${p.id}`} className="font-semibold text-bronze-deep underline">{p.name}</Link><div className="text-[13px] text-mut">{[p.job_no, p.location].filter(Boolean).join(" · ") || "—"}</div></td>
-            <td>{p.client || "—"}</td><td>{name(p.pm_id)}</td>
-            <td className="whitespace-nowrap">{fmtDate(p.start_date)} – {fmtDate(p.end_date)}</td>
-            <td className="num">{t.length}{late > 0 && <span className="ml-1 font-semibold text-bronze">({late} late)</span>}</td>
-            <td className="num">{books ? (p.contract_value != null ? money(Number(p.contract_value), 0) : "Not entered") : "—"}</td>
-            <td><StatusPill status={p.status} /></td>
-          </tr>); })}
-        {!rows.length && <tr><td colSpan={7} className="py-6 text-center text-mut">No projects match.</td></tr>}</tbody>
-      </table></div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {rows.map((p) => {
+          const t = openTasks(p.id);
+          const late = t.filter((x) => x.due_date && x.due_date < today).length;
+          return (
+            <Link key={p.id} href={`/projects/${p.id}`} className="card block transition hover:-translate-y-0.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-display text-[20px] font-medium tracking-tight text-ink">{p.name}</div>
+                  <div className="mt-1 text-[13px] text-mut">{[p.job_no, p.location].filter(Boolean).join(" · ") || "No job number"}</div>
+                </div>
+                <StatusPill status={p.status} />
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px]">
+                <div><dt className="text-mut">Client</dt><dd>{p.client || "—"}</dd></div>
+                <div><dt className="text-mut">Project manager</dt><dd>{name(p.pm_id)}</dd></div>
+                <div><dt className="text-mut">Schedule</dt><dd>{fmtDate(p.start_date)} – {fmtDate(p.end_date)}</dd></div>
+                <div><dt className="text-mut">Open tasks</dt><dd>{t.length}{late > 0 ? ` · ${late} late` : ""}</dd></div>
+                <div className="col-span-2"><dt className="text-mut">Contract</dt><dd>{books ? (p.contract_value != null ? money(Number(p.contract_value), 0) : "Not entered") : "Restricted"}</dd></div>
+              </dl>
+            </Link>
+          );
+        })}
+        {!rows.length && <p className="text-mut md:col-span-2 xl:col-span-3">No projects match.</p>}
+      </div>
     </div>
   );
 }

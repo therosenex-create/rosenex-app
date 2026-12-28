@@ -41,7 +41,7 @@ export default async function Crew() {
 
   return (
     <div>
-      <div className="mb-6 rounded-md border border-line bg-white px-5 py-5">
+      <div className="mb-6 rounded-[24px] border border-line bg-[linear-gradient(135deg,#fffdf9,#f4ede3)] px-5 py-5 shadow-[0_16px_40px_rgba(26,25,23,0.05)]">
         <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Crew</p>
         <h1 className="h-page mt-1">My work</h1>
         <p className="mt-2 max-w-2xl text-mut">Hi {profile.full_name?.split(" ")[0] || "there"}. Check in at the job and check out when you leave. The phone home is <Link href="/mobile" className="font-semibold text-bronze-deep underline">/mobile</Link>. <Link href="/documents" className="font-semibold text-bronze-deep underline">Pay, tax, and your own documents</Link> are on My documents. <Link href="/crew/safety" className="font-semibold text-bronze-deep underline">Safety, tailgate, and training</Link>.</p>

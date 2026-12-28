@@ -89,7 +89,10 @@ export default async function People({ searchParams }: PageProps<"/office/people
       <div className="mt-4 grid gap-3 xl:hidden">
         {list.map((p) => (
           <article key={p.id} className={`card ${p.active ? "" : "opacity-60"}`}>
-            <div className="font-semibold">{admin ? <Link href={`/office/people/${p.id}`} className="text-bronze-deep underline">{p.full_name || p.email}</Link> : p.full_name || p.email}{p.id === me.id && <span className="ml-2 text-[13px] text-mut">(you)</span>}</div>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F4EDE3] font-display text-[15px] font-medium text-bronze-deep">{(p.full_name || p.email || "?").slice(0, 1).toUpperCase()}</span>
+              <div className="font-semibold">{admin ? <Link href={`/office/people/${p.id}`} className="text-bronze-deep underline">{p.full_name || p.email}</Link> : p.full_name || p.email}{p.id === me.id && <span className="ml-2 text-[13px] text-mut">(you)</span>}</div>
+            </div>
             <p className="mt-1 text-[14px] text-mut">{tab === "customers" ? p.company || "—" : [p.title, p.trade].filter(Boolean).join(" · ") || "—"}</p>
             <p className="file-name mt-1 text-[14px]"><a href={`mailto:${p.email}`} className="underline">{p.email}</a></p>
             <p className="mt-2 text-[13px] text-mut">{p.access_state === "former" ? "Former employee" : p.active ? ROLE_LABEL[p.role as Role] : "Inactive"} · {admin && aal2 && "hire_date" in p ? fmtDate((p as Profile).hire_date ?? (p as Profile).created_at) : "—"}</p>

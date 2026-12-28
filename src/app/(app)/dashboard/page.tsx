@@ -13,6 +13,7 @@ import { FieldDesk } from "@/components/FieldDesk";
 import { FinancialChart, Funnel, HoursChart, ProportionBar, Ring, Sparkline } from "@/components/dashboard/Charts";
 import Portfolio from "@/components/dashboard/Portfolio";
 import DashboardBoard from "@/components/DashboardBoard";
+import RingStat from "@/components/RingStat";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
   latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
@@ -115,7 +116,7 @@ function KpiTile({
       {bar && <ProportionBar value={bar.value} total={bar.total} />}
     </>
   );
-  const cls = "block bg-white px-4 py-5 transition hover:bg-paper-2";
+  const cls = "block rounded-[20px] border border-line bg-white px-4 py-5 shadow-[0_10px_28px_rgba(26,25,23,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(26,25,23,0.08)]";
   return href ? <Link href={href} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
 }
 
@@ -225,7 +226,7 @@ export default async function Dashboard() {
   );
 
   const header = (
-    <div className="rounded-md border border-line bg-white px-5 py-6 shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+    <div className="app-rise overflow-hidden rounded-[24px] border border-line bg-[linear-gradient(135deg,#fffdf9_0%,#f4ede3_100%)] px-5 py-6 shadow-[0_16px_40px_rgba(26,25,23,0.06)]">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-bronze-deep">{pacificLongDate()}</p>
@@ -261,7 +262,7 @@ export default async function Dashboard() {
       <div className="min-w-0 space-y-8">
         {header}
         <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">This week</p>
-        <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
           <KpiTile label="Crew hours this week" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? (d.lastWeek.length ? `Last week ${lastHours.toFixed(1)} h` : "No prior period") : ATTENDANCE_RESTRICTED} href="/office/time" spark={crewTime ? hourDays.map((x) => x.hours) : undefined} />
           <KpiTile label="People over 40 h" value={crewTime ? String([...byPerson.values()].filter((h) => h > 40).length) : "—"} hint={crewTime ? "Current week from time entries" : ATTENDANCE_RESTRICTED} />
           <KpiTile label="Awarded contract value" value={finance ? (contractSum != null ? money(contractSum, 0) : "Not entered") : "—"} hint={finance ? (contractJobs.length ? `${contractJobs.length} recorded contracts` : "No contract values entered") : BOOKS_RESTRICTED} />
@@ -308,7 +309,7 @@ export default async function Dashboard() {
       <div className="min-w-0 space-y-8">
         {header}
         <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Assigned work</p>
-        <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-3 xl:grid-cols-6">
+        <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <KpiTile label="My open inquiries" value={String(mine.length)} hint="Assigned to you" href="/office/inquiries?owner=me" />
           <KpiTile label="My follow-ups due" value={String(mine.filter((l) => l.follow_up && l.follow_up <= today).length)} hint="Current period" href="/office/inquiries?owner=me&view=action" />
           <KpiTile label="Unassigned inquiries" value={String(unassigned.length)} hint="Need an owner" href="/office/inquiries?owner=none" />
@@ -364,7 +365,13 @@ export default async function Dashboard() {
       <DashboardBoard>
       <div id="position">
         <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Company position</p>
-      <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
+      <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <RingStat label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} jobs on file`} pct={d.jobs.length ? activeJobs.length / d.jobs.length : null} />
+        <RingStat label="Awarded records" value={wonBids.length + wonLeads.length ? String(wonBids.length + wonLeads.length) : "None recorded"} hint={`${openBids.length} open bids`} pct={(wonBids.length + openBids.length) ? wonBids.length / (wonBids.length + openBids.length) : null} />
+        <RingStat label="Workforce hours" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? "This week from time entries" : ATTENDANCE_RESTRICTED} pct={crewTime && lastHours ? Math.min(1, weekHours / Math.max(lastHours, weekHours, 1)) : crewTime ? (weekHours ? 1 : 0) : null} />
+        <RingStat label="Open tasks" value={String(d.tasks.length)} hint={`${d.allTasks.filter((t) => t.status === "Done").length} completed tasks on file`} pct={d.allTasks.length ? d.allTasks.filter((t) => t.status === "Done").length / d.allTasks.length : null} />
+      </div>
+      <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
         <KpiTile label="Total contract value" value={finance ? (contractSum != null ? money(contractSum, 0) : "Not entered") : "—"} hint={finance ? (contractJobs.length ? `${contractJobs.length} jobs with a contract value` : "No contract values entered") : BOOKS_RESTRICTED} href="/office/projects" />
         <KpiTile label="Open pipeline value" value={pipeline != null ? money(pipeline, 0) : "Not entered"} hint={pipeline != null ? `${openLeads.length} open inquiries · ${openBids.length} open bids` : "No verified pipeline amounts entered"} href="/office/inquiries" />
         <KpiTile label="Active bids" value={String(openBids.length + openLeads.filter((l) => l.status === "Quoting").length)} hint={nextDeadline ? `Next deadline ${fmtDate(nextDeadline)}` : "No upcoming deadline on file"} href="/office/bids?show=open" />
@@ -510,7 +517,7 @@ export default async function Dashboard() {
 
       <div id="records">
         <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Safety, books, and activity</p>
-      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
         <section className="card min-w-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="h-sec">Safety records</h2>
@@ -544,6 +551,17 @@ export default async function Dashboard() {
               {aal2 && d.batches.map((b) => <li key={b.id} className="py-2"><Link href="/office/payroll" className="text-bronze-deep underline">Payroll {b.doc_type}</Link> · {b.status}</li>)}
             </ul>
           )}
+        </section>
+        <section className="card">
+          <h2 className="h-sec">Department summary</h2>
+          <ul className="mt-3 divide-y divide-line text-[13px]">
+            <li className="flex justify-between py-2"><span>Projects</span><span className="tabular-nums">{activeJobs.length} active</span></li>
+            <li className="flex justify-between py-2"><span>Estimating</span><span className="tabular-nums">{openBids.length} open bids</span></li>
+            <li className="flex justify-between py-2"><span>Field</span><span className="tabular-nums">{crewTime ? `${d.open.length} on the clock` : "Restricted"}</span></li>
+            <li className="flex justify-between py-2"><span>People</span><span className="tabular-nums">{staff.length} active staff</span></li>
+            <li className="flex justify-between py-2"><span>Safety</span><span className="tabular-nums">{profile.role === "executive" ? "Restricted" : `${d.incidents.length} recent incidents`}</span></li>
+            <li className="flex justify-between py-2"><span>Books</span><span className="tabular-nums">{finance ? (pl.netIncome != null ? money(pl.netIncome) : "Not entered") : "Restricted"}</span></li>
+          </ul>
         </section>
         <section className="card">
           <h2 className="h-sec">Recent activity</h2>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { fmtDate } from "@/lib/format";
 import { daysLeft, expiryLabel, libraryCategories, SIGNATURE_STATUSES, type CompanyDoc, type CompanyDocVersion } from "@/lib/compliance";
 import { DOC_PAGE_SIZE, filterCompanyDocs, paginateDocs, sortCompanyDocs, type DocExpiryFilter, type DocHolderFilter, type DocSort } from "@/lib/complianceFilter";
+import MediaStage from "@/components/MediaStage";
 import DocForm from "./DocForm";
 import { deleteDoc, saveDocumentSignature } from "./actions";
 
@@ -109,6 +110,7 @@ export default function ComplianceDocs({
               </summary>
               <div className="mt-4 flex flex-wrap gap-3 text-[15px]">
                 {d.fileUrl ? <a href={d.fileUrl} target="_blank" rel="noreferrer" className="file-name font-semibold text-bronze-deep underline">Open {d.file_name}</a> : <span className="text-mut">No file attached</span>}
+                {d.fileUrl && d.file_name ? <div className="basis-full"><MediaStage items={[{ id: d.id, name: d.file_name, url: d.fileUrl }]} empty="" /></div> : null}
                 {d.issuer && <span>Issuer: {d.issuer}</span>}
                 {d.issued_on && <span>Issued {fmtDate(d.issued_on)}</span>}
                 {d.signed_on && <span>Signed {fmtDate(d.signed_on)}{d.signed_by ? ` by ${d.signed_by}` : ""}</span>}
