@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildMonthSeries, parseApAging, parseArAging, parseBalanceSheet, parseProfitAndLoss,
-  arAgingBuckets, arAgingInconsistency, latestReport, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney, snapshotFreshness, taskProgress,
+  arAgingBuckets, arAgingConflictLabel, arAgingInconsistency, latestReport, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney, snapshotFreshness, taskProgress,
 } from "./dashboard.ts";
 
 const arAging = {
@@ -144,6 +144,11 @@ test("an inconsistent stored A/R snapshot is reported without a reconciled total
   assert.equal(gap?.bucketSum, 94869.37);
   assert.equal(gap?.negative[0]?.label, "31-60");
   assert.equal(arAgingInconsistency(10, [{ label: "Current", value: 10 }]), null);
+  const label = arAgingConflictLabel(gap, 94869.37, 96869.37);
+  assert.match(label ?? "", /94,869.37|94869.37/);
+  assert.match(label ?? "", /overdue/);
+  assert.match(label ?? "", /Current/);
+  assert.match(label ?? "", /No reconciled total/);
 });
 
 test("A/R aging buckets read the stored snapshot and stay empty when absent", () => {

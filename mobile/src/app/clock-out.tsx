@@ -83,7 +83,7 @@ export default function ClockOut() {
         const loc = await here();
         const q = await loadQueue();
         await saveQueue({ ...q, punches: upsertQueue(q.punches, {
-          kind: 'close', entryId: shift.id, clockOut: new Date().toISOString(), outLat: loc.lat, outLng: loc.lng,
+          kind: 'close', entryId: shift.id, clockOut: new Date().toISOString(), outLat: loc.lat, outLng: loc.lng, outAcc: loc.acc, outStatus: loc.status,
           meal: { status, mealStart: meal ? meal.start.toISOString() : null, mealEnd: meal ? meal.end.toISOString() : null, note: note.trim() || null },
         }) });
         router.back();

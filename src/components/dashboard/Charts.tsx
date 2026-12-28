@@ -41,7 +41,7 @@ export function Sparkline({ values, tone = "bronze" }: { values: number[]; tone?
 export function ProportionBar({ value, total }: { value: number; total: number }) {
   const pct = total > 0 ? Math.min(100, Math.round((value / total) * 100)) : 0;
   return (
-    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper-2" title={total ? `${value} of ${total}` : "No records"}>
+    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-paper-2" title={total ? `${value} of ${total}` : "No records"}>
       <div className="h-full rounded-full bg-ok transition-[width] duration-300" style={{ width: `${pct}%` }} />
     </div>
   );
@@ -198,19 +198,17 @@ export function CountBars({ rows, empty }: { rows: { key: string; label: string;
   const max = Math.max(0, ...rows.map((r) => r.count));
   if (!rows.length || max <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
   return (
-    <ul className="space-y-2">
+    <div className="flex h-44 items-end gap-3">
       {rows.map((r) => (
-        <li key={r.key}>
-          <div className="flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="font-medium">{r.label}</span>
-            <span className="tabular-nums text-mut">{r.count}</span>
+        <div key={r.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+          <span className="text-[12px] tabular-nums text-ink">{r.count}</span>
+          <div className="flex h-28 w-full items-end rounded-[12px] bg-paper-2 px-1.5 pb-1.5">
+            <div className="w-full rounded-[8px] bg-bronze" style={{ height: `${Math.max(8, (r.count / max) * 100)}%` }} />
           </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2">
-            <div className="h-full rounded-full bg-bronze" style={{ width: `${(r.count / max) * 100}%` }} />
-          </div>
-        </li>
+          <span className="w-full truncate text-center text-[11px] text-mut">{r.label}</span>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -218,19 +216,17 @@ export function SignedBars({ rows, empty }: { rows: { key: string; label: string
   const max = Math.max(0, ...rows.map((r) => Math.abs(r.value)));
   if (!rows.length || max <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
   return (
-    <ul className="space-y-2">
+    <div className="flex h-48 items-end gap-3">
       {rows.map((r) => (
-        <li key={r.key}>
-          <div className="flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="font-medium">{r.label}</span>
-            <span className="tabular-nums text-mut">{money(r.value)}</span>
+        <div key={r.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+          <span className="w-full truncate text-center text-[11px] tabular-nums text-ink">{money(r.value)}</span>
+          <div className="flex h-28 w-full items-end rounded-[12px] bg-paper-2 px-1.5 pb-1.5">
+            <div className={`w-full rounded-[8px] ${r.value < 0 ? "bg-bronze" : "bg-ok"}`} style={{ height: `${Math.max(8, (Math.abs(r.value) / max) * 100)}%` }} />
           </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2">
-            <div className={`h-full rounded-full ${r.value < 0 ? "bg-bronze" : "bg-ok"}`} style={{ width: `${(Math.abs(r.value) / max) * 100}%` }} />
-          </div>
-        </li>
+          <span className="w-full truncate text-center text-[11px] text-mut">{r.label}</span>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 

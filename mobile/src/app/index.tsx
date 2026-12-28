@@ -83,7 +83,7 @@ export default function Home() {
         const loc = await here();
         const item: ShiftItem = {
           kind: 'shift', clientId: crypto.randomUUID(), jobId: job?.id ?? null, jobName: job?.name ?? null,
-          clockIn: new Date().toISOString(), clockOut: null, inLat: loc.lat, inLng: loc.lng, outLat: null, outLng: null, meal: null,
+          clockIn: new Date().toISOString(), clockOut: null, inLat: loc.lat, inLng: loc.lng, inAcc: loc.acc, inStatus: loc.status, outLat: null, outLng: null, outAcc: null, outStatus: null, meal: null,
         };
         const q = await loadQueue();
         await saveQueue({ ...q, punches: upsertQueue(q.punches, item) });

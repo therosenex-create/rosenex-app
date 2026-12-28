@@ -4,7 +4,7 @@ import { ATTENDANCE_RESTRICTED, canReviewCrewTime, canReviewJobsitePresence } fr
 import { accuracyLabel, reviewReason } from "@/lib/geo";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 import RestrictedRecords from "@/components/RestrictedRecords";
-import { fmtDate, fmtTime } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
 import { dayKey, serverNow, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { periodOtSplit } from "@/lib/approvals";
 import { defaultPeriod, isIsoDate, type PayPeriodChoice } from "@/lib/payPeriods";
@@ -190,7 +190,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         {openList.map((e) => (
           <article key={e.id} className="card">
             <b>{name(e.user_id)}</b>
-            <p className="text-[15px]">{e.job_name ?? "No job"} · since {fmtTime(e.clock_in)}</p>
+            <p className="text-[15px]">{e.job_name ?? "No job"} · since {fmtDateTime(e.clock_in)}</p>
           </article>
         ))}
         {!openList.length && <p className="text-mut">Nobody is checked in.</p>}

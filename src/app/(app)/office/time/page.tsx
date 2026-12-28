@@ -90,6 +90,11 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
             <label className="label">Out<input type="datetime-local" name="clock_out" className="input" required /></label>
             <label className="label">Break min<input name="break_minutes" inputMode="numeric" className="input" defaultValue="30" /></label>
             <label className="label">Reason<input name="note" maxLength={300} className="input" placeholder="Forgot to clock in" /></label>
+            <label className="label">In latitude<input name="in_lat" inputMode="decimal" className="input" /></label>
+            <label className="label">In longitude<input name="in_lng" inputMode="decimal" className="input" /></label>
+            <label className="label">Out latitude<input name="out_lat" inputMode="decimal" className="input" /></label>
+            <label className="label">Out longitude<input name="out_lng" inputMode="decimal" className="input" /></label>
+            <p className="text-[13px] text-mut sm:col-span-2 lg:col-span-full">A location typed here was entered by an administrator. It is stored for review and is not marked GPS-verified.</p>
             <button className="btn-ink">Add</button>
           </form>
         </details>

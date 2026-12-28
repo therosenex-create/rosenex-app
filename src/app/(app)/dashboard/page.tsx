@@ -15,7 +15,7 @@ import Portfolio from "@/components/dashboard/Portfolio";
 import DashboardBoard from "@/components/DashboardBoard";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
-  arAgingBuckets, arAgingInconsistency, latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
+  arAgingBuckets, arAgingConflictLabel, arAgingInconsistency, latestReport, parseArAging, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
   snapshotFreshness, taskProgress,
 } from "@/lib/dashboard";
 import { loadDirectory, loadExcludedPunchIds, markExcluded } from "@/lib/directory";
@@ -110,7 +110,7 @@ function KpiTile({
         <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-mut">{label}</div>
         {ring ? <Ring value={ring.value} total={ring.total} /> : spark ? <Sparkline values={spark} /> : null}
       </div>
-      <div className="mt-2 font-display text-[26px] font-medium leading-none tracking-tight text-ink tabular-nums">{value}</div>
+      <div className="mt-2 min-w-0 break-words font-display text-[clamp(1.15rem,2.4vw,1.65rem)] font-medium leading-tight tracking-tight text-ink tabular-nums">{value}</div>
       <div className="mt-2 text-[12px] text-mut">{hint}</div>
       {bar && <ProportionBar value={bar.value} total={bar.total} />}
     </>
@@ -182,7 +182,9 @@ export default async function Dashboard() {
   const receivablesInfo = receivablesFromReports(arReport?.snapshot, bsReport?.snapshot);
   const payablesInfo = payablesFromReports(apReport?.snapshot, bsReport?.snapshot);
   const receivables = receivablesInfo.value;
-  const agingGap = finance ? arAgingInconsistency(receivables, arAgingBuckets(arReport?.snapshot)) : null;
+  const agingBuckets = finance ? arAgingBuckets(arReport?.snapshot) : null;
+  const agingGap = finance ? arAgingInconsistency(receivables, agingBuckets) : null;
+  const agingConflict = finance ? arAgingConflictLabel(agingGap, parseArAging(arReport?.snapshot).totalOverdue, agingBuckets?.find((b) => b.label === "Current")?.value ?? null) : null;
   const payables = payablesInfo.value;
   const pl = parseProfitAndLoss(plReport?.snapshot);
   const bs = parseBalanceSheet(bsReport?.snapshot);
@@ -568,7 +570,7 @@ export default async function Dashboard() {
               <li className="flex justify-between py-2"><span>Liabilities / equity</span><span className="tabular-nums">{bs.totalLiabilities != null || bs.totalEquity != null ? `${bs.totalLiabilities != null ? money(bs.totalLiabilities) : "Unavailable"} / ${bs.totalEquity != null ? money(bs.totalEquity) : "Unavailable"}` : "Unavailable"}</span></li>
               <li className="flex justify-between py-2"><span>Cash / working capital{bsReport?.as_of ? ` · ${fmtDate(bsReport.as_of)}` : ""}</span><span className="tabular-nums">{bs.cash != null || bs.workingCapital != null ? `${bs.cash != null ? money(bs.cash) : "Unavailable"} / ${bs.workingCapital != null ? money(bs.workingCapital) : "Unavailable"}` : "Unavailable"}</span></li>
               <li className="flex justify-between py-2"><span>A/R{arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}</span><span className="tabular-nums">{receivables != null ? money(receivables) : "No A/R figure"}</span></li>
-              {agingGap ? <li className="py-2 text-[13px] text-bronze-deep">The stored A/R snapshot is internally inconsistent. Open receivables are {money(agingGap.total)} and the stored buckets add to {money(agingGap.bucketSum)}{agingGap.negative.length ? `, including ${agingGap.negative.map((b) => `${b.label} ${money(b.value ?? 0)}`).join(", ")}` : ""}. No reconciled total is calculated.</li> : null}
+              {agingConflict ? <li className="py-2 text-[13px] text-bronze-deep">{agingConflict}</li> : null}
               <li className="flex justify-between py-2"><span>A/P{apReport?.as_of ? ` · ${fmtDate(apReport.as_of)}` : ""}</span><span className="tabular-nums">{payables != null ? money(payables) : "No A/P figure"}</span></li>
               <li className="flex justify-between py-2"><span>Open vendor bills</span><span className="tabular-nums">{d.bills.length ? money(openBillBalance) : "None recorded"}</span></li>
               {[arReport, apReport, plReport, bsReport].filter(Boolean).map((r) => { const fresh = snapshotFreshness(r); return fresh.stale ? <li key={r!.report_type} className="py-2 text-bronze-deep">{r!.report_type}: {fresh.label}</li> : null; })}

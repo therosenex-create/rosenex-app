@@ -135,6 +135,24 @@ export function arAgingInconsistency(total: number | null, buckets: { label: str
   return { total, bucketSum, negative };
 }
 
+export function arAgingConflictLabel(
+  gap: { total: number; bucketSum: number; negative: { label: string; value: number | null }[] } | null,
+  detailOverdue: number | null,
+  currentBucket: number | null,
+) {
+  if (!gap && detailOverdue == null) return null;
+  const parts = [];
+  if (gap) {
+    parts.push(`Open receivables are ${gap.total.toFixed(2)}. The stored buckets add to ${gap.bucketSum.toFixed(2)}`);
+    if (gap.negative.length) parts.push(gap.negative.map((b) => `${b.label} is ${Number(b.value).toFixed(2)}`).join(", "));
+  }
+  if (detailOverdue != null && currentBucket != null && Math.abs(detailOverdue - currentBucket) > 0.005) {
+    parts.push(`The snapshot detail treats ${detailOverdue.toFixed(2)} as overdue, while the aging buckets put ${currentBucket.toFixed(2)} in Current`);
+  }
+  if (!parts.length) return null;
+  return `The stored A/R snapshot is internally inconsistent. ${parts.join(". ")}. These stored figures are shown as recorded. No reconciled total is calculated.`;
+}
+
 export function receivablesFromReports(arSnapshot: unknown, balanceSheetSnapshot: unknown) {
   const ar = parseArAging(arSnapshot);
   if (ar.total != null) {
