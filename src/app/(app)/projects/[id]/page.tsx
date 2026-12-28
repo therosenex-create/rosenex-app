@@ -55,7 +55,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <h1 className="h-page">{p.name}</h1>
           <div className="flex flex-wrap items-center gap-2"><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}</div>
-          {profile.role === "admin" && <Link href={`/projects/${p.id}/finance`} className="btn-ink w-full sm:ml-auto sm:w-auto">Finance: SOV, change orders, pay apps</Link>}
+          {profile.role === "admin" && <Link href={`/projects/${p.id}/finance`} className="btn-ink w-full whitespace-nowrap px-3 text-[14px] sm:ml-auto sm:w-auto sm:px-5 sm:text-[15px]">Finance: SOV, change orders, pay apps</Link>}
         </div>
         <p className="mt-2 text-mut">{[p.job_no, p.client, p.location].filter(Boolean).join(" · ") || "No details yet"}</p>
       </div>

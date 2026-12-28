@@ -41,7 +41,7 @@ export default function BidEditor({ initial, projectId }: { initial: Bid; projec
     const q = (v: unknown) => { const s = String(v); return sep === "," && /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s.replace(/\t/g, " "); };
     const L: unknown[][] = [["Item No.", "Description", "Unit", "Est. Qty", "Unit Price", "Extended Amount"]];
     b.items.forEach((i, k) => L.push([k + 1, i.desc, i.unit, num(i.qty), c.rows[k].u.toFixed(2), c.rows[k].ext.toFixed(2)]));
-    L.push(["", "Total Bid", "", "", "", c.total.toFixed(2)]);
+    L.push(["", "Total Bid", "", "", "", bidAmountsEntered(b) ? c.total.toFixed(2) : "Not entered"]);
     return L.map((r) => r.map(q).join(sep)).join("\n");
   };
   const summary = () => {
@@ -85,7 +85,7 @@ export default function BidEditor({ initial, projectId }: { initial: Bid; projec
         </p>
       )}
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-8 grid gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 className="h-sec">Bid schedule</h2>
@@ -98,24 +98,34 @@ export default function BidEditor({ initial, projectId }: { initial: Bid; projec
             </div>
           </div>
           <p className="mt-2 text-[13px] text-mut">Enter direct unit costs. Bid unit prices are built up with the markups on the right; allowances carry at face value. Price-list costs are 2025–26 Southern California starting points with prevailing wage labor. Replace them with your own numbers.</p>
-          <div className="mt-3 overflow-x-auto">
-            <table className="tbl min-w-[860px] text-sm">
-              <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th className="num">Est. qty</th><th className="num">Unit cost</th><th className="num">Bid unit price</th><th className="num">Extended</th><th /></tr></thead>
+          <div className="mt-3 min-w-0">
+            <table className="tbl w-full table-fixed text-sm">
+              <colgroup>
+                <col className="w-12" />
+                <col />
+                <col className="w-16" />
+                <col className="w-20" />
+                <col className="w-24" />
+                <col className="w-28" />
+                <col className="w-28" />
+                <col className="w-10" />
+              </colgroup>
+              <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th className="num">Est. qty</th><th className="num">Unit cost</th><th className="num">Bid unit</th><th className="num">Extended</th><th /></tr></thead>
               <tbody>
                 {b.items.map((it, k) => (
                   <tr key={it.id} className={it.allow ? "bg-paper" : ""}>
                     <td>{k + 1}</td>
-                    <td><input className="input min-h-9 min-w-[220px] py-1" value={it.desc} onChange={(e) => setItem(k, { desc: e.target.value })} aria-label="Description" /></td>
+                    <td><input className="input min-h-9 w-full py-1" value={it.desc} onChange={(e) => setItem(k, { desc: e.target.value })} aria-label="Description" /></td>
                     <td><select className="input min-h-9 w-[76px] px-1 py-1" value={it.unit} onChange={(e) => setItem(k, { unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></td>
                     <td><input className="input min-h-9 w-24 py-1 text-right" inputMode="decimal" value={it.qty} onChange={(e) => setItem(k, { qty: e.target.value })} aria-label="Quantity" /></td>
                     <td><input className="input min-h-9 w-24 py-1 text-right" inputMode="decimal" value={it.cost} onChange={(e) => setItem(k, { cost: e.target.value })} aria-label={it.allow ? "Allowance amount" : "Unit cost"} /></td>
-                    <td className="num">{money(c.rows[k].u)}</td><td className="num">{money(c.rows[k].ext)}</td>
+                    <td className="num">{entered ? money(c.rows[k].u) : "Not entered"}</td><td className="num">{entered ? money(c.rows[k].ext) : "Not entered"}</td>
                     <td><button className="px-2 text-mut hover:text-bronze" aria-label={`Delete line ${k + 1}`} onClick={() => { setUndo({ item: it, k }); setB((x) => ({ ...x, items: x.items.filter((_, i) => i !== k) })); flash("Line deleted."); }}>✕</button></td>
                   </tr>
                 ))}
                 {!b.items.length && <tr><td colSpan={8} className="py-8 text-center text-mut">No line items. Add from the price list or add a blank line.</td></tr>}
               </tbody>
-              <tfoot><tr><td colSpan={6} className="border-t-2 border-ink font-bold">Total bid</td><td className="num border-t-2 border-ink font-bold">{money(c.total)}</td><td className="border-t-2 border-ink" /></tr></tfoot>
+              <tfoot><tr><td colSpan={6} className="border-t-2 border-ink font-bold">Total bid</td><td className="num border-t-2 border-ink font-bold">{shown(c.total)}</td><td className="border-t-2 border-ink" /></tr></tfoot>
             </table>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">

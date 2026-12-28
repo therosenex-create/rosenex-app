@@ -19,7 +19,13 @@ function Root() {
   }
   if (session && locked) return <LockScreen />;
   return (
-    <Stack screenOptions={{ headerTintColor: colors.navy, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack screenOptions={{
+      headerTintColor: colors.navy,
+      headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
+      headerStyle: { backgroundColor: colors.card },
+      headerShadowVisible: false,
+      contentStyle: { backgroundColor: colors.bg },
+    }}>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>

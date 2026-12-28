@@ -63,19 +63,40 @@ export default async function People({ searchParams }: PageProps<"/office/people
         </div>}
         <form className="flex items-end gap-2"><input type="hidden" name="tab" value={tab} /><label className="label w-64">Search<input name="q" defaultValue={q} className="input" placeholder="Name, email, title, company" /></label><button className="btn">Search</button></form>
       </div>
-      <div className="table-shell mt-4 min-w-0 max-w-full"><table className="tbl min-w-[980px]">
-        <thead><tr><th>Name</th><th>{tab === "customers" ? "Company" : "Title / trade"}</th><th>Email</th><th>Phone</th><th>Access</th><th className="whitespace-nowrap pr-4">Since</th></tr></thead>
-        <tbody>{list.map((p) => (
-          <tr key={p.id} className={p.active ? "" : "opacity-60"}>
-            <td className="font-semibold">{admin ? <Link href={`/office/people/${p.id}`} className="text-bronze-deep underline">{p.full_name || p.email}</Link> : p.full_name || p.email}{p.id === me.id && <span className="ml-2 text-[13px] text-mut">(you)</span>}</td>
-            <td>{tab === "customers" ? p.company || "—" : [p.title, p.trade].filter(Boolean).join(" · ") || "—"}</td>
-            <td><a href={`mailto:${p.email}`} className="underline">{p.email}</a></td>
-            <td>{p.phone ? <a href={`tel:${p.phone}`} className="underline">{p.phone}</a> : "—"}</td>
-            <td><span className="pill">{p.access_state === "former" ? "Former employee" : p.active ? ROLE_LABEL[p.role as Role] : "Inactive"}</span></td>
-            <td className="whitespace-nowrap pr-4">{admin && aal2 && "hire_date" in p ? fmtDate((p as Profile).hire_date ?? (p as Profile).created_at) : "—"}</td>
-          </tr>
-        ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">Nobody matches.</td></tr>}</tbody>
-      </table></div>
+      <div className="mt-4 hidden min-w-0 xl:block">
+        <table className="tbl w-full table-fixed">
+          <colgroup>
+            <col className="w-[16%]" />
+            <col className="w-[14%]" />
+            <col className="w-[28%]" />
+            <col className="w-[12%]" />
+            <col className="w-[16%]" />
+            <col className="w-[8.75rem]" />
+          </colgroup>
+          <thead><tr><th>Name</th><th>{tab === "customers" ? "Company" : "Title / trade"}</th><th>Email</th><th>Phone</th><th>Access</th><th className="whitespace-nowrap">Since</th></tr></thead>
+          <tbody>{list.map((p) => (
+            <tr key={p.id} className={p.active ? "" : "opacity-60"}>
+              <td className="font-semibold">{admin ? <Link href={`/office/people/${p.id}`} className="text-bronze-deep underline">{p.full_name || p.email}</Link> : p.full_name || p.email}{p.id === me.id && <span className="ml-2 text-[13px] text-mut">(you)</span>}</td>
+              <td>{tab === "customers" ? p.company || "—" : [p.title, p.trade].filter(Boolean).join(" · ") || "—"}</td>
+              <td className="break-all"><a href={`mailto:${p.email}`} className="underline">{p.email}</a></td>
+              <td>{p.phone ? <a href={`tel:${p.phone}`} className="underline">{p.phone}</a> : "—"}</td>
+              <td><span className="pill">{p.access_state === "former" ? "Former employee" : p.active ? ROLE_LABEL[p.role as Role] : "Inactive"}</span></td>
+              <td className="whitespace-nowrap">{admin && aal2 && "hire_date" in p ? fmtDate((p as Profile).hire_date ?? (p as Profile).created_at) : "—"}</td>
+            </tr>
+          ))}{!list.length && <tr><td colSpan={6} className="py-6 text-center text-mut">Nobody matches.</td></tr>}</tbody>
+        </table>
+      </div>
+      <div className="mt-4 grid gap-3 xl:hidden">
+        {list.map((p) => (
+          <article key={p.id} className={`card ${p.active ? "" : "opacity-60"}`}>
+            <div className="font-semibold">{admin ? <Link href={`/office/people/${p.id}`} className="text-bronze-deep underline">{p.full_name || p.email}</Link> : p.full_name || p.email}{p.id === me.id && <span className="ml-2 text-[13px] text-mut">(you)</span>}</div>
+            <p className="mt-1 text-[14px] text-mut">{tab === "customers" ? p.company || "—" : [p.title, p.trade].filter(Boolean).join(" · ") || "—"}</p>
+            <p className="file-name mt-1 text-[14px]"><a href={`mailto:${p.email}`} className="underline">{p.email}</a></p>
+            <p className="mt-2 text-[13px] text-mut">{p.access_state === "former" ? "Former employee" : p.active ? ROLE_LABEL[p.role as Role] : "Inactive"} · {admin && aal2 && "hire_date" in p ? fmtDate((p as Profile).hire_date ?? (p as Profile).created_at) : "—"}</p>
+          </article>
+        ))}
+        {!list.length && <p className="text-mut">Nobody matches.</p>}
+      </div>
     </div>
   );
 }
