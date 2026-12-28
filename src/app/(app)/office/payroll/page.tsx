@@ -51,49 +51,72 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
       <p className="mt-2 max-w-2xl text-mut">QuickBooks Online Payroll is the system of record. Upload its PDFs, match each file to the person, then have the CEO approve and publish the batch. A W-2 file cannot be published to someone on file as a contractor, and a 1099 cannot be published to a W-2 employee.</p>
       <Flash sp={sp} />
       {batchError && <p className="mt-4 font-semibold text-bronze">{batchError.message}</p>}
-      <PayrollDesk people={(people ?? []).map((p) => ({ id: p.id, label: p.full_name || p.email || "Person", worker_class: p.worker_class ?? "w2" }))} />
-      <div className="mt-8 space-y-4">
-        {((batches ?? []) as Batch[]).map((b) => {
-          const rows = list.filter((d) => d.batch_id === b.id);
-          const when = b.doc_type === "Pay stub"
-            ? `${fmtDate(b.pay_period_start)} – ${fmtDate(b.pay_period_end)} · paid ${fmtDate(b.pay_date)}`
-            : `Tax year ${b.tax_year ?? ""}`;
-          return (
-            <section key={b.id} className="card">
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <h2 className="h-sec">{b.doc_type}</h2>
-                <span className="text-[13px] text-mut">{b.status} · {when}</span>
-              </div>
-              <ul className="mt-3 divide-y divide-line">
-                {rows.map((d) => {
-                  const href = url(d.storage_path);
-                  return (
-                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-                    <span>{names.get(d.employee_id ?? "") ?? "Unmatched"} · {d.doc_type} · {d.status}{d.original_filename ? ` · ${d.original_filename}` : ""}</span>
-                    <span className="flex flex-wrap gap-2">
-                      {href && <a className="btn min-h-9" href={href} target="_blank" rel="noreferrer">Open</a>}
-                      {canPublish && d.status !== "Withdrawn" && (
-                        <form action={withdrawPayrollDocument} className="flex gap-2">
-                          <input type="hidden" name="id" value={d.id} />
-                          <input name="reason" required minLength={3} placeholder="Reason" className="input min-h-9" />
-                          <button className="btn min-h-9">Withdraw</button>
-                        </form>
-                      )}
-                    </span>
-                  </li>
-                  );
-                })}
-                {!rows.length && <li className="py-2 text-mut">No files in this batch yet.</li>}
-              </ul>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {b.status === "Review" && <form action={approvePayrollBatch}><input type="hidden" name="id" value={b.id} /><button className="btn-ink">Finance approves</button></form>}
-                {b.status === "Finance approved" && canPublish && <form action={publishPayrollBatch}><input type="hidden" name="id" value={b.id} /><button className="btn-bronze">Administrator publishes</button></form>}
-              </div>
-            </section>
-          );
-        })}
-        {!batches?.length && !batchError && <p className="text-mut">No payroll batches yet.</p>}
-      </div>
+      <nav className="mt-6 flex flex-wrap gap-2" aria-label="Payroll sections">
+        <a href="#upload" className="btn">Upload</a>
+        <a href="#review" className="btn">In review</a>
+        <a href="#approved" className="btn">Approved</a>
+        <a href="#published" className="btn">Published</a>
+      </nav>
+      <section id="upload" className="mt-6">
+        <h2 className="h-sec">Upload a QuickBooks PDF</h2>
+        <div className="mt-3"><PayrollDesk people={(people ?? []).map((p) => ({ id: p.id, label: p.full_name || p.email || "Person", worker_class: p.worker_class ?? "w2" }))} /></div>
+      </section>
+      {([
+        ["review", "In review", (b: Batch) => b.status === "Review"],
+        ["approved", "Finance approved", (b: Batch) => b.status === "Finance approved"],
+        ["published", "Published and other batches", (b: Batch) => b.status !== "Review" && b.status !== "Finance approved"],
+      ] as const).map(([id, title, match]) => {
+        const group = ((batches ?? []) as Batch[]).filter(match);
+        return (
+          <section key={id} id={id} className="mt-8">
+            <h2 className="h-sec">{title}</h2>
+            <p className="mt-1 text-[13px] text-mut">{group.length} batch{group.length === 1 ? "" : "es"}</p>
+            <div className="mt-3 space-y-3">
+              {group.map((b) => {
+                const rows = list.filter((d) => d.batch_id === b.id);
+                const when = b.doc_type === "Pay stub"
+                  ? `${fmtDate(b.pay_period_start)} – ${fmtDate(b.pay_period_end)} · paid ${fmtDate(b.pay_date)}`
+                  : `Tax year ${b.tax_year ?? ""}`;
+                return (
+                  <details key={b.id} className="card" open={b.status === "Review" || b.status === "Finance approved"}>
+                    <summary className="cursor-pointer">
+                      <span className="font-medium text-ink">{b.doc_type}</span>
+                      <span className="mt-1 block text-[13px] text-mut">{b.status} · {when} · {rows.length} file{rows.length === 1 ? "" : "s"}</span>
+                    </summary>
+                    <ul className="mt-3 divide-y divide-line">
+                      {rows.map((d) => {
+                        const href = url(d.storage_path);
+                        return (
+                        <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                          <span className="file-name">{names.get(d.employee_id ?? "") ?? "Unmatched"} · {d.doc_type} · {d.status}{d.original_filename ? ` · ${d.original_filename}` : ""}</span>
+                          <span className="flex flex-wrap gap-2">
+                            {href && <a className="btn min-h-9" href={href} target="_blank" rel="noreferrer">Open</a>}
+                            {canPublish && d.status !== "Withdrawn" && (
+                              <form action={withdrawPayrollDocument} className="flex gap-2">
+                                <input type="hidden" name="id" value={d.id} />
+                                <input name="reason" required minLength={3} placeholder="Reason" className="input min-h-9" />
+                                <button className="btn min-h-9">Withdraw</button>
+                              </form>
+                            )}
+                          </span>
+                        </li>
+                        );
+                      })}
+                      {!rows.length && <li className="py-2 text-mut">No files in this batch yet.</li>}
+                    </ul>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {b.status === "Review" && <form action={approvePayrollBatch}><input type="hidden" name="id" value={b.id} /><button className="btn-ink">Finance approves</button></form>}
+                      {b.status === "Finance approved" && canPublish && <form action={publishPayrollBatch}><input type="hidden" name="id" value={b.id} /><button className="btn-bronze">Administrator publishes</button></form>}
+                    </div>
+                  </details>
+                );
+              })}
+              {!group.length && <p className="text-mut">No batches in this group.</p>}
+            </div>
+          </section>
+        );
+      })}
+      {!batches?.length && !batchError && <p className="mt-6 text-mut">No payroll batches yet.</p>}
     </div>
   );
 }

@@ -1,3 +1,9 @@
+export const fonts = {
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+};
+
 export const colors = {
   navy: '#1A1917',
   navySoft: '#2B2926',

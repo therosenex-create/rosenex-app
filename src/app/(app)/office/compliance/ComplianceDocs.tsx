@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { fmtDate } from "@/lib/format";
-import { daysLeft, expiryLabel, DOC_CATEGORIES, SIGNATURE_STATUSES, type CompanyDoc, type CompanyDocVersion } from "@/lib/compliance";
+import { daysLeft, expiryLabel, libraryCategories, SIGNATURE_STATUSES, type CompanyDoc, type CompanyDocVersion } from "@/lib/compliance";
 import { DOC_PAGE_SIZE, filterCompanyDocs, paginateDocs, sortCompanyDocs, type DocExpiryFilter, type DocHolderFilter, type DocSort } from "@/lib/complianceFilter";
 import DocForm from "./DocForm";
 import { deleteDoc, saveDocumentSignature } from "./actions";
@@ -34,6 +34,7 @@ export default function ComplianceDocs({
     [docs, q, category, expiry, holder, missingOnly, sort],
   );
   const shown = paginateDocs(filtered, page, DOC_PAGE_SIZE);
+  const categories = useMemo(() => libraryCategories(docs.map((d) => d.category)), [docs]);
 
   function resetPage() { setPage(1); }
 
@@ -52,7 +53,7 @@ export default function ComplianceDocs({
         <label className="label">Category
           <select value={category} onChange={(e) => { setCategory(e.target.value); resetPage(); }} className="input">
             <option value="">All categories</option>
-            {DOC_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            {categories.map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
         <label className="label">Expiry
@@ -86,7 +87,7 @@ export default function ComplianceDocs({
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={`pill ${category === "" ? "bg-[#F4EDE3] text-bronze-deep" : "bg-panel text-mut"}`} onClick={() => { setCategory(""); resetPage(); }}>All categories</button>
-        {DOC_CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <button key={c} type="button" className={`pill ${category === c ? "bg-[#F4EDE3] text-bronze-deep" : "bg-panel text-mut"}`} onClick={() => { setCategory(c); resetPage(); }}>{c}</button>
         ))}
       </div>
@@ -128,7 +129,7 @@ export default function ComplianceDocs({
                   <div><button className="btn">Save signature status</button></div>
                 </form>
               )}
-              {canWrite && <div className="mt-4"><DocForm people={people} doc={d} /></div>}
+              {canWrite && <div className="mt-4"><DocForm people={people} doc={d} categories={categories} /></div>}
               {canWrite && <form action={deleteDoc} className="mt-3 flex items-center gap-2"><input type="hidden" name="id" value={d.id} /><label className="text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button className="btn min-h-9">Delete document</button></form>}
             </details>
           );

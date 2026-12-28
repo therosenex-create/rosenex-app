@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FINANCE, OFFICE, requireRole, ROLE_LABEL, isAssignableStaff, type Profile } from "@/lib/auth";
 import { ATTENDANCE_RESTRICTED, BOOKS_RESTRICTED, canReviewCrewTime, canSeeSchedules } from "@/lib/crewAccess";
-import { calc, OPEN, WON, type Bid } from "@/lib/bid";
+import { bidAmountsEntered, calc, OPEN, WON, type Bid } from "@/lib/bid";
 import { daysTo, fmtDate, fmtDateTime, fmtTime, money } from "@/lib/format";
 import { dayKey, serverNow, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { LEAD_STATUSES, OPEN_LEAD, todayKey, type Lead } from "@/lib/leads";
@@ -12,6 +12,7 @@ import { approverRoles, PAYROLL_ROLES, TIME_APPROVERS, type Approval } from "@/l
 import { FieldDesk } from "@/components/FieldDesk";
 import { FinancialChart, Funnel, HoursChart, ProportionBar, Ring, Sparkline } from "@/components/dashboard/Charts";
 import Portfolio from "@/components/dashboard/Portfolio";
+import DashboardBoard from "@/components/DashboardBoard";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
   latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
@@ -360,15 +361,7 @@ export default async function Dashboard() {
     <div className="min-w-0 space-y-8">
       {header}
 
-      <nav className="tab-scroll rounded-md border border-line bg-white px-2 py-1" aria-label="Dashboard sections">
-        <a href="#position" className="tab">Position</a>
-        <a href="#performance" className="tab">Performance</a>
-        <a href="#projects" className="tab">Projects</a>
-        <a href="#pipeline" className="tab">Pipeline</a>
-        <a href="#field" className="tab">Field</a>
-        <a href="#follow-up" className="tab">Follow-up</a>
-      </nav>
-
+      <DashboardBoard>
       <div id="position">
         <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Company position</p>
       <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
@@ -496,7 +489,7 @@ export default async function Dashboard() {
         </Panel>
         <Panel title="Bids in preparation" href="/office/bids?show=Pursuing">
           {d.bids.filter((b) => b.status === "Pursuing").slice(0, 6).map((b) => (
-            <li key={b.id} className="flex justify-between gap-3 py-2"><Link href={`/office/bids/${b.id}`} className="font-semibold text-bronze-deep underline">{b.name}</Link><span className="num">{money(calc(b).total, 0)}</span></li>
+            <li key={b.id} className="flex justify-between gap-3 py-2"><Link href={`/office/bids/${b.id}`} className="font-semibold text-bronze-deep underline">{b.name}</Link><span className="num">{bidAmountsEntered(b) ? money(calc(b).total, 0) : "Not entered"}</span></li>
           ))}
           {!d.bids.some((b) => b.status === "Pursuing") && <Empty>No bids in preparation.</Empty>}
         </Panel>
@@ -588,6 +581,7 @@ export default async function Dashboard() {
         </Panel>
       </div>
       </div>
+      </DashboardBoard>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { OFFICE, requireRole } from "@/lib/auth";
-import { calc, OPEN, TEMPLATES, BID_STATUSES, type Bid } from "@/lib/bid";
+import { bidAmountsEntered, calc, OPEN, TEMPLATES, BID_STATUSES, type Bid } from "@/lib/bid";
 import { daysTo, fmtDate, money } from "@/lib/format";
 import StatusPill from "@/components/StatusPill";
 import { createBid } from "../actions";
@@ -39,7 +39,7 @@ export default async function Bids({ searchParams }: PageProps<"/office/bids">) 
               <td><Link href={`/office/bids/${b.id}`} className="font-semibold text-bronze-deep underline">{b.name}</Link>{un > 0 && <div className="text-[13px] font-semibold text-bronze">{un} addend{un > 1 ? "a" : "um"} not acknowledged</div>}</td>
               <td>{b.agency || "—"}</td><td>{b.bid_no || "—"}</td>
               <td className={`whitespace-nowrap ${hot ? "font-semibold text-bronze" : ""}`}>{fmtDate(b.due_date)}{d !== null && d >= 0 && OPEN.includes(b.status) ? ` · ${d}d` : ""}</td>
-              <td><StatusPill status={b.status} /></td><td className="num">{money(calc(b).total)}</td>
+              <td><StatusPill status={b.status} /></td><td className="num">{bidAmountsEntered(b) ? money(calc(b).total) : "Not entered"}</td>
             </tr>); })}</tbody>
         </table></div>
       ) : <div className="mt-6 rounded-xl border border-dashed border-line p-10 text-center text-mut">No bids here. Pick a template and press New bid.</div>}

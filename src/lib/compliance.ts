@@ -7,7 +7,14 @@ export const SIGNATURE_STATUSES = ["Not required", "Awaiting signature", "Signed
 export type CompanyDocVersion = {
   id: string; document_id: string; version_no: number; path: string | null; file_name: string | null; notes: string | null; created_at: string;
 };
-export const DOC_CATEGORIES = ["License", "Insurance", "Bond", "DIR / prevailing wage", "Certification", "Safety", "Tax / W-9", "Other"];
+export const DOC_CATEGORIES = ["License", "Insurance", "Bond", "DIR / prevailing wage", "Certification", "Safety", "Tax / W-9", "Policy", "Handbook", "Other"];
+
+/** Filter and form lists include every category already stored, not only the starter list. */
+export function libraryCategories(stored: Iterable<string | null | undefined>) {
+  const seen = new Set(DOC_CATEGORIES);
+  const extra = [...new Set([...stored].map((c) => (c ?? "").trim()).filter((c) => c && !seen.has(c)))].sort((a, b) => a.localeCompare(b));
+  return [...DOC_CATEGORIES, ...extra];
+}
 /** Days until expiry in Pacific time (negative = expired), or null when there is no expiry. */
 export function daysLeft(expires: string | null) {
   if (!expires) return null;

@@ -52,10 +52,14 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     <div>
       {office ? <Link href="/office/projects" className="text-sm font-semibold text-bronze-deep">← Projects</Link> : <Link href="/crew" className="text-sm font-semibold text-bronze-deep">← My work</Link>}
       <div className="mt-3 rounded-md border border-line bg-white px-5 py-5">
-        <div className="flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{profile.role === "admin" && <Link href={`/projects/${p.id}/finance`} className="btn-ink ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <h1 className="h-page">{p.name}</h1>
+          <div className="flex flex-wrap items-center gap-2"><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}</div>
+          {profile.role === "admin" && <Link href={`/projects/${p.id}/finance`} className="btn-ink w-full sm:ml-auto sm:w-auto">Finance: SOV, change orders, pay apps</Link>}
+        </div>
         <p className="mt-2 text-mut">{[p.job_no, p.client, p.location].filter(Boolean).join(" · ") || "No details yet"}</p>
       </div>
-      <ScrollTabs label="Project sections" hint="Swipe sideways to reach Files, Team, and Timeline.">
+      <ScrollTabs label="Project sections" hint="Swipe sideways for more project tabs.">
         {TABS.map(([k, label]) => (
           <Link key={k} href={`/projects/${p.id}?tab=${k}`} className={`tab ${tab === k ? "tab-on" : ""}`}>
             {label}{k === "tasks" ? ` (${taskList.filter((t) => t.status !== "Done").length})` : k === "files" ? ` (${fileList.length})` : k === "reports" ? ` (${reportList.length})` : ""}

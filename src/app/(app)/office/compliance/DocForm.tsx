@@ -8,7 +8,7 @@ import { safeFileName } from "@/lib/projects";
 type Person = { id: string; label: string };
 
 /** Adds or updates a compliance document, uploading the file straight to storage. */
-export default function DocForm({ people, doc }: { people: Person[]; doc?: CompanyDoc }) {
+export default function DocForm({ people, doc, categories = DOC_CATEGORIES }: { people: Person[]; doc?: CompanyDoc; categories?: string[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,14 +47,14 @@ export default function DocForm({ people, doc }: { people: Person[]; doc?: Compa
   }
   return (
     <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <label className="label lg:col-span-2">Document<input name="name" defaultValue={doc?.name} required maxLength={200} className="input" placeholder="e.g. General liability certificate, CSLB license, OSHA 30 card" /></label>
-      <label className="label">Type<select name="category" defaultValue={doc?.category ?? "Insurance"} className="input">{DOC_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+      <label className="label sm:col-span-2 lg:col-span-4">Document<textarea name="name" defaultValue={doc?.name} required maxLength={200} rows={2} className="input min-h-11 resize-y" placeholder="e.g. General liability certificate, CSLB license, OSHA 30 card" /></label>
+      <label className="label">Type<select name="category" defaultValue={doc?.category ?? "Insurance"} className="input">{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
       <label className="label">Belongs to<select name="holder_id" defaultValue={doc?.holder_id ?? ""} className="input"><option value="">Company</option>{people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
       <label className="label">Issuer / carrier<input name="issuer" defaultValue={doc?.issuer ?? ""} maxLength={200} className="input" /></label>
       <label className="label">Number / policy #<input name="number" defaultValue={doc?.number ?? ""} maxLength={100} className="input" /></label>
       <label className="label">Issued<input type="date" name="issued_on" defaultValue={doc?.issued_on ?? ""} className="input" /></label>
       <label className="label">Expires<input type="date" name="expires_on" defaultValue={doc?.expires_on ?? ""} className="input" /></label>
-      <label className="label lg:col-span-2">Notes<input name="notes" defaultValue={doc?.notes ?? ""} maxLength={1000} className="input" /></label>
+      <label className="label sm:col-span-2 lg:col-span-4">Notes<textarea name="notes" defaultValue={doc?.notes ?? ""} maxLength={1000} rows={3} className="input min-h-11 resize-y" /></label>
       <div className="label lg:col-span-2">
         {doc?.file_name ? "Replace file" : "File (PDF or photo)"}
         {doc?.file_name ? <p className="file-name mt-1 text-[13px] font-normal normal-case tracking-normal text-ink">{doc.file_name}</p> : null}

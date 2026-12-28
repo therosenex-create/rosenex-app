@@ -23,6 +23,10 @@ type ShellProfile = {
   mfa: "aal2" | "aal1" | "none";
 };
 
+function shortNavLabel(label: string) {
+  return ({ "Executive Overview": "Overview", "Bids & Estimating": "Bids", "Field Operations": "Field", "People & HR": "People" } as Record<string, string>)[label] ?? label;
+}
+
 function splitHref(href: string) {
   const [path, query = ""] = href.split("?");
   return { path, query };
@@ -308,15 +312,15 @@ export default function ShellFrame({
             {primary.map((section) => {
               const on = active?.id === section.id;
               return (
-                <Link key={section.id} href={section.href} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${on ? "text-bronze-deep" : "text-mut"}`}>
+                <Link key={section.id} href={section.href} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none ${on ? "text-bronze-deep" : "text-mut"}`}>
                   <Icon name={section.icon} />
-                  {section.label}
+                  <span className="max-w-full truncate whitespace-nowrap">{shortNavLabel(section.label)}</span>
                 </Link>
               );
             })}
-            <button type="button" className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mut" onClick={() => setMenuOpen(true)}>
+            <button type="button" className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none text-mut" onClick={() => setMenuOpen(true)}>
               <Icon name="more" />
-              Menu
+              <span className="whitespace-nowrap">Menu</span>
             </button>
           </div>
         </nav>
@@ -438,15 +442,15 @@ export default function ShellFrame({
           {primary.map((section) => {
             const on = active?.id === section.id;
             return (
-              <Link key={section.id} href={section.href} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${on ? "text-bronze-deep" : "text-mut"}`}>
+              <Link key={section.id} href={section.href} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none ${on ? "text-bronze-deep" : "text-mut"}`}>
                 <Icon name={section.icon} />
-                {section.label}
+                <span className="max-w-full truncate whitespace-nowrap">{shortNavLabel(section.label)}</span>
               </Link>
             );
           })}
-          <button type="button" className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mut" onClick={() => setMenuOpen(true)}>
+          <button type="button" className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none text-mut" onClick={() => setMenuOpen(true)}>
             <Icon name="more" />
-            Menu
+            <span className="whitespace-nowrap">Menu</span>
           </button>
         </div>
       </nav>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   return <View style={[s.card, style]}>{children}</View>;
@@ -43,15 +43,15 @@ export function Choice({ label, detail, selected, onPress }: {
 export const s = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 10, padding: 16, borderWidth: 1, borderColor: colors.line },
   btn: { height: 52, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnText: { fontSize: 16, fontWeight: '600' },
-  h1: { fontSize: 26, fontWeight: '600', color: colors.text, letterSpacing: -0.4 },
-  h2: { fontSize: 18, fontWeight: '600', color: colors.text, letterSpacing: -0.3 },
-  body: { fontSize: 16, color: colors.text },
-  muted: { fontSize: 14, color: colors.muted },
-  error: { fontSize: 14, color: colors.red },
-  input: { height: 50, borderRadius: 10, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, fontSize: 16, backgroundColor: '#fff', color: colors.text },
+  btnText: { fontSize: 16, fontWeight: '600', fontFamily: fonts.semibold },
+  h1: { fontSize: 26, fontWeight: '600', fontFamily: fonts.semibold, color: colors.text, letterSpacing: -0.4 },
+  h2: { fontSize: 18, fontWeight: '600', fontFamily: fonts.semibold, color: colors.text, letterSpacing: -0.3 },
+  body: { fontSize: 16, fontFamily: fonts.regular, color: colors.text },
+  muted: { fontSize: 14, fontFamily: fonts.regular, color: colors.muted },
+  error: { fontSize: 14, fontFamily: fonts.medium, color: colors.red },
+  input: { height: 50, borderRadius: 10, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, fontSize: 16, fontFamily: fonts.regular, backgroundColor: '#fff', color: colors.text },
   choice: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fff' },
-  choiceLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
+  choiceLabel: { fontSize: 16, fontWeight: '600', fontFamily: fonts.semibold, color: colors.text },
   dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   dotIn: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.navy },
 });

@@ -33,7 +33,7 @@ export default function ScrollTabs({ children, hint, label }: { children: React.
       {canScroll && !atEnd && (
         <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[#faf9f6] to-transparent" aria-hidden />
       )}
-      {canScroll && (
+      {canScroll && !atEnd && (
         <p className="mt-2 text-[12px] text-mut">{hint}</p>
       )}
     </div>

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { BID_STATUSES, CHECKLIST, LIB, UNITS, calc, num, uid, type Bid, type Item } from "@/lib/bid";
+import { BID_STATUSES, CHECKLIST, LIB, UNITS, bidAmountsEntered, calc, num, uid, type Bid, type Item } from "@/lib/bid";
 import { money } from "@/lib/format";
 import { deleteBid, duplicateBid, syncJobForBid } from "../../actions";
 
@@ -46,7 +46,8 @@ export default function BidEditor({ initial, projectId }: { initial: Bid; projec
   };
   const summary = () => {
     const m = b.markups; const un = b.addenda.filter((a) => !a.ack).length;
-    return `${b.name}\n${b.agency ?? ""}${b.bid_no ? ` · Bid No. ${b.bid_no}` : ""}\nBid due: ${b.due_date ?? "TBD"} ${b.due_time ?? ""}\n\nDirect cost: ${money(c.D)}\nContingency (${num(m.cont)}%): ${money(c.C)}\nOverhead (${num(m.oh)}%): ${money(c.OH)}\nProfit (${num(m.profit)}%): ${money(c.P)}\nBond & insurance (${num(m.bond)}%): ${money(c.B)}\nAllowances: ${money(c.A)}\nTotal bid: ${money(c.total)}${num(b.eng_estimate) ? `\nEngineer's estimate: ${money(num(b.eng_estimate), 0)}` : ""}\n\nAddenda: ${b.addenda.length} logged${un ? `, ${un} NOT acknowledged` : ", all acknowledged"}\nChecklist: ${CHECKLIST.filter(([k]) => b.checklist[k]).length}/${CHECKLIST.length} complete`;
+    const shown = (v: number) => bidAmountsEntered(b) ? money(v) : "Not entered";
+    return `${b.name}\n${b.agency ?? ""}${b.bid_no ? ` · Bid No. ${b.bid_no}` : ""}\nBid due: ${b.due_date ?? "TBD"} ${b.due_time ?? ""}\n\nDirect cost: ${shown(c.D)}\nContingency (${num(m.cont)}%): ${shown(c.C)}\nOverhead (${num(m.oh)}%): ${shown(c.OH)}\nProfit (${num(m.profit)}%): ${shown(c.P)}\nBond & insurance (${num(m.bond)}%): ${shown(c.B)}\nAllowances: ${shown(c.A)}\nTotal bid: ${shown(c.total)}${num(b.eng_estimate) ? `\nEngineer's estimate: ${money(num(b.eng_estimate), 0)}` : ""}\n\nAddenda: ${b.addenda.length} logged${un ? `, ${un} NOT acknowledged` : ", all acknowledged"}\nChecklist: ${CHECKLIST.filter(([k]) => b.checklist[k]).length}/${CHECKLIST.length} complete`;
   };
   const copy = async (t: string, m: string) => { try { await navigator.clipboard.writeText(t); flash(m); } catch { flash("Copy was blocked by the browser."); } };
   const download = () => {
@@ -59,8 +60,10 @@ export default function BidEditor({ initial, projectId }: { initial: Bid; projec
   const field = (k: keyof Bid, label: string, type = "text") => (
     <label className="label">{label}<input type={type} className="input" value={(b[k] as string | number | null) ?? ""} onChange={(e) => set(k, e.target.value as never)} /></label>
   );
+  const entered = bidAmountsEntered(b);
+  const shown = (v: number) => entered ? money(v) : "Not entered";
   const R = (l: string, v: number, e?: string) => (
-    <div className="flex justify-between gap-3 border-b border-white/10 py-1.5 text-[15px]"><span>{l}{e && <em className="block text-[13px] not-italic text-white/60">{e}</em>}</span><span className="whitespace-nowrap tabular-nums">{money(v)}</span></div>
+    <div className="flex justify-between gap-3 border-b border-white/10 py-1.5 text-[15px]"><span>{l}{e && <em className="block text-[13px] not-italic text-white/60">{e}</em>}</span><span className="whitespace-nowrap tabular-nums">{shown(v)}</span></div>
   );
 
   return (
@@ -188,8 +191,8 @@ export default function BidEditor({ initial, projectId }: { initial: Bid; projec
             {R("6. Allowances", c.A, "Carried at face value, no markup")}
             {Math.abs(c.round) >= 0.01 && R("Unit-price rounding", c.round, "From rounding bid unit prices to the cent")}
           </div>
-          <div className="mt-4 font-display text-[44px] font-bold leading-none">{money(c.total)}</div>
-          <div className="text-[13px] text-white/70">Total bid{c.D ? ` · margin over direct cost ${(((c.total - c.A - c.D) / (c.total - c.A || 1)) * 100).toFixed(1)}%` : ""}</div>
+          <div className="mt-4 font-display text-[44px] font-bold leading-none">{shown(c.total)}</div>
+          <div className="text-[13px] text-white/70">{entered ? `Total bid${c.D ? ` · margin over direct cost ${(((c.total - c.A - c.D) / (c.total - c.A || 1)) * 100).toFixed(1)}%` : ""}` : "No amounts entered"}</div>
           {ee > 0 && <div className="mt-3 flex justify-between border-t border-white/10 pt-2 text-[15px]"><span>Engineer&apos;s estimate<em className="block text-[13px] not-italic text-white/60">{c.total <= ee ? "Under" : "Over"} by {money(Math.abs(c.total - ee), 0)} ({((Math.abs(c.total - ee) / ee) * 100).toFixed(1)}%)</em></span><span>{money(ee, 0)}</span></div>}
           <div className="mt-4 grid grid-cols-2 gap-3">
             {([["cont", "Contingency %"], ["oh", "Overhead %"], ["profit", "Profit %"], ["bond", "Bond & ins. %"]] as const).map(([k, l]) => (

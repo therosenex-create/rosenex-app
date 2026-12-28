@@ -1,7 +1,7 @@
 import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { CONFIDENTIAL_DOCS_RESTRICTED, EMPLOYEE_DOC_VISIBILITY } from "@/lib/crewAccess";
 import { fmtDate } from "@/lib/format";
-import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
+import { daysLeft, expiryLabel, libraryCategories, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import DocForm from "./DocForm";
@@ -100,7 +100,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
       </section>
       {canWrite && <details className="card mt-6" open={!docs.length}>
         <summary className="cursor-pointer font-semibold text-ink">Add a document</summary>
-        <div className="mt-4"><DocForm people={list} /></div>
+        <div className="mt-4"><DocForm people={list} categories={libraryCategories(docs.map((d) => d.category))} /></div>
       </details>}
       <ComplianceDocs
         docs={docs.map((d) => ({

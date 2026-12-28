@@ -1,10 +1,16 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans';
 import { SessionProvider, useSession } from '@/lib/session';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import LockScreen from '@/components/LockScreen';
+
+const textDefaults = Text as typeof Text & { defaultProps?: { style?: object } };
+const inputDefaults = TextInput as typeof TextInput & { defaultProps?: { style?: object } };
+textDefaults.defaultProps = { ...textDefaults.defaultProps, style: { fontFamily: fonts.regular } };
+inputDefaults.defaultProps = { ...inputDefaults.defaultProps, style: { fontFamily: fonts.regular } };
 
 function Root() {
   const { ready, session, locked } = useSession();
@@ -34,6 +40,14 @@ function Root() {
 }
 
 export default function Layout() {
+  const [fontsReady] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+  });
+  if (!fontsReady) {
+    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}><ActivityIndicator color={colors.navy} /></View>;
+  }
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
