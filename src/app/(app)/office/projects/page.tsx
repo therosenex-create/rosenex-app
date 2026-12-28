@@ -6,6 +6,7 @@ import StatusPill from "@/components/StatusPill";
 import { createProject } from "../../projects/actions";
 import { loadDirectory } from "@/lib/directory";
 import { PageHeader } from "@/components/ui";
+import { CountBars } from "@/components/dashboard/Charts";
 
 export default async function Projects({ searchParams }: PageProps<"/office/projects">) {
   const sp = await searchParams;
@@ -34,6 +35,14 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   };
   const assignable = (staff ?? []).filter(isAssignableStaff);
   const managers = assignable.filter((p) => p.role !== "employee");
+  const statusCounts = PROJECT_STATUSES.map((label) => ({ key: label, label, count: ((data ?? []) as Project[]).filter((p) => p.status === label).length })).filter((r) => r.count > 0);
+  const scheduleShare = (start: string | null, end: string | null) => {
+    if (!start || !end || end < start) return null;
+    const total = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 864e5);
+    if (total <= 0) return null;
+    const elapsed = Math.min(total, Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 864e5)));
+    return { elapsed, total, pct: Math.round((elapsed / total) * 100) };
+  };
   return (
     <div>
       <PageHeader eyebrow="Office records" title="Projects" detail="Awarded bids become projects automatically. Crews clock into Pre-construction and Active projects." />
@@ -60,6 +69,7 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
         <label className="label w-48">Status<select name="status" defaultValue={status} className="input"><option value="">Open projects</option>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <button className="btn">Filter</button>
       </form>
+      {statusCounts.length ? <section className="card mt-5"><h2 className="h-sec">Projects by status</h2><div className="mt-3"><CountBars rows={statusCounts} empty="No stored project statuses." /></div></section> : null}
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {rows.map((p) => {
           const t = openTasks(p.id);
@@ -74,9 +84,9 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
                 <StatusPill status={p.status} />
               </div>
               <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px]">
-                <div><dt className="text-mut">Client</dt><dd>{p.client || "—"}</dd></div>
-                <div><dt className="text-mut">Project manager</dt><dd>{name(p.pm_id)}</dd></div>
-                <div><dt className="text-mut">Schedule</dt><dd>{fmtDate(p.start_date)} – {fmtDate(p.end_date)}</dd></div>
+                <div><dt className="text-mut">Client</dt><dd>{p.client || "Not entered"}</dd></div>
+                <div><dt className="text-mut">Project manager</dt><dd>{p.pm_id ? name(p.pm_id) : "Not entered"}</dd></div>
+                <div><dt className="text-mut">Schedule</dt><dd>{p.start_date || p.end_date ? `${fmtDate(p.start_date)} – ${fmtDate(p.end_date)}` : "Not entered"}</dd></div>
                 <div><dt className="text-mut">Open tasks</dt><dd>{t.length}{late > 0 ? ` · ${late} late` : ""}</dd></div>
                 <div className="col-span-2"><dt className="text-mut">Contract</dt><dd>{books ? (p.contract_value != null ? money(Number(p.contract_value), 0) : "Not entered") : "Restricted"}</dd></div>
               </dl>
@@ -86,6 +96,12 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
                   <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ok" style={{ width: `${taskShare(p.id)!.pct}%` }} /></div>
                 </div>
               ) : <p className="mt-3 text-[12px] text-mut">No tasks yet</p>}
+              {scheduleShare(p.start_date, p.end_date) ? (
+                <div className="mt-3">
+                  <div className="flex justify-between text-[12px] text-mut"><span>Schedule elapsed</span><span>{scheduleShare(p.start_date, p.end_date)!.elapsed} of {scheduleShare(p.start_date, p.end_date)!.total} days</span></div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ok" style={{ width: `${scheduleShare(p.start_date, p.end_date)!.pct}%` }} /></div>
+                </div>
+              ) : <p className="mt-3 text-[12px] text-mut">Schedule dates not entered</p>}
             </Link>
           );
         })}

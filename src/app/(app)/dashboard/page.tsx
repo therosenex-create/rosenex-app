@@ -15,7 +15,7 @@ import Portfolio from "@/components/dashboard/Portfolio";
 import DashboardBoard from "@/components/DashboardBoard";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
-  latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
+  arAgingBuckets, arAgingInconsistency, latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
   snapshotFreshness, taskProgress,
 } from "@/lib/dashboard";
 import { loadDirectory, loadExcludedPunchIds, markExcluded } from "@/lib/directory";
@@ -182,6 +182,7 @@ export default async function Dashboard() {
   const receivablesInfo = receivablesFromReports(arReport?.snapshot, bsReport?.snapshot);
   const payablesInfo = payablesFromReports(apReport?.snapshot, bsReport?.snapshot);
   const receivables = receivablesInfo.value;
+  const agingGap = finance ? arAgingInconsistency(receivables, arAgingBuckets(arReport?.snapshot)) : null;
   const payables = payablesInfo.value;
   const pl = parseProfitAndLoss(plReport?.snapshot);
   const bs = parseBalanceSheet(bsReport?.snapshot);
@@ -567,6 +568,7 @@ export default async function Dashboard() {
               <li className="flex justify-between py-2"><span>Liabilities / equity</span><span className="tabular-nums">{bs.totalLiabilities != null || bs.totalEquity != null ? `${bs.totalLiabilities != null ? money(bs.totalLiabilities) : "Unavailable"} / ${bs.totalEquity != null ? money(bs.totalEquity) : "Unavailable"}` : "Unavailable"}</span></li>
               <li className="flex justify-between py-2"><span>Cash / working capital{bsReport?.as_of ? ` · ${fmtDate(bsReport.as_of)}` : ""}</span><span className="tabular-nums">{bs.cash != null || bs.workingCapital != null ? `${bs.cash != null ? money(bs.cash) : "Unavailable"} / ${bs.workingCapital != null ? money(bs.workingCapital) : "Unavailable"}` : "Unavailable"}</span></li>
               <li className="flex justify-between py-2"><span>A/R{arReport?.as_of ? ` · ${fmtDate(arReport.as_of)}` : ""}</span><span className="tabular-nums">{receivables != null ? money(receivables) : "No A/R figure"}</span></li>
+              {agingGap ? <li className="py-2 text-[13px] text-bronze-deep">The stored A/R snapshot is internally inconsistent. Open receivables are {money(agingGap.total)} and the stored buckets add to {money(agingGap.bucketSum)}{agingGap.negative.length ? `, including ${agingGap.negative.map((b) => `${b.label} ${money(b.value ?? 0)}`).join(", ")}` : ""}. No reconciled total is calculated.</li> : null}
               <li className="flex justify-between py-2"><span>A/P{apReport?.as_of ? ` · ${fmtDate(apReport.as_of)}` : ""}</span><span className="tabular-nums">{payables != null ? money(payables) : "No A/P figure"}</span></li>
               <li className="flex justify-between py-2"><span>Open vendor bills</span><span className="tabular-nums">{d.bills.length ? money(openBillBalance) : "None recorded"}</span></li>
               {[arReport, apReport, plReport, bsReport].filter(Boolean).map((r) => { const fresh = snapshotFreshness(r); return fresh.stale ? <li key={r!.report_type} className="py-2 text-bronze-deep">{r!.report_type}: {fresh.label}</li> : null; })}

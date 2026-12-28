@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildMonthSeries, parseApAging, parseArAging, parseBalanceSheet, parseProfitAndLoss,
-  arAgingBuckets, latestReport, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney, snapshotFreshness, taskProgress,
+  arAgingBuckets, arAgingInconsistency, latestReport, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney, snapshotFreshness, taskProgress,
 } from "./dashboard.ts";
 
 const arAging = {
@@ -128,6 +128,22 @@ test("missing contract amounts stay not entered rather than zero", () => {
 test("snapshots older than three days are flagged", () => {
   assert.equal(snapshotFreshness({ as_of: "2026-12-20" }, new Date("2026-12-26T18:00:00Z")).stale, true);
   assert.equal(snapshotFreshness({ as_of: "2026-12-25" }, new Date("2026-12-26T18:00:00Z")).stale, false);
+});
+
+test("an inconsistent stored A/R snapshot is reported without a reconciled total", () => {
+  const buckets = [
+    { label: "Current", value: 96869.37 },
+    { label: "1-30", value: 0 },
+    { label: "31-60", value: -2000 },
+    { label: "61-90", value: 0 },
+    { label: "91+", value: 0 },
+  ];
+  const gap = arAgingInconsistency(94869.37, buckets);
+  assert.ok(gap);
+  assert.equal(gap?.total, 94869.37);
+  assert.equal(gap?.bucketSum, 94869.37);
+  assert.equal(gap?.negative[0]?.label, "31-60");
+  assert.equal(arAgingInconsistency(10, [{ label: "Current", value: 10 }]), null);
 });
 
 test("A/R aging buckets read the stored snapshot and stay empty when absent", () => {

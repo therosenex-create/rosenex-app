@@ -93,6 +93,7 @@ export function classifyPunchLocation(input: {
     return { verified: false, needsReview: true, exception: "geofence_not_set", distanceM: null, label: "Geofence not set" };
   }
   const distanceM = haversineMeters(input.lat as number, input.lng as number, input.geofence.lat, input.geofence.lng);
+  const accuracyM = Number(input.accuracyM);
   if (distanceM > input.geofence.radiusM) {
     return {
       verified: false, needsReview: true,
@@ -101,7 +102,27 @@ export function classifyPunchLocation(input: {
       label: input.event === "check_out" ? "Check-out outside the jobsite" : "Check-in outside the jobsite",
     };
   }
+  if (distanceM + accuracyM > input.geofence.radiusM) {
+    return {
+      verified: false, needsReview: true, exception: "location_discrepancy", distanceM,
+      label: "The accuracy radius may fall outside the jobsite. Administrator review required",
+    };
+  }
   return { verified: true, needsReview: false, exception: null, distanceM, label: "Inside the approved jobsite boundary" };
+}
+
+/** Stored labels stay on the record. The review screen names a missing accuracy honestly. */
+export function reviewReason(event: {
+  lat: number | null;
+  lng: number | null;
+  accuracy_m?: number | null;
+  exception_code?: string | null;
+  detail?: string | null;
+}) {
+  if (isFiniteCoord(event.lat, event.lng) && (event.accuracy_m == null || !Number.isFinite(Number(event.accuracy_m)))) {
+    return "Accuracy not recorded";
+  }
+  return event.detail || exceptionLabel(event.exception_code);
 }
 
 export function shiftLocationDiscrepancy(

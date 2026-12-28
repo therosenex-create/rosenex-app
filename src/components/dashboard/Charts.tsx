@@ -194,6 +194,46 @@ export function Donut({ rows }: { rows: NamedCount[] }) {
   );
 }
 
+export function CountBars({ rows, empty }: { rows: { key: string; label: string; count: number }[]; empty: string }) {
+  const max = Math.max(0, ...rows.map((r) => r.count));
+  if (!rows.length || max <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
+  return (
+    <ul className="space-y-2">
+      {rows.map((r) => (
+        <li key={r.key}>
+          <div className="flex items-baseline justify-between gap-3 text-[13px]">
+            <span className="font-medium">{r.label}</span>
+            <span className="tabular-nums text-mut">{r.count}</span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2">
+            <div className="h-full rounded-full bg-bronze" style={{ width: `${(r.count / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function SignedBars({ rows, empty }: { rows: { key: string; label: string; value: number }[]; empty: string }) {
+  const max = Math.max(0, ...rows.map((r) => Math.abs(r.value)));
+  if (!rows.length || max <= 0) return <p className="text-[14px] text-mut">{empty}</p>;
+  return (
+    <ul className="space-y-2">
+      {rows.map((r) => (
+        <li key={r.key}>
+          <div className="flex items-baseline justify-between gap-3 text-[13px]">
+            <span className="font-medium">{r.label}</span>
+            <span className="tabular-nums text-mut">{money(r.value)}</span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2">
+            <div className={`h-full rounded-full ${r.value < 0 ? "bg-bronze" : "bg-ok"}`} style={{ width: `${(Math.abs(r.value) / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Funnel({ rows }: { rows: NamedCount[] }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   if (!rows.length) return <p className="text-[14px] text-mut">No inquiries in the pipeline yet.</p>;

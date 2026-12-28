@@ -37,8 +37,8 @@ export async function here(): Promise<PunchLocation> {
     const perm = await Location.requestForegroundPermissionsAsync();
     if (!perm.granted) return { lat: null, lng: null, acc: null, status: 'permission_denied' };
     const pos = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-      new Promise<null>((r) => setTimeout(() => r(null), 8000)),
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }),
+      new Promise<null>((r) => setTimeout(() => r(null), 12000)),
     ]);
     return pos
       ? { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy ?? null, status: 'captured' }

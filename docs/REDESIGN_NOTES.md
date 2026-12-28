@@ -37,6 +37,14 @@ Signed-in before-and-after screenshots need a staging login. This environment do
 
 - No staging sample video was uploaded. Players work only when a real stored file exists.
 - Signed-in redesign screenshots still need a staging login.
+
+## Retest 19
+
+- Finance shows a stored A/R aging chart and labels the stored snapshot when the open total, current bucket, and a negative bucket disagree. No reconciled number is calculated.
+- Projects show a status chart and a schedule-elapsed bar only when stored start and finish dates exist.
+- Payroll shows stored batch counts. It does not calculate pay.
+- Safety shows stored record counts. Executives still see restricted labels.
+- Missing client, manager, and schedule values say Not entered.
 ## Retest 17 fixes
 
 - Compliance edit fields stay inside the phone card, including long file names.

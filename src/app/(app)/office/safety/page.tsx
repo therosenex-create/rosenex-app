@@ -17,6 +17,7 @@ import { loadDirectory } from "@/lib/directory";
 import { SAFETY_RECORDS_RESTRICTED } from "@/lib/crewAccess";
 import ScrollTabs from "@/components/ScrollTabs";
 import MediaStage from "@/components/MediaStage";
+import { CountBars } from "@/components/dashboard/Charts";
 
 const TABS = [
   ["incidents", "Incidents"],
@@ -73,6 +74,12 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
         <Kpi label="Live safety forms" value={safetyRecordsVisible ? String(liveForms?.length ?? 0) : "Restricted"} />
         <Kpi label="Recent toolbox talks" value={safetyRecordsVisible ? String(talks?.length ?? 0) : "Restricted"} />
       </KpiRow>
+      {safetyRecordsVisible ? <section className="card mt-6"><h2 className="h-sec">Stored safety records</h2><div className="mt-3"><CountBars rows={[
+        { key: "incidents", label: "Incidents", count: incidentRows.length },
+        { key: "training", label: "Training", count: trainingRows.length },
+        { key: "inspections", label: "Inspections", count: inspectionRows.length },
+        { key: "archive", label: "Archived signed forms", count: archiveRows.length },
+      ]} empty="No stored safety records." /></div></section> : null}
       <ScrollTabs label="Safety sections" hint="Swipe sideways for Historical signed forms and the other safety tabs.">
         {TABS.map(([id, label]) => (
           <Link key={id} href={`/office/safety?tab=${id}`} className={`tab ${tab === id ? "tab-on" : ""}`}>{label}</Link>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { ATTENDANCE_RESTRICTED, canReviewCrewTime, canReviewJobsitePresence } from "@/lib/crewAccess";
-import { accuracyLabel, exceptionLabel } from "@/lib/geo";
+import { accuracyLabel, reviewReason } from "@/lib/geo";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtTime } from "@/lib/format";
@@ -71,7 +71,13 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const presenceQuery = presenceAllowed
     ? await supabase.from("attendance_events").select("*").gte("occurred_at", fromIso).lte("occurred_at", toIso).order("occurred_at", { ascending: false }).limit(200)
     : { data: [], error: null };
-  const presence = ((presenceQuery.data ?? []) as PresenceEvent[]);
+  const openIds = openList.map((e) => e.id);
+  const openEventsQuery = presenceAllowed && openIds.length
+    ? await supabase.from("attendance_events").select("*").in("entry_id", openIds).order("occurred_at", { ascending: false })
+    : { data: [], error: null };
+  const periodPresence = ((presenceQuery.data ?? []) as PresenceEvent[]);
+  const openPresence = ((openEventsQuery.data ?? []) as PresenceEvent[]);
+  const presence = [...openPresence, ...periodPresence.filter((ev) => !openPresence.some((openEv) => openEv.id === ev.id))];
   const latestByUser = new Map<string, PresenceEvent>();
   for (const ev of presence) {
     if ((ev.event_kind === "check_in" || ev.event_kind === "check_out") && !latestByUser.has(ev.user_id)) latestByUser.set(ev.user_id, ev);
@@ -160,7 +166,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                     <RecordCard key={p.id} title={p.full_name || p.email || "Unknown"} meta={openShift ? `Checked in · ${openShift.job_name ?? "No job"}` : "Checked out"} aside={last?.verified ? "Verified" : last ? "Needs review" : "No location event"}>
                       <p>{fence}{last?.distance_m != null ? ` · ${Math.round(Number(last.distance_m))} m from boundary center` : ""}</p>
                       <p className="mt-1 text-mut">{last ? `${last.event_kind === "check_out" ? "Check-out" : "Check-in"} · ${fmtTime(last.occurred_at)}${last.lat != null && last.lng != null ? ` · ${last.lat.toFixed(5)}, ${last.lng.toFixed(5)}` : " · no coordinates"} · ${accuracyLabel(last.accuracy_m)}` : "No attendance location recorded yet."}</p>
-                      {last?.exception_code ? <p className="mt-1 text-bronze-deep">{exceptionLabel(last.exception_code)}</p> : null}
+                      {last ? <p className="mt-1 text-bronze-deep">{reviewReason(last)}</p> : null}
                     </RecordCard>
                   );
                 })}
@@ -168,8 +174,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
               <h2 className="h-sec mt-8">Location exceptions</h2>
               <RecordBoard empty="No location exceptions in this period.">
                 {reviewEvents.map((ev) => (
-                  <RecordCard key={ev.id} title={name(ev.user_id)} meta={`${fmtDate(ev.occurred_at)} · ${ev.job_name ?? "No job"} · ${ev.event_kind.replace("_", " ")}`} aside={exceptionLabel(ev.exception_code)}>
-                    <p>{ev.detail ?? exceptionLabel(ev.exception_code)}</p>
+                  <RecordCard key={ev.id} title={name(ev.user_id)} meta={`${fmtDate(ev.occurred_at)} · ${ev.job_name ?? "No job"} · ${ev.event_kind.replace("_", " ")}`} aside={reviewReason(ev)}>
+                    <p>{reviewReason(ev)}</p>
                     <p className="mt-1 text-mut">{ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"} · {accuracyLabel(ev.accuracy_m)}</p>
                   </RecordCard>
                 ))}

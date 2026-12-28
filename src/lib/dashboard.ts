@@ -126,6 +126,15 @@ export function arAgingBuckets(snapshot: unknown) {
   return AR_BUCKETS.map((label) => ({ label, value: moneyNum(row[label]) }));
 }
 
+/** Stored A/R total and stored buckets can disagree. This reports that disagreement and does not reconcile it. */
+export function arAgingInconsistency(total: number | null, buckets: { label: string; value: number | null }[] | null) {
+  if (total == null || !buckets || buckets.some((b) => b.value == null)) return null;
+  const bucketSum = buckets.reduce((sum, b) => sum + (b.value ?? 0), 0);
+  const negative = buckets.filter((b) => (b.value ?? 0) < 0);
+  if (Math.abs(bucketSum - total) < 0.005 && !negative.length) return null;
+  return { total, bucketSum, negative };
+}
+
 export function receivablesFromReports(arSnapshot: unknown, balanceSheetSnapshot: unknown) {
   const ar = parseArAging(arSnapshot);
   if (ar.total != null) {

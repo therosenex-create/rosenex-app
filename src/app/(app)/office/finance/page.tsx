@@ -6,7 +6,8 @@ import type { Project } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { Kpi, KpiRow } from "@/components/ui";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
-import { arAgingBuckets, latestReport, receivablesFromReports } from "@/lib/dashboard";
+import { arAgingBuckets, arAgingInconsistency, latestReport, receivablesFromReports } from "@/lib/dashboard";
+import { SignedBars } from "@/components/dashboard/Charts";
 import type { FinancialReport } from "@/lib/business";
 
 const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
@@ -36,6 +37,7 @@ export default async function FinanceOverview() {
   const payAppReceivables = open.length ? open.reduce((t, a) => t + n(a.amount_due), 0) : null;
   const receivablesLabel = storedReceivables.value != null ? money(storedReceivables.value) : payAppReceivables != null ? money(payAppReceivables) : "Not entered";
   const agingBuckets = arAgingBuckets(latestReport(reportRows, "A/R aging")?.snapshot);
+  const agingGap = arAgingInconsistency(storedReceivables.value, agingBuckets);
   const rows = projects.filter((p) => n(p.contract_value) || appList.some((a) => a.project_id === p.id) || costList.some((c) => c.project_id === p.id)).map((p) => {
     const mine = appList.filter((a) => a.project_id === p.id);
     const work = lineList.filter((l) => mine.some((a) => a.id === l.pay_app_id)).reduce((t, l) => t + n(l.this_period), 0);
@@ -64,6 +66,8 @@ export default async function FinanceOverview() {
         <Kpi label="Change orders pending" value={String(pendingCO.length)} href="/approvals?view=all" />
       </KpiRow>
       {agingBuckets ? <p className="mt-3 text-[13px] text-mut">Aging amounts come from the stored A/R snapshot. A negative bucket is the stored figure, not a calculated balance.</p> : null}
+      {agingGap ? <p className="mt-2 text-[13px] text-bronze-deep">The stored A/R snapshot is internally inconsistent. Open receivables are {money(agingGap.total)}. The stored buckets add to {money(agingGap.bucketSum)}{agingGap.negative.length ? `, and ${agingGap.negative.map((b) => `${b.label} is ${money(b.value ?? 0)}`).join(", ")}` : ""}. These stored figures are shown as recorded. No reconciled total is calculated.</p> : null}
+      {agingBuckets ? <section className="card mt-6"><h2 className="h-sec">Stored A/R aging</h2><div className="mt-3"><SignedBars rows={agingBuckets.filter((b) => b.value != null).map((b) => ({ key: b.label, label: b.label, value: b.value as number }))} empty="No stored aging buckets." /></div></section> : null}
 
       <h2 className="h-sec mt-8">Unpaid pay applications</h2>
       <RecordBoard empty={storedReceivables.value != null ? "No unpaid pay applications. The receivables figure above is the stored A/R snapshot." : "No unpaid pay applications."}>

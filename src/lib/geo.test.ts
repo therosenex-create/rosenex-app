@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   appendAttendanceEvent, approvedGeofence, classifyPunchLocation, duplicateAttendanceEvent,
-  haversineMeters, shiftLocationDiscrepancy, type AttendanceEvent, type Geofence,
+  haversineMeters, reviewReason, shiftLocationDiscrepancy, type AttendanceEvent, type Geofence,
 } from "./geo.ts";
 
 /** Synthetic test fence. These are not a Rosenex jobsite and are not stored as an approved boundary. */
@@ -68,6 +68,30 @@ test("missing or poor accuracy is unreliable and never verified", () => {
     lat: 32.7, lng: -117.1, accuracyM: 180, gpsStatus: "captured", geofence: { ...TEST_FENCE, radiusM: 100 }, event: "check_out",
   });
   assert.equal(widerThanFence.verified, false);
+});
+
+test("a reading that may fall outside the boundary is not verified", () => {
+  const fence: Geofence = { lat: 32.7, lng: -117.1, radiusM: 100, label: "STAGING TEST synthetic fence" };
+  const uncertain = classifyPunchLocation({
+    lat: 32.70085, lng: -117.1, accuracyM: 40, gpsStatus: "captured", geofence: fence, event: "check_in",
+  });
+  assert.ok((uncertain.distanceM ?? 0) > 90 && (uncertain.distanceM ?? 0) < 100);
+  assert.equal(uncertain.verified, false);
+  assert.equal(uncertain.needsReview, true);
+  assert.equal(uncertain.exception, "location_discrepancy");
+  const inside = classifyPunchLocation({
+    lat: 32.7002, lng: -117.1, accuracyM: 20, gpsStatus: "captured", geofence: fence, event: "check_in",
+  });
+  assert.equal(inside.verified, true);
+});
+
+test("coordinates without accuracy are shown as accuracy not recorded", () => {
+  assert.equal(reviewReason({
+    lat: 32.955, lng: -117.036, accuracy_m: null, exception_code: "geofence_not_set", detail: "Geofence not set",
+  }), "Accuracy not recorded");
+  assert.equal(reviewReason({
+    lat: null, lng: null, accuracy_m: null, exception_code: "gps_unavailable", detail: "GPS unavailable",
+  }), "GPS unavailable");
   const gap = shiftLocationDiscrepancy({ lat: 32.7, lng: -117.1 }, { lat: 32.9, lng: -117.1 });
   assert.ok(gap);
   assert.equal(gap?.exception, "location_discrepancy");
