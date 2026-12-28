@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canReviewCrewTime, canSeeSchedules, canCorrectPunches, ATTENDANCE_RESTRICTED, SCHEDULE_RESTRICTED, EMPLOYEE_DOC_VISIBILITY, COMMS_RESTRICTED, SAFETY_RECORDS_RESTRICTED } from "./crewAccess.ts";
+import { canReviewCrewTime, canSeeSchedules, canCorrectPunches, canReviewJobsitePresence, ATTENDANCE_RESTRICTED, PRESENCE_RESTRICTED, SCHEDULE_RESTRICTED, EMPLOYEE_DOC_VISIBILITY, COMMS_RESTRICTED, SAFETY_RECORDS_RESTRICTED } from "./crewAccess.ts";
 
 test("only the CEO and project managers can review crew punches", () => {
   assert.equal(canReviewCrewTime("admin"), true);
@@ -28,4 +28,11 @@ test("finance cannot see schedules, and punch correction stays with the CEO", ()
   assert.doesNotMatch(EMPLOYEE_DOC_VISIBILITY, /visible to the CEO, executives, and finance/);
   assert.match(COMMS_RESTRICTED, /restricted to the CEO with two-factor/);
   assert.match(SAFETY_RECORDS_RESTRICTED, /Safety records are restricted to the CEO with two-factor/);
+});
+
+test("jobsite GPS review stays with the CEO", () => {
+  assert.equal(canReviewJobsitePresence("admin"), true);
+  assert.equal(canReviewJobsitePresence("project_manager"), false);
+  assert.equal(canReviewJobsitePresence("executive"), false);
+  assert.match(PRESENCE_RESTRICTED, /restricted to the CEO with two-factor/);
 });

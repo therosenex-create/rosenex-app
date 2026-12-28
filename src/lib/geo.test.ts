@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  appendAttendanceEvent, approvedGeofence, classifyPunchLocation, duplicateAttendanceEvent,
+  haversineMeters, shiftLocationDiscrepancy, type AttendanceEvent, type Geofence,
+} from "./geo.ts";
+
+/** Synthetic test fence. These are not a Rosenex jobsite and are not stored as an approved boundary. */
+const TEST_FENCE: Geofence = { lat: 32.7, lng: -117.1, radiusM: 200, label: "STAGING TEST synthetic fence" };
+
+test("a punch inside the approved radius is verified", () => {
+  const verdict = classifyPunchLocation({
+    lat: 32.7004, lng: -117.1002, accuracyM: 12, gpsStatus: "captured", geofence: TEST_FENCE, event: "check_in",
+  });
+  assert.equal(verdict.verified, true);
+  assert.equal(verdict.needsReview, false);
+  assert.equal(verdict.exception, null);
+  assert.ok((verdict.distanceM ?? 999) < TEST_FENCE.radiusM);
+});
+
+test("a punch outside the approved radius is flagged and not verified", () => {
+  const far = classifyPunchLocation({
+    lat: 32.72, lng: -117.1, accuracyM: 10, gpsStatus: "captured", geofence: TEST_FENCE, event: "check_in",
+  });
+  assert.equal(far.verified, false);
+  assert.equal(far.exception, "check_in_outside");
+  const out = classifyPunchLocation({
+    lat: 32.72, lng: -117.1, accuracyM: 10, gpsStatus: "captured", geofence: TEST_FENCE, event: "check_out",
+  });
+  assert.equal(out.exception, "check_out_outside");
+});
+
+test("a missing geofence is flagged for review and never marked verified", () => {
+  assert.equal(approvedGeofence({ geofence_lat: null, geofence_lng: null, geofence_radius_m: null }), null);
+  const verdict = classifyPunchLocation({
+    lat: 32.7, lng: -117.1, accuracyM: 8, gpsStatus: "captured", geofence: null, event: "check_in",
+  });
+  assert.equal(verdict.verified, false);
+  assert.equal(verdict.exception, "geofence_not_set");
+  assert.match(verdict.label, /Geofence not set/);
+});
+
+test("unavailable GPS, denied permission, and a failed location are flagged", () => {
+  assert.equal(classifyPunchLocation({
+    lat: null, lng: null, accuracyM: null, gpsStatus: "unavailable", geofence: TEST_FENCE, event: "check_in",
+  }).exception, "gps_unavailable");
+  assert.equal(classifyPunchLocation({
+    lat: null, lng: null, accuracyM: null, gpsStatus: "permission_denied", geofence: TEST_FENCE, event: "check_out",
+  }).exception, "permission_denied");
+  assert.equal(classifyPunchLocation({
+    lat: null, lng: null, accuracyM: null, gpsStatus: "failed", geofence: TEST_FENCE, event: "check_in",
+  }).exception, "offline_location_failed");
+});
+
+test("poor accuracy and a large check-in to check-out gap need review", () => {
+  const poor = classifyPunchLocation({
+    lat: 32.7, lng: -117.1, accuracyM: 400, gpsStatus: "captured", geofence: TEST_FENCE, event: "check_in",
+  });
+  assert.equal(poor.verified, false);
+  assert.equal(poor.exception, "location_discrepancy");
+  const gap = shiftLocationDiscrepancy({ lat: 32.7, lng: -117.1 }, { lat: 32.9, lng: -117.1 });
+  assert.ok(gap);
+  assert.equal(gap?.exception, "location_discrepancy");
+  assert.equal(shiftLocationDiscrepancy({ lat: 32.7, lng: -117.1 }, { lat: 32.7002, lng: -117.1001 }), null);
+});
+
+test("duplicate check-in or check-out events are detected", () => {
+  const first: AttendanceEvent = {
+    id: "e1", entryId: "punch-1", kind: "check_in", lat: 32.7, lng: -117.1, recordedAt: "2026-12-28T00:00:00.000Z",
+  };
+  assert.equal(duplicateAttendanceEvent([first], "punch-1", "check_in"), true);
+  assert.equal(duplicateAttendanceEvent([first], "punch-1", "check_out"), false);
+});
+
+test("a correction appends an event and leaves the original GPS record unchanged", () => {
+  const original: AttendanceEvent = {
+    id: "e1", entryId: "punch-1", kind: "check_in", lat: 32.7001, lng: -117.1001, recordedAt: "2026-12-28T00:00:00.000Z",
+  };
+  const log = [original];
+  const next = appendAttendanceEvent(log, {
+    id: "e2", entryId: "punch-1", kind: "correction_void", lat: 32.7001, lng: -117.1001, recordedAt: "2026-12-28T01:00:00.000Z",
+  });
+  assert.equal(log.length, 1);
+  assert.equal(log[0], original);
+  assert.equal(original.lat, 32.7001);
+  assert.equal(next.length, 2);
+  assert.equal(next[0].lat, 32.7001);
+  assert.equal(next[1].kind, "correction_void");
+});
+
+test("haversine distance is about 111 km per degree of latitude", () => {
+  const meters = haversineMeters(32, -117, 33, -117);
+  assert.ok(meters > 110_000 && meters < 112_500);
+});

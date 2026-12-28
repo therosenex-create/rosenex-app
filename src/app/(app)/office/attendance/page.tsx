@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
-import { ATTENDANCE_RESTRICTED, canReviewCrewTime } from "@/lib/crewAccess";
+import { ATTENDANCE_RESTRICTED, canReviewCrewTime, canReviewJobsitePresence } from "@/lib/crewAccess";
+import { exceptionLabel } from "@/lib/geo";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 import RestrictedRecords from "@/components/RestrictedRecords";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { dayKey, serverNow, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
@@ -11,8 +13,14 @@ import { Kpi, KpiRow } from "@/components/ui";
 import { loadDirectory, loadExcludedPunchIds, markExcluded } from "@/lib/directory";
 
 type Person = { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null; employee_no?: string | null };
-type Punch = Entry & { meal_status?: string | null; meal_premium?: boolean | null; source?: string | null };
-type Job = { id: string; name: string; job_no: string | null };
+type Punch = Entry & { meal_status?: string | null; meal_premium?: boolean | null; source?: string | null; out_lat?: number | null; out_lng?: number | null };
+type Job = { id: string; name: string; job_no: string | null; geofence_lat?: number | null; geofence_lng?: number | null; geofence_radius_m?: number | null; geofence_label?: string | null };
+type PresenceEvent = {
+  id: string; entry_id: string; user_id: string; job_id: string | null; job_name: string | null;
+  event_kind: string; occurred_at: string; lat: number | null; lng: number | null; accuracy_m: number | null;
+  verified: boolean; needs_review: boolean; exception_code: string | null; detail: string | null; distance_m: number | null;
+  geofence_label: string | null;
+};
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -39,7 +47,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("time_entries").select("*").is("voided_at", null).gte("clock_in", fromIso).lte("clock_in", toIso).order("clock_in"),
     supabase.from("time_entries_effective").select("*").is("clock_out", null),
-    supabase.from("jobs").select("id,name,job_no"),
+    supabase.from("jobs").select("id,name,job_no,geofence_lat,geofence_lng,geofence_radius_m,geofence_label").then(async (res) => res.error ? supabase.from("jobs").select("id,name,job_no") : res),
     supabase.from("schedules").select("user_id,work_date,project_id,published_at").eq("work_date", today).not("published_at", "is", null),
     supabase.from("time_corrections").select("id,user_id,kind,status").eq("status", "Pending"),
     supabase.rpc("attendance_exceptions", { p_from: from, p_to: to }),
@@ -59,6 +67,17 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const todayHours = todayPunches.filter((e) => !e.excluded_from_hours).reduce((t, e) => t + workedMs(e, now), 0) / 36e5;
   const weekHours = list.filter((e) => week.includes(dayKey(e.clock_in)) && !e.excluded_from_hours).reduce((t, e) => t + workedMs(e, now), 0) / 36e5;
   const exceptionRows = (exceptions.data ?? []) as { kind: string; user_id: string; work_date: string; detail: string }[];
+  const presenceAllowed = canReviewJobsitePresence(profile.role);
+  const presenceQuery = presenceAllowed
+    ? await supabase.from("attendance_events").select("*").gte("occurred_at", fromIso).lte("occurred_at", toIso).order("occurred_at", { ascending: false }).limit(200)
+    : { data: [], error: null };
+  const presence = ((presenceQuery.data ?? []) as PresenceEvent[]);
+  const latestByUser = new Map<string, PresenceEvent>();
+  for (const ev of presence) {
+    if ((ev.event_kind === "check_in" || ev.event_kind === "check_out") && !latestByUser.has(ev.user_id)) latestByUser.set(ev.user_id, ev);
+  }
+  const reviewEvents = presence.filter((ev) => ev.needs_review && (ev.event_kind === "check_in" || ev.event_kind === "check_out" || ev.event_kind === "duplicate_event" || ev.event_kind === "location_discrepancy"));
+  const unsetFences = ((jobs ?? []) as Job[]).filter((j) => j.geofence_lat == null || j.geofence_lng == null || j.geofence_radius_m == null);
   const missing = exceptionRows.length ? exceptionRows : list.filter((e) => !e.clock_out && dayKey(e.clock_in) < today).map((e) => ({
     kind: "Missing clock-out", user_id: e.user_id, work_date: dayKey(e.clock_in), detail: "Open punch",
   }));
@@ -119,6 +138,46 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         <Kpi label="Missing records" value={String(missing.length)} tone={missing.length ? "bronze" : undefined} />
       </KpiRow>
       <p className="mt-2 text-[13px] text-mut">{corrections?.length ?? 0} punch correction{(corrections?.length ?? 0) === 1 ? "" : "s"} waiting. Approve them on Crew time.</p>
+
+      {presenceAllowed ? (
+        <>
+          <h2 className="h-sec mt-8">Jobsite presence</h2>
+          <p className="mt-2 max-w-2xl text-[14px] text-mut">Latest check-in or check-out location only. This is not continuous tracking. A project with no approved boundary is flagged for review and is not marked verified.</p>
+          {presenceQuery.error ? <p className="mt-3 text-mut">Jobsite presence records are not available until the staging attendance migration is applied.</p> : (
+            <>
+              <KpiRow>
+                <Kpi label="Needs review" value={String(reviewEvents.length)} tone={reviewEvents.length ? "bronze" : undefined} />
+                <Kpi label="Verified events" value={String(presence.filter((e) => e.verified).length)} tone="ok" />
+                <Kpi label="Geofence not set" value={String(unsetFences.length)} tone={unsetFences.length ? "bronze" : undefined} />
+              </KpiRow>
+              <RecordBoard empty="No attendance location events in this period.">
+                {staff.filter((p) => openList.some((e) => e.user_id === p.id) || latestByUser.has(p.id)).map((p) => {
+                  const openShift = openList.find((e) => e.user_id === p.id);
+                  const last = latestByUser.get(p.id);
+                  const job = (openShift?.job_id ? jobMap.get(openShift.job_id) : last?.job_id ? jobMap.get(last.job_id) : undefined) as Job | undefined;
+                  const fence = job && job.geofence_lat != null && job.geofence_radius_m != null ? (job.geofence_label || "Approved boundary") : "Geofence not set";
+                  return (
+                    <RecordCard key={p.id} title={p.full_name || p.email || "Unknown"} meta={openShift ? `Checked in · ${openShift.job_name ?? "No job"}` : "Checked out"} aside={last?.verified ? "Verified" : last ? "Needs review" : "No location event"}>
+                      <p>{fence}{last?.distance_m != null ? ` · ${Math.round(Number(last.distance_m))} m from boundary center` : ""}</p>
+                      <p className="mt-1 text-mut">{last ? `${last.event_kind === "check_out" ? "Check-out" : "Check-in"} · ${fmtTime(last.occurred_at)}${last.lat != null && last.lng != null ? ` · ${last.lat.toFixed(5)}, ${last.lng.toFixed(5)}` : " · no coordinates"}` : "No attendance location recorded yet."}</p>
+                      {last?.exception_code ? <p className="mt-1 text-bronze-deep">{exceptionLabel(last.exception_code)}</p> : null}
+                    </RecordCard>
+                  );
+                })}
+              </RecordBoard>
+              <h2 className="h-sec mt-8">Location exceptions</h2>
+              <RecordBoard empty="No location exceptions in this period.">
+                {reviewEvents.map((ev) => (
+                  <RecordCard key={ev.id} title={name(ev.user_id)} meta={`${fmtDate(ev.occurred_at)} · ${ev.job_name ?? "No job"} · ${ev.event_kind.replace("_", " ")}`} aside={exceptionLabel(ev.exception_code)}>
+                    <p>{ev.detail ?? exceptionLabel(ev.exception_code)}</p>
+                    <p className="mt-1 text-mut">{ev.lat != null && ev.lng != null ? `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}` : "No coordinates stored"}{ev.accuracy_m != null ? ` · accuracy ${Math.round(Number(ev.accuracy_m))} m` : ""}</p>
+                  </RecordCard>
+                ))}
+              </RecordBoard>
+            </>
+          )}
+        </>
+      ) : null}
 
       <h2 className="h-sec mt-8">Checked in now</h2>
       <div className="mt-3 grid gap-3">

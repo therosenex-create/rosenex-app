@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Choice, s } from '@/components/ui';
-import { clockOut, getOpenShift, type Shift } from '@/lib/clock';
+import { clockOut, getOpenShift, here, type Shift } from '@/lib/clock';
 import { isNetworkError, upsertQueue } from '@/lib/offline';
 import { loadQueue, saveQueue } from '@/lib/queueStore';
 import {
@@ -80,9 +80,10 @@ export default function ClockOut() {
         });
       } catch (e) {
         if (!isNetworkError(e) || !status) throw e;
+        const loc = await here();
         const q = await loadQueue();
         await saveQueue({ ...q, punches: upsertQueue(q.punches, {
-          kind: 'close', entryId: shift.id, clockOut: new Date().toISOString(), outLat: null, outLng: null,
+          kind: 'close', entryId: shift.id, clockOut: new Date().toISOString(), outLat: loc.lat, outLng: loc.lng,
           meal: { status, mealStart: meal ? meal.start.toISOString() : null, mealEnd: meal ? meal.end.toISOString() : null, note: note.trim() || null },
         }) });
         router.back();
@@ -153,6 +154,7 @@ export default function ClockOut() {
       {error ? <Text style={s.error}>{error}</Text> : null}
       <Button title="Confirm and clock out" kind="clock" onPress={submit} busy={busy} disabled={!canSubmit} />
       <Text style={s.muted}>You can change your meal answer for 72 hours. After that, ask for a correction.</Text>
+      <Text style={s.muted}>Location is captured only at this check-out, to confirm jobsite presence. Rosenex does not track your location in the background or while you are off duty.</Text>
     </ScrollView>
   );
 }

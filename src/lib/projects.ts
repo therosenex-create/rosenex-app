@@ -2,6 +2,7 @@ export type Project = {
   id: string; name: string; job_no: string | null; client: string | null; location: string | null; description: string | null;
   status: string; active: boolean; pm_id: string | null; super_id: string | null; contract_value: number | null; budget: number | null;
   start_date: string | null; end_date: string | null; prevailing_wage: boolean; bid_id: string | null; created_at: string; updated_at: string;
+  geofence_lat?: number | null; geofence_lng?: number | null; geofence_radius_m?: number | null; geofence_label?: string | null;
 };
 export type Task = {
   id: string; project_id: string | null; title: string; description: string | null; assignee_id: string | null; created_by: string | null;

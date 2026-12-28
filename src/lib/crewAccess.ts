@@ -12,6 +12,14 @@ export function canCorrectPunches(role: string) {
   return role === "admin";
 }
 
+/** Jobsite GPS review and approved boundaries are the CEO with two-factor. */
+export function canReviewJobsitePresence(role: string) {
+  return role === "admin";
+}
+
+export const PRESENCE_RESTRICTED =
+  "Jobsite presence, GPS attendance, and location discrepancies are restricted to the CEO with two-factor.";
+
 export const ATTENDANCE_RESTRICTED =
   "Attendance data is restricted to the CEO. Checked-in status, hours, and punch records are not shown here.";
 

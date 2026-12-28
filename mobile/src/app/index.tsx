@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, Card, Choice, s } from '@/components/ui';
-import { clockIn, getJobs, getOpenShift, getRecentShifts, type Job, type Shift } from '@/lib/clock';
+import { clockIn, getJobs, getOpenShift, getRecentShifts, here, type Job, type Shift } from '@/lib/clock';
 import { loadMyTasks, loadProfile, loadSchedule, syncQueued, toggleRest, type Assignment, type CrewProfile, type FieldTask } from '@/lib/field';
 import { supabase } from '@/lib/supabase';
 import { isNetworkError, upsertQueue, type ShiftItem } from '@/lib/offline';
@@ -80,9 +80,10 @@ export default function Home() {
         if (!isNetworkError(e)) throw e;
         const { data: user } = await supabase.auth.getUser();
         if (!user.user) throw e;
+        const loc = await here();
         const item: ShiftItem = {
           kind: 'shift', clientId: crypto.randomUUID(), jobId: job?.id ?? null, jobName: job?.name ?? null,
-          clockIn: new Date().toISOString(), clockOut: null, inLat: null, inLng: null, outLat: null, outLng: null, meal: null,
+          clockIn: new Date().toISOString(), clockOut: null, inLat: loc.lat, inLng: loc.lng, outLat: null, outLng: null, meal: null,
         };
         const q = await loadQueue();
         await saveQueue({ ...q, punches: upsertQueue(q.punches, item) });
@@ -175,7 +176,7 @@ export default function Home() {
               <Text onPress={() => setNoteOpen(true)} style={s.muted}>Add note</Text>
             )}
             <Button title="CHECK IN" kind="clock" onPress={doClockIn} busy={busy} />
-            <Text style={s.muted}>Your time is set by the server, and your location is saved only at check-in and check-out.</Text>
+            <Text style={s.muted}>Your time is set by the server. Location is captured only when you check in or check out, to confirm jobsite presence. Rosenex does not track your location in the background or while you are off duty.</Text>
           </>
         )}
       </Card>

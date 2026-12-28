@@ -13,7 +13,8 @@ import FileUploader from "@/components/FileUploader";
 import MediaStage from "@/components/MediaStage";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 import ScrollTabs from "@/components/ScrollTabs";
-import { addMember, createTask, deleteFile, removeMember, saveProject, setTaskStatus } from "../actions";
+import { addMember, createTask, deleteFile, removeMember, saveProject, saveProjectGeofence, setTaskStatus } from "../actions";
+import { approvedGeofence } from "@/lib/geo";
 
 const TABS = [["overview", "Overview"], ["tasks", "Tasks"], ["reports", "Daily reports"], ["files", "Files"], ["team", "Team"], ["timeline", "Timeline"]] as const
 
@@ -22,7 +23,10 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as string) : "overview";
   const { supabase, profile } = await requireRole(STAFF);
-  const { data } = await supabase.from("jobs").select("id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").eq("id", id).maybeSingle();
+  const jobSelect = "id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at,geofence_lat,geofence_lng,geofence_radius_m,geofence_label";
+  const jobBasic = "id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at";
+  const jobQuery = await supabase.from("jobs").select(jobSelect).eq("id", id).maybeSingle();
+  const data = jobQuery.error ? (await supabase.from("jobs").select(jobBasic).eq("id", id).maybeSingle()).data : jobQuery.data;
   if (!data) notFound();
   const contract = FINANCE.includes(profile.role) ? await supabase.rpc("job_contract_fields", { pid: id }) : { data: null };
   const moneyRow = Array.isArray(contract.data) ? contract.data[0] : contract.data;
@@ -94,6 +98,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             </section>
           </div>
           {office ? (
+            <div className="grid content-start gap-4">
             <form action={saveProject} className="card grid content-start gap-3">
               <h2 className="h-sec">Edit project</h2>
               <input type="hidden" name="id" value={p.id} />
@@ -116,6 +121,23 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <label className="flex items-center gap-2"><input type="checkbox" name="prevailing_wage" defaultChecked={p.prevailing_wage} className="h-5 w-5" /> Prevailing wage</label>
               <button className="btn-ink">Save project</button>
             </form>
+            {profile.role === "admin" ? (
+              <form action={saveProjectGeofence} className="card grid content-start gap-3">
+                <h2 className="h-sec">Approved jobsite boundary</h2>
+                <p className="text-[13px] text-mut">Enter the approved latitude, longitude, and radius. Do not guess coordinates from a street address. If no boundary is saved, punches are flagged for review and are not marked verified.</p>
+                <input type="hidden" name="id" value={p.id} />
+                <p className="text-[14px]">{approvedGeofence(p) ? `${p.geofence_label || "Approved boundary"} · ${p.geofence_lat}, ${p.geofence_lng} · ${p.geofence_radius_m} m` : "Geofence not set"}</p>
+                <label className="label">Latitude<input name="geofence_lat" defaultValue={p.geofence_lat ?? ""} inputMode="decimal" className="input" /></label>
+                <label className="label">Longitude<input name="geofence_lng" defaultValue={p.geofence_lng ?? ""} inputMode="decimal" className="input" /></label>
+                <label className="label">Radius (meters)<input name="geofence_radius_m" defaultValue={p.geofence_radius_m ?? ""} inputMode="decimal" className="input" /></label>
+                <label className="label">Label<input name="geofence_label" defaultValue={p.geofence_label ?? ""} className="input" placeholder="Approved jobsite boundary" /></label>
+                <button className="btn-ink">Save approved boundary</button>
+                {approvedGeofence(p) ? <button name="clear" value="yes" className="btn">Clear boundary</button> : null}
+              </form>
+            ) : (
+              <section className="card"><h2 className="h-sec">Approved jobsite boundary</h2><p className="mt-2 text-mut">{approvedGeofence(p) ? "An approved boundary is on file. Only the CEO can change it." : "Geofence not set"}</p></section>
+            )}
+            </div>
           ) : (
             <section className="card content-start"><h2 className="h-sec">My tasks here</h2>
               <ul className="mt-2 divide-y divide-line">{taskList.filter((t) => t.assignee_id === profile.id && t.status !== "Done").map((t) => <li key={t.id} className="py-2"><Link href={`/tasks/${t.id}`} className="text-bronze-deep underline">{t.title}</Link> <span className="text-[13px] text-mut">{t.due_date ? `due ${fmtDate(t.due_date)}` : ""}</span></li>)}

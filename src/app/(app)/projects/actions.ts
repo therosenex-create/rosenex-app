@@ -27,6 +27,27 @@ export async function createProject(form: FormData) {
   redirect(`/projects/${data.id}`);
 }
 
+export async function saveProjectGeofence(form: FormData) {
+  const { supabase, profile } = await requireRole(["admin"]);
+  if (profile.role !== "admin") throw new Error("Only the CEO can set an approved jobsite boundary.");
+  const id = s(form, "id");
+  const clear = form.get("clear") === "yes";
+  const lat = s(form, "geofence_lat");
+  const lng = s(form, "geofence_lng");
+  const radius = s(form, "geofence_radius_m");
+  const label = s(form, "geofence_label");
+  const { error } = await supabase.rpc("save_project_geofence", {
+    p_project: id,
+    p_lat: clear || !lat ? null : Number(lat),
+    p_lng: clear || !lng ? null : Number(lng),
+    p_radius_m: clear || !radius ? null : Number(radius),
+    p_label: label || null,
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/office/attendance");
+}
+
 export async function saveProject(form: FormData) {
   const { supabase, profile } = await requireRole(OFFICE);
   const id = s(form, "id");

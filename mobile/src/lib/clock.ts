@@ -24,18 +24,27 @@ async function uid(): Promise<string> {
   return data.user.id;
 }
 
+export type PunchLocation = {
+  lat: number | null;
+  lng: number | null;
+  acc: number | null;
+  status: 'captured' | 'permission_denied' | 'unavailable' | 'failed';
+};
+
 /** Location at the moment of a punch only. Denied or slow GPS never blocks a punch. */
-async function here(): Promise<{ lat: number | null; lng: number | null }> {
+export async function here(): Promise<PunchLocation> {
   try {
     const perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) return { lat: null, lng: null };
+    if (!perm.granted) return { lat: null, lng: null, acc: null, status: 'permission_denied' };
     const pos = await Promise.race([
       Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
       new Promise<null>((r) => setTimeout(() => r(null), 8000)),
     ]);
-    return pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : { lat: null, lng: null };
+    return pos
+      ? { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy ?? null, status: 'captured' }
+      : { lat: null, lng: null, acc: null, status: 'failed' };
   } catch {
-    return { lat: null, lng: null };
+    return { lat: null, lng: null, acc: null, status: 'unavailable' };
   }
 }
 
@@ -71,10 +80,11 @@ export async function getRecentShifts(since: Date): Promise<Shift[]> {
 
 export async function clockIn(job: Job | null, note?: string): Promise<void> {
   const id = await uid();
-  const { lat, lng } = await here();
+  const loc = await here();
   // clock_in is set by the database to server time; the phone's clock is never trusted.
   const { error } = await supabase.from('time_entries').insert({
-    user_id: id, job_id: job?.id ?? null, job_name: job?.name ?? null, in_lat: lat, in_lng: lng,
+    user_id: id, job_id: job?.id ?? null, job_name: job?.name ?? null,
+    in_lat: loc.lat, in_lng: loc.lng, in_accuracy_m: loc.acc, in_gps_status: loc.status,
     note: note?.trim() || null, source: 'App',
   });
   if (error) throw new Error(error.code === '23505' ? "You're already clocked in." : error.message);
@@ -91,9 +101,11 @@ export type ClockOutResult = { shift: Shift; mealSaved: boolean };
  */
 export async function clockOut(open: Shift, a: ClockOutAnswer): Promise<ClockOutResult> {
   // Record where the shift ended while it is still open (closed punches are read-only to employees).
-  const { lat, lng } = await here();
-  if (lat !== null) {
-    const { error } = await supabase.from('time_entries').update({ out_lat: lat, out_lng: lng }).eq('id', open.id);
+  const loc = await here();
+  if (loc.lat !== null) {
+    const { error } = await supabase.from('time_entries').update({
+      out_lat: loc.lat, out_lng: loc.lng, out_accuracy_m: loc.acc, out_gps_status: loc.status,
+    }).eq('id', open.id);
     if (error) throw new Error(error.message);
   }
   const { data, error } = await supabase.rpc('clock_out_shift', {
@@ -102,11 +114,25 @@ export async function clockOut(open: Shift, a: ClockOutAnswer): Promise<ClockOut
     p_meal_end: a.mealEnd?.toISOString() ?? null,
     p_rest_ok: a.restOk !== false,
     p_note: a.note ?? null,
-    p_out_lat: lat,
-    p_out_lng: lng,
+    p_out_lat: loc.lat,
+    p_out_lng: loc.lng,
+    p_out_accuracy_m: loc.acc,
+    p_out_gps_status: loc.status,
   });
   if (!error) return { shift: data as Shift, mealSaved: true };
-  if (error.code !== 'PGRST202') throw new Error(error.message);
+  if (/p_out_accuracy|p_out_gps_status|schema cache/i.test(error.message)) {
+    const retry = await supabase.rpc('clock_out_shift', {
+      p_meal_status: a.status,
+      p_meal_start: a.mealStart?.toISOString() ?? null,
+      p_meal_end: a.mealEnd?.toISOString() ?? null,
+      p_rest_ok: a.restOk !== false,
+      p_note: a.note ?? null,
+      p_out_lat: loc.lat,
+      p_out_lng: loc.lng,
+    });
+    if (!retry.error) return { shift: retry.data as Shift, mealSaved: true };
+    if (retry.error.code !== 'PGRST202') throw new Error(retry.error.message);
+  } else if (error.code !== 'PGRST202') throw new Error(error.message);
 
   // The database sets clock_out to server time.
   const { data: row, error: e2 } = await supabase.from('time_entries')
