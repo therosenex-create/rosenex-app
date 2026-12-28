@@ -32,8 +32,9 @@ export default async function Timesheets({ searchParams }: PageProps<"/timesheet
 
   return (
     <div>
-      <h1 className="h-page">My timesheets</h1>
-      <p className="mt-1 text-mut">Check your hours, then submit each week for approval. Weeks run Monday to Sunday.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Crew</p>
+      <h1 className="h-page mt-1">My timesheets</h1>
+      <p className="mt-2 text-mut">Check your hours, then submit each week for approval. Weeks run Monday to Sunday.</p>
       <Flash sp={sp} />
       <div className="mt-5 flex flex-wrap gap-2">{recent.map((w) => {
         const s = (sheets as Timesheet[] | null)?.find((x) => x.week_start === w);

@@ -12,8 +12,9 @@ export default async function Requests() {
   const who = (id: string) => { const p = people?.find((x) => x.id === id); return p ? p.company || p.full_name || p.email : "—"; };
   return (
     <div>
-      <h1 className="h-page">Portal bid requests</h1>
-      <p className="mt-1 text-mut">Requests customers submit through their portal account, with plans attached. Website and phone inquiries are in <Link href="/office/inquiries" className="text-bronze-deep underline">Inquiries</Link>.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Pipeline</p>
+      <h1 className="h-page mt-1">Portal bid requests</h1>
+      <p className="mt-2 max-w-2xl text-mut">Requests customers submit through their portal account, with plans attached. Website and phone inquiries are in <Link href="/office/inquiries" className="text-bronze-deep underline">Inquiries</Link>.</p>
       <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[800px]">
         <thead><tr><th>Project</th><th>Customer</th><th>Agency</th><th>Bid due</th><th>Received</th><th>Status</th><th className="num">Quote</th></tr></thead>
         <tbody>{(reqs ?? []).map((r) => (

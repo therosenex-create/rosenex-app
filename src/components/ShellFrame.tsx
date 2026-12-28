@@ -302,7 +302,7 @@ export default function ShellFrame({
             </div>
           </div>
         )}
-        <main className="wrap flex-1 py-8 pb-28 lg:pb-10">{children}</main>
+        <main className="wrap app-bottom-safe-crew flex-1 pt-8">{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Mobile">
           <div className="flex">
             {primary.map((section) => {
@@ -418,7 +418,7 @@ export default function ShellFrame({
           </div>
         </header>
 
-        <main className="app-main min-w-0 flex-1 overflow-x-hidden py-6 pb-28 md:pb-8">{children}</main>
+        <main className="app-main app-bottom-safe min-w-0 flex-1 overflow-x-hidden pt-6">{children}</main>
       </div>
 
       {menuOpen && (

@@ -4,6 +4,7 @@ import { fmtDate, fmtDateTime, money } from "@/lib/format";
 import { LEAD_STATUSES, OPEN_LEAD, todayKey, type Lead } from "@/lib/leads";
 import StatusPill from "@/components/StatusPill";
 import { loadDirectory } from "@/lib/directory";
+import { PageHeader } from "@/components/ui";
 
 export default async function Inquiries({ searchParams }: PageProps<"/office/inquiries">) {
   const sp = await searchParams;
@@ -28,10 +29,7 @@ export default async function Inquiries({ searchParams }: PageProps<"/office/inq
   const total = rows.reduce((t, l) => t + Number(l.estimated_value ?? 0), 0);
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="h-page">Inquiries</h1><p className="text-mut">Every new-business inquiry: rosenex.co, the app, phone, email and referrals.</p></div>
-        <Link href="/office/inquiries/new" className="btn-bronze">Log an inquiry</Link>
-      </div>
+      <PageHeader eyebrow="Pipeline" title="Inquiries" detail="Every new-business inquiry: rosenex.co, the app, phone, email and referrals." actions={<Link href="/office/inquiries/new" className="btn-bronze">Log an inquiry</Link>} />
       <form className="card mt-5 grid items-end gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_180px_200px_200px_auto]">
         <label className="label">Search<input name="q" defaultValue={q} className="input" placeholder="Name, agency, scope, location" /></label>
         <label className="label">Status<select name="status" defaultValue={status} className="input"><option value="">Open (all stages)</option>{LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>

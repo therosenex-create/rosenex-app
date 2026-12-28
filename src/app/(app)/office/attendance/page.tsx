@@ -84,8 +84,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="h-page">Attendance</h1>
-          <p className="text-mut">Who is checked in, today&apos;s hours, missing punches, and hours by project. Hours only.</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Field</p>
+          <h1 className="h-page mt-1">Attendance</h1>
+          <p className="mt-2 text-mut">Who is checked in, today&apos;s hours, missing punches, and hours by project. Hours only.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <HoursDownload from={from} to={to} />

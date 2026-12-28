@@ -48,8 +48,9 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
 
   return (
     <div>
-      <h1 className="h-page">DIR records</h1>
-      <p className="mt-1 text-mut">Public works registration, certified payroll (eCPR) submissions, and DLSE / labor-enforcement cases. Pay amounts stay in QuickBooks. Company DIR files already in Compliance remain listed here.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Compliance</p>
+      <h1 className="h-page mt-1">DIR records</h1>
+      <p className="mt-2 max-w-2xl text-mut">Public works registration, certified payroll (eCPR) submissions, and DLSE / labor-enforcement cases. Pay amounts stay in QuickBooks. Company DIR files already in Compliance remain listed here.</p>
       <Flash sp={sp} />
       <KpiRow>
         <Kpi label="Registrations" value={String(registrations.length)} />

@@ -19,8 +19,11 @@ export default async function CrewSafety() {
   return (
     <div>
       <Link href="/crew" className="text-sm font-semibold text-bronze-deep">← My work</Link>
-      <h1 className="h-page mt-2">Safety</h1>
-      <p className="mt-1 text-mut">Tailgate meetings, your training records, and inspections for jobs you can open. This page does not send documents out.</p>
+      <div className="mt-3 rounded-md border border-line bg-white px-5 py-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Crew</p>
+        <h1 className="h-page mt-1">Safety</h1>
+        <p className="mt-2 max-w-2xl text-mut">Tailgate meetings, your training records, and inspections for jobs you can open. This page does not send documents out.</p>
+      </div>
       {safetyBlocked && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
       {!safetyBlocked && <>
       <section className="card mt-6">

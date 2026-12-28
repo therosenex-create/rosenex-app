@@ -45,7 +45,7 @@ export default async function FinanceOverview() {
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="h-page">Finance</h1><p className="text-mut">Receivables, billing and job cost across all projects</p></div>
+        <div><p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p><h1 className="h-page mt-1">Finance</h1><p className="mt-2 text-mut">Receivables, billing and job cost across all projects</p></div>
         {invoices.length > 0 && <a className="btn-ink" download="rosenex_invoices.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Invoices CSV (QuickBooks import)</a>}
       </div>
       <KpiRow>

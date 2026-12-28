@@ -36,6 +36,29 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing
 }
 .app-canvas .h-page { font-size: clamp(26px, 3vw, 34px); }
 .app-main { @apply mx-auto w-full min-w-0 max-w-[1440px] px-4 sm:px-6 lg:px-8; }
+.app-canvas { scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+.app-bottom-safe,
+.app-bottom-safe-crew {
+  padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .app-canvas .app-bottom-safe { padding-bottom: 2rem; }
+}
+@media (min-width: 1024px) {
+  .app-canvas .app-bottom-safe-crew { padding-bottom: 2.5rem; }
+}
+.tab-scroll {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #cfc8ba transparent;
+}
+.tab-scroll::-webkit-scrollbar { height: 6px; }
+.tab-scroll::-webkit-scrollbar-thumb { background: #cfc8ba; border-radius: 999px; }
+.file-name { overflow-wrap: anywhere; word-break: break-word; }
 
 @layer components {
   .wrap { @apply mx-auto w-full max-w-[1180px] px-4 sm:px-6; }
@@ -63,6 +86,7 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing
   .tbl th { @apply border-b border-line px-3 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.12em] text-mut; }
   .tbl td { @apply border-b border-line px-3 py-2.5 align-middle; }
   .tbl tbody tr { @apply transition hover:bg-paper-2; }
+  .table-shell { @apply overflow-x-auto rounded-md border border-line bg-white; }
   .num { @apply whitespace-nowrap text-right tabular-nums; }
   .tab {
     @apply inline-flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-3 text-[14px] font-medium text-mut transition hover:text-ink;

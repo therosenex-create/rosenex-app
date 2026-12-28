@@ -4,6 +4,7 @@ import { calc, OPEN, TEMPLATES, BID_STATUSES, type Bid } from "@/lib/bid";
 import { daysTo, fmtDate, money } from "@/lib/format";
 import StatusPill from "@/components/StatusPill";
 import { createBid } from "../actions";
+import { PageHeader } from "@/components/ui";
 
 export default async function Bids({ searchParams }: PageProps<"/office/bids">) {
   const sp = await searchParams;
@@ -17,13 +18,12 @@ export default async function Bids({ searchParams }: PageProps<"/office/bids">) 
   if (q) rows = rows.filter((b) => [b.name, b.agency, b.bid_no, b.location].join(" ").toLowerCase().includes(q));
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="h-page">Bid Desk</h1>
+      <PageHeader eyebrow="Estimating" title="Bid Desk" actions={
         <form action={createBid} className="flex flex-wrap gap-2">
           <select name="template" className="input w-auto">{Object.entries(TEMPLATES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</select>
           <button className="btn-bronze">New bid</button>
         </form>
-      </div>
+      } />
       <form className="mt-5 flex flex-wrap gap-3">
         <label className="label w-full max-w-xs">Search<input name="q" defaultValue={q} className="input" placeholder="Project, agency, bid no." /></label>
         <label className="label w-full max-w-[200px]">Show
@@ -32,7 +32,7 @@ export default async function Bids({ searchParams }: PageProps<"/office/bids">) 
         <button className="btn self-end">Filter</button>
       </form>
       {rows.length ? (
-        <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[760px]">
+        <div className="table-shell mt-5"><table className="tbl min-w-[760px]">
           <thead><tr><th>Project</th><th>Agency</th><th>Bid no.</th><th>Bid due</th><th>Status</th><th className="num">Bid total</th></tr></thead>
           <tbody>{rows.map((b) => { const d = daysTo(b.due_date); const un = (b.addenda ?? []).filter((a) => !a.ack).length; const hot = d !== null && d >= 0 && d <= 7 && OPEN.includes(b.status); return (
             <tr key={b.id}>

@@ -10,6 +10,7 @@ import { MEMBER_ROLES, PROJECT_STATUSES, TASK_STATUSES, type DailyReport, type P
 import { serverNow, workedMs, type Entry } from "@/lib/time";
 import StatusPill from "@/components/StatusPill";
 import FileUploader from "@/components/FileUploader";
+import ScrollTabs from "@/components/ScrollTabs";
 import { addMember, createTask, deleteFile, removeMember, saveProject, setTaskStatus } from "../actions";
 
 const TABS = [["overview", "Overview"], ["tasks", "Tasks"], ["reports", "Daily reports"], ["files", "Files"], ["team", "Team"], ["timeline", "Timeline"]] as const
@@ -50,14 +51,16 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   return (
     <div>
       {office ? <Link href="/office/projects" className="text-sm font-semibold text-bronze-deep">← Projects</Link> : <Link href="/crew" className="text-sm font-semibold text-bronze-deep">← My work</Link>}
-      <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{profile.role === "admin" && <Link href={`/projects/${p.id}/finance`} className="btn-ink ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
-      <p className="text-mut">{[p.job_no, p.client, p.location].filter(Boolean).join(" · ") || "No details yet"}</p>
-      <nav className="mt-5 flex gap-1 overflow-x-auto border-b border-line">
+      <div className="mt-3 rounded-md border border-line bg-white px-5 py-5">
+        <div className="flex flex-wrap items-center gap-3"><h1 className="h-page">{p.name}</h1><StatusPill status={p.status} />{p.prevailing_wage && <span className="pill">Prevailing wage</span>}{profile.role === "admin" && <Link href={`/projects/${p.id}/finance`} className="btn-ink ml-auto">Finance: SOV, change orders, pay apps</Link>}</div>
+        <p className="mt-2 text-mut">{[p.job_no, p.client, p.location].filter(Boolean).join(" · ") || "No details yet"}</p>
+      </div>
+      <ScrollTabs label="Project sections" hint="Swipe sideways to reach Files, Team, and Timeline.">
         {TABS.map(([k, label]) => (
-          <Link key={k} href={`/projects/${p.id}?tab=${k}`} className={`whitespace-nowrap border-b-2 px-4 py-2 font-semibold ${tab === k ? "border-bronze text-ink" : "border-transparent text-mut hover:text-ink"}`}>
+          <Link key={k} href={`/projects/${p.id}?tab=${k}`} className={`tab ${tab === k ? "tab-on" : ""}`}>
             {label}{k === "tasks" ? ` (${taskList.filter((t) => t.status !== "Done").length})` : k === "files" ? ` (${fileList.length})` : k === "reports" ? ` (${reportList.length})` : ""}
           </Link>))}
-      </nav>
+      </ScrollTabs>
 
       {tab === "overview" && (
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
@@ -127,7 +130,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <button className="btn-bronze">Add task</button>
             <label className="label sm:col-span-2 lg:col-span-5">Details (optional)<input name="description" className="input" /></label>
           </form>
-          <div className="overflow-x-auto"><table className="tbl min-w-[820px]">
+          <div className="table-shell"><table className="tbl min-w-[820px]">
             <thead><tr><th>Task</th><th>Assigned to</th><th>Due</th><th>Priority</th><th>Status</th></tr></thead>
             <tbody>{taskList.map((t) => (
               <tr key={t.id} className={t.status === "Done" ? "opacity-60" : ""}>

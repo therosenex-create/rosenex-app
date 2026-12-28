@@ -22,8 +22,9 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
   if (!aal2) {
     return (
       <div>
-        <h1 className="h-page">Payroll documents</h1>
-        <p className="mt-1 text-mut">QuickBooks Online Payroll is the system of record. Rosenex publishes the PDFs QuickBooks produces. It does not calculate pay.</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p>
+        <h1 className="h-page mt-1">Payroll documents</h1>
+        <p className="mt-2 max-w-2xl text-mut">QuickBooks Online Payroll is the system of record. Rosenex publishes the PDFs QuickBooks produces. It does not calculate pay.</p>
         <Flash sp={sp} />
         {assurance.error && <p className="mt-4 font-semibold text-bronze">{assurance.error.message}</p>}
         <PayrollMfa />
@@ -45,8 +46,9 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
 
   return (
     <div>
-      <h1 className="h-page">Payroll documents</h1>
-      <p className="mt-1 text-mut">QuickBooks Online Payroll is the system of record. Upload its PDFs, match each file to the person, then have the CEO approve and publish the batch. A W-2 file cannot be published to someone on file as a contractor, and a 1099 cannot be published to a W-2 employee.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p>
+      <h1 className="h-page mt-1">Payroll documents</h1>
+      <p className="mt-2 max-w-2xl text-mut">QuickBooks Online Payroll is the system of record. Upload its PDFs, match each file to the person, then have the CEO approve and publish the batch. A W-2 file cannot be published to someone on file as a contractor, and a 1099 cannot be published to a W-2 employee.</p>
       <Flash sp={sp} />
       {batchError && <p className="mt-4 font-semibold text-bronze">{batchError.message}</p>}
       <PayrollDesk people={(people ?? []).map((p) => ({ id: p.id, label: p.full_name || p.email || "Person", worker_class: p.worker_class ?? "w2" }))} />

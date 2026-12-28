@@ -43,8 +43,9 @@ export default async function Documents({ searchParams }: PageProps<"/documents"
 
   return (
     <div className="max-w-3xl">
-      <h1 className="h-page">My documents</h1>
-      <p className="mt-1 text-mut">
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Crew</p>
+      <h1 className="h-page mt-1">My documents</h1>
+      <p className="mt-2 text-mut">
         {former ? "Your employment has ended. You can still open the documents you are entitled to. " : ""}
         {worker === "contractor"
           ? "You are on file as a contractor, so pay and tax files here are your 1099-NEC and W-9."

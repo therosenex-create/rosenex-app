@@ -28,8 +28,9 @@ export default async function Audit({ searchParams }: PageProps<"/office/audit">
   const who = (id: string | null) => { if (!id) return "Website / system"; const p = people?.find((x) => x.id === id); return p?.full_name || p?.email || "Unknown"; };
   return (
     <div>
-      <h1 className="h-page">Audit log</h1>
-      <p className="mt-1 text-mut">Who changed what, and when. Latest 300 entries. Records cannot be edited or deleted from the app.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Office records</p>
+      <h1 className="h-page mt-1">Audit log</h1>
+      <p className="mt-2 max-w-2xl text-mut">Who changed what, and when. Latest 300 entries. Records cannot be edited or deleted from the app.</p>
       <form className="mt-4 flex items-end gap-2"><label className="label w-60">Record type<select name="table" defaultValue={table} className="input"><option value="">All</option>{Object.entries(TABLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><button className="btn">Filter</button></form>
       <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[900px]">
         <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>

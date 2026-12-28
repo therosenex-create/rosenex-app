@@ -10,7 +10,8 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
   if (profile.role === "finance") {
     return (
       <div>
-        <h1 className="h-page">Crew schedule</h1>
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Field</p>
+        <h1 className="h-page mt-1">Crew schedule</h1>
         <p className="mt-3 text-[15px] text-mut">The schedule is restricted.</p>
       </div>
     );
@@ -26,8 +27,9 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
   const job = (id: string | null) => jobs?.find((j) => j.id === id)?.name ?? "No job";
   return (
     <div>
-      <h1 className="h-page">Crew schedule</h1>
-      <p className="mt-1 text-mut">Publish a shift and the employee sees the reporting time, place, and supervisor on their phone. Only the job&apos;s project manager, superintendent, or an administrator can save it.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Field</p>
+      <h1 className="h-page mt-1">Crew schedule</h1>
+      <p className="mt-2 max-w-2xl text-mut">Publish a shift and the employee sees the reporting time, place, and supervisor on their phone. Only the job&apos;s project manager, superintendent, or an administrator can save it.</p>
       <Flash sp={sp} />
       <form action={publishShift} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="label">Employee<select name="user_id" required className="input" defaultValue=""><option value="" disabled>Choose</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>

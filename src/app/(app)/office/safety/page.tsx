@@ -15,6 +15,7 @@ import SafetyArchiveForm from "./SafetyArchiveForm";
 import { saveIncident, saveInspection, saveTraining, updateIncidentStatus } from "./actions";
 import { loadDirectory } from "@/lib/directory";
 import { SAFETY_RECORDS_RESTRICTED } from "@/lib/crewAccess";
+import ScrollTabs from "@/components/ScrollTabs";
 
 const TABS = [
   ["incidents", "Incidents"],
@@ -58,8 +59,9 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
 
   return (
     <div>
-      <h1 className="h-page">Safety records</h1>
-      <p className="mt-1 text-mut">Incident, training, and inspection registers, plus historical signed forms. Live toolbox talks and safety forms still require a signature in the app and are listed below.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Office records</p>
+      <h1 className="h-page mt-1">Safety records</h1>
+      <p className="mt-2 max-w-2xl text-mut">Incident, training, and inspection registers, plus historical signed forms. Live toolbox talks and safety forms still require a signature in the app and are listed below.</p>
       <Flash sp={sp} />
       <KpiRow>
         <Kpi label="Open incidents" value={safetyRecordsVisible ? String(incidentRows.filter((i) => i.status !== "Closed").length) : "Restricted"} />
@@ -69,11 +71,11 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
         <Kpi label="Live safety forms" value={safetyRecordsVisible ? String(liveForms?.length ?? 0) : "Restricted"} />
         <Kpi label="Recent toolbox talks" value={safetyRecordsVisible ? String(talks?.length ?? 0) : "Restricted"} />
       </KpiRow>
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
+      <ScrollTabs label="Safety sections" hint="Swipe sideways for Historical signed forms and the other safety tabs.">
         {TABS.map(([id, label]) => (
           <Link key={id} href={`/office/safety?tab=${id}`} className={`tab ${tab === id ? "tab-on" : ""}`}>{label}</Link>
         ))}
-      </div>
+      </ScrollTabs>
       <form className="mt-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="tab" value={tab} />
         <label className="label w-72">Search<input name="q" defaultValue={q} className="input" placeholder="Project, person, type, notes" /></label>

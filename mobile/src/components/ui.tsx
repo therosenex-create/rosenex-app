@@ -10,14 +10,15 @@ export function Button({ title, onPress, kind = 'primary', busy, disabled }: {
   title: string; onPress: () => void; kind?: 'primary' | 'clock' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean;
 }) {
   const bg = { primary: colors.navy, clock: colors.amber, ghost: 'transparent', danger: colors.red }[kind];
-  const fg = kind === 'ghost' ? colors.navy : kind === 'clock' ? colors.navy : '#fff';
+  const fg = kind === 'ghost' ? colors.navy : kind === 'clock' ? '#fff' : '#fff';
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={busy || disabled}
       style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: pressed || disabled ? 0.7 : 1 },
-        kind === 'ghost' && { borderWidth: 1, borderColor: colors.line }]}
+        kind === 'ghost' && { borderWidth: 1, borderColor: colors.line },
+        kind === 'clock' && { backgroundColor: colors.amberDark }]}
     >
       {busy ? <ActivityIndicator color={fg} /> : <Text style={[s.btnText, { color: fg }]}>{title}</Text>}
     </Pressable>
@@ -29,7 +30,7 @@ export function Choice({ label, detail, selected, onPress }: {
 }) {
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress}
-      style={[s.choice, selected && { borderColor: colors.navy, backgroundColor: '#EEF2F8' }]}>
+      style={[s.choice, selected && { borderColor: colors.amberDark, backgroundColor: '#F4EDE3' }]}>
       <View style={[s.dot, selected && { borderColor: colors.navy }]}>{selected && <View style={s.dotIn} />}</View>
       <View style={{ flex: 1 }}>
         <Text style={s.choiceLabel}>{label}</Text>
@@ -40,11 +41,11 @@ export function Choice({ label, detail, selected, onPress }: {
 }
 
 export const s = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.line },
-  btn: { height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnText: { fontSize: 17, fontWeight: '600' },
-  h1: { fontSize: 26, fontWeight: '700', color: colors.text },
-  h2: { fontSize: 18, fontWeight: '600', color: colors.text },
+  card: { backgroundColor: colors.card, borderRadius: 10, padding: 16, borderWidth: 1, borderColor: colors.line },
+  btn: { height: 52, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  btnText: { fontSize: 16, fontWeight: '600' },
+  h1: { fontSize: 26, fontWeight: '600', color: colors.text, letterSpacing: -0.4 },
+  h2: { fontSize: 18, fontWeight: '600', color: colors.text, letterSpacing: -0.3 },
   body: { fontSize: 16, color: colors.text },
   muted: { fontSize: 14, color: colors.muted },
   error: { fontSize: 14, color: colors.red },

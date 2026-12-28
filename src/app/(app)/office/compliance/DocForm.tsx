@@ -55,7 +55,11 @@ export default function DocForm({ people, doc }: { people: Person[]; doc?: Compa
       <label className="label">Issued<input type="date" name="issued_on" defaultValue={doc?.issued_on ?? ""} className="input" /></label>
       <label className="label">Expires<input type="date" name="expires_on" defaultValue={doc?.expires_on ?? ""} className="input" /></label>
       <label className="label lg:col-span-2">Notes<input name="notes" defaultValue={doc?.notes ?? ""} maxLength={1000} className="input" /></label>
-      <label className="label lg:col-span-2">{doc?.file_name ? `Replace file (now: ${doc.file_name})` : "File (PDF or photo)"}<input type="file" name="file" accept=".pdf,image/*,.doc,.docx" className="input" /></label>
+      <div className="label lg:col-span-2">
+        {doc?.file_name ? "Replace file" : "File (PDF or photo)"}
+        {doc?.file_name ? <p className="file-name mt-1 text-[13px] font-normal normal-case tracking-normal text-ink">{doc.file_name}</p> : null}
+        <input type="file" name="file" accept=".pdf,image/*,.doc,.docx" className="input mt-1" />
+      </div>
       <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
         <button disabled={busy} className="btn-ink">{busy ? "Saving..." : doc ? "Save changes" : "Add document"}</button>
         {error && <span role="alert" className="font-semibold text-bronze">{error}</span>}

@@ -5,8 +5,9 @@ import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
 import DocForm from "./DocForm";
-import { deleteDoc, reviewEmployeeDocument, runReminders, saveDocumentSignature } from "./actions";
-import { SIGNATURE_STATUSES, type CompanyDocVersion } from "@/lib/compliance";
+import ComplianceDocs from "./ComplianceDocs";
+import { reviewEmployeeDocument, runReminders } from "./actions";
+import { type CompanyDocVersion } from "@/lib/compliance";
 import { RESTRICTED_DOC_CATEGORIES, type EmployeeDoc } from "@/lib/employeeDocs";
 import { loadDirectory } from "@/lib/directory";
 
@@ -40,7 +41,11 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="h-page">Compliance</h1><p className="text-mut">Licenses, insurance, bonds, DIR registration and crew certifications. Reminders go out 60, 30 and 7 days before expiry.</p></div>
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Office records</p>
+          <h1 className="h-page mt-1">Compliance</h1>
+          <p className="mt-2 max-w-2xl text-mut">Licenses, insurance, bonds, DIR registration and crew certifications. Reminders go out 60, 30 and 7 days before expiry.</p>
+        </div>
         <form action={runReminders}><button className="btn">Send due reminders now</button></form>
       </div>
       <Flash sp={sp} />
@@ -69,7 +74,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
                   <span className={exp.tone}>{d.expires_on ? `${exp.text} · ${fmtDate(d.expires_on)}` : "No expiry"}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-3 text-[15px]">
-                  {open ? <a href={open} target="_blank" rel="noreferrer" className="font-semibold text-bronze-deep underline">Open {d.file_name}</a> : <span className="text-mut">File not uploaded</span>}
+                  {open ? <a href={open} target="_blank" rel="noreferrer" className="file-name font-semibold text-bronze-deep underline">Open {d.file_name}</a> : <span className="text-mut">File not uploaded</span>}
                   {d.issuer && <span>Issuer: {d.issuer}</span>}
                   {d.review_note && <span className="text-mut">{d.review_note}</span>}
                 </div>
@@ -97,38 +102,17 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
         <summary className="cursor-pointer font-semibold text-ink">Add a document</summary>
         <div className="mt-4"><DocForm people={list} /></div>
       </details>}
-      <div className="mt-6 space-y-3">{docs.map((d, i) => { const e = expiryLabel(left[i]); return (
-        <details key={d.id} className="card">
-          <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-3">
-            <span><b className="text-ink">{d.name}</b> <span className="text-[13px] text-mut">{d.category} · {person(d.holder_id)}{d.number ? ` · #${d.number}` : ""} · v{(d as CompanyDoc & { version_no?: number }).version_no ?? 1} · {(d as CompanyDoc & { signature_status?: string }).signature_status ?? "Not required"}</span></span>
-            <span className={e.tone}>{e.text}{d.expires_on ? ` · ${fmtDate(d.expires_on)}` : ""}</span>
-          </summary>
-          <div className="mt-4 flex flex-wrap gap-3 text-[15px]">
-            {url(d.path) ? <a href={url(d.path)!} target="_blank" rel="noreferrer" className="font-semibold text-bronze-deep underline">Open {d.file_name}</a> : <span className="text-mut">No file attached</span>}
-            {d.issuer && <span>Issuer: {d.issuer}</span>}{d.issued_on && <span>Issued {fmtDate(d.issued_on)}</span>}
-            {d.signed_on && <span>Signed {fmtDate(d.signed_on)}{d.signed_by ? ` by ${d.signed_by}` : ""}</span>}
-          </div>
-          {versionRows.some((v) => v.document_id === d.id) && (
-            <ul className="mt-3 divide-y divide-line text-[13px]">
-              {versionRows.filter((v) => v.document_id === d.id).map((v) => (
-                <li key={v.id} className="py-2">Version {v.version_no} · {v.file_name ?? "No file name"} · {fmtDate(v.created_at)}{v.notes ? ` · ${v.notes}` : ""}</li>
-              ))}
-            </ul>
-          )}
-          {canWrite && (
-            <form action={saveDocumentSignature} className="mt-4 grid gap-3 sm:grid-cols-3">
-              <input type="hidden" name="id" value={d.id} />
-              <label className="label">Signature<select name="signature_status" defaultValue={d.signature_status ?? "Not required"} className="input">{SIGNATURE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
-              <label className="label">Signed on<input type="date" name="signed_on" defaultValue={d.signed_on ?? ""} className="input" /></label>
-              <label className="label">Signed by<input name="signed_by" defaultValue={d.signed_by ?? ""} className="input" /></label>
-              <div><button className="btn">Save signature status</button></div>
-            </form>
-          )}
-          {canWrite && <div className="mt-4"><DocForm people={list} doc={d} /></div>}
-          {canWrite && <form action={deleteDoc} className="mt-3 flex items-center gap-2"><input type="hidden" name="id" value={d.id} /><label className="text-[13px]"><input type="checkbox" required className="mr-1" />Confirm</label><button className="btn min-h-9">Delete document</button></form>}
-        </details>); })}
-        {!docs.length && <p className="text-mut">{profile.role === "admin" ? "No documents yet. Start with your CSLB license, DIR registration, general liability and workers' comp certificates." : "No company documents are visible with this role."}</p>}
-      </div>
+      <ComplianceDocs
+        docs={docs.map((d) => ({
+          ...d,
+          holder: person(d.holder_id),
+          fileUrl: url(d.path),
+          versions: versionRows.filter((v) => v.document_id === d.id),
+        }))}
+        people={list}
+        canWrite={canWrite}
+        emptyText={profile.role === "admin" ? "No documents yet. Start with your CSLB license, DIR registration, general liability and workers' comp certificates." : "No company documents are visible with this role."}
+      />
     </div>
   );
 }

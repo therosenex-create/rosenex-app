@@ -62,8 +62,9 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
 
   return (
     <div>
-      <h1 className="h-page">Accounting</h1>
-      <p className="mt-1 text-mut">Chart of accounts, general ledger, vendor bills, and report snapshots. QuickBooks Online stays the payroll system of record. This page does not calculate pay.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p>
+      <h1 className="h-page mt-1">Accounting</h1>
+      <p className="mt-2 max-w-2xl text-mut">Chart of accounts, general ledger, vendor bills, and report snapshots. QuickBooks Online stays the payroll system of record. This page does not calculate pay.</p>
       <Flash sp={sp} />
       <KpiRow>
         <Kpi label="Accounts" value={String(acct.length)} />

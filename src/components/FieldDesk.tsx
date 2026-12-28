@@ -42,7 +42,7 @@ export async function FieldDesk({ supabase, people, jobs, tasks, openCount, crew
   const submitted = new Set((weekSheets.data ?? []).filter((t) => t.status !== "Draft" && t.status !== "Rejected").map((t) => t.user_id));
   const missingSheets = [...new Set((weekEntries.data ?? []).map((e) => e.user_id))].filter((id) => !submitted.has(id));
   return (
-    <div className="mt-8 grid gap-6 lg:grid-cols-3">
+    <div className="grid gap-6 lg:grid-cols-3">
       <Panel title="Today's schedule" href="/office/schedule">
         {scheduleVisible ? shifts.slice(0, 8).map((s) => (
           <li key={s.id} className="py-2"><b>{name(s.user_id)}</b><span className="block text-[13px] text-mut">{jobName(s.project_id)} · report {String(s.report_time ?? s.start_time).slice(0, 5)}</span></li>

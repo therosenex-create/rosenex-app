@@ -29,7 +29,8 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   const tabs: [string, string][] = [["mine", "Assigned to me"], ["created", "Created by me"], ...(office ? [["all", "All tasks"] as [string, string]] : [])];
   return (
     <div>
-      <h1 className="h-page">Tasks</h1>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Work</p>
+      <h1 className="h-page mt-1">Tasks</h1>
       <div className="mt-4 flex flex-wrap items-end gap-2 border-b border-line">{tabs.map(([k, l]) => <Link key={k} href={`/tasks?view=${k}&status=${status}`} className={`tab ${view === k ? "tab-on" : ""}`}>{l}</Link>)}
         <form className="flex gap-2"><input type="hidden" name="view" value={view} /><select name="status" defaultValue={status} className="input w-auto"><option value="open">Open</option>{TASK_STATUSES.map((x) => <option key={x}>{x}</option>)}<option value="all">All</option></select><button className="btn">Show</button></form>
       </div>

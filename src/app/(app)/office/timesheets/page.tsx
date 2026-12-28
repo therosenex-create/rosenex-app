@@ -58,7 +58,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="h-page">Timesheet approvals</h1><p className="text-mut">Week of {fmtDate(days[0])} to {fmtDate(days[6])} · {waiting ?? 0} waiting across all weeks</p></div>
+        <div><p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Field</p><h1 className="h-page mt-1">Timesheet approvals</h1><p className="mt-2 text-mut">Week of {fmtDate(days[0])} to {fmtDate(days[6])} · {waiting ?? 0} waiting across all weeks</p></div>
         <div className="flex flex-wrap gap-2">
           <Link href={`/office/timesheets?week=${prev}`} className="btn">← Previous week</Link>
           {next <= current && <Link href={`/office/timesheets?week=${next}`} className="btn">Next week →</Link>}

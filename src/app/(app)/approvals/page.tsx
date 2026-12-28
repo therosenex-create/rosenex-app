@@ -28,8 +28,9 @@ export default async function Approvals({ searchParams }: PageProps<"/approvals"
 
   return (
     <div>
-      <h1 className="h-page">Approvals</h1>
-      <p className="mt-1 text-mut">Time off, purchases, change orders and bid sign-off. Each request goes to the people allowed to approve it.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Work</p>
+      <h1 className="h-page mt-1">Approvals</h1>
+      <p className="mt-2 max-w-2xl text-mut">Time off, purchases, change orders and bid sign-off. Each request goes to the people allowed to approve it.</p>
       <Flash sp={sp} />
       <div className="mt-4 flex flex-wrap gap-1 border-b border-line">{tabs.map(([k, l]) => <Link key={k} href={`/approvals?view=${k}`} className={`tab ${view === k ? "tab-on" : ""}`}>{l}</Link>)}</div>
 

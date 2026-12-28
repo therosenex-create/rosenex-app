@@ -114,7 +114,7 @@ function KpiTile({
       {bar && <ProportionBar value={bar.value} total={bar.total} />}
     </>
   );
-  const cls = "block bg-white px-4 py-4 transition hover:bg-paper-2";
+  const cls = "block bg-white px-4 py-5 transition hover:bg-paper-2";
   return href ? <Link href={href} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
 }
 
@@ -224,12 +224,12 @@ export default async function Dashboard() {
   );
 
   const header = (
-    <div className="rounded-md border border-line bg-white px-5 py-5 shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+    <div className="rounded-md border border-line bg-white px-5 py-6 shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-bronze-deep">{pacificLongDate()}</p>
-          <h1 className="h-page mt-1">{greeting(profile)}</h1>
-          <p className="mt-1 text-[14px] text-mut">
+          <h1 className="h-page mt-2">{greeting(profile)}</h1>
+          <p className="mt-2 max-w-2xl text-[14px] text-mut">
             {ROLE_LABEL[profile.role]} · {activeJobs.length} active project{activeJobs.length === 1 ? "" : "s"} · {openLeads.length + openBids.length} open pipeline item{openLeads.length + openBids.length === 1 ? "" : "s"} · {pendingActions} pending action{pendingActions === 1 ? "" : "s"}
           </p>
         </div>
@@ -257,8 +257,9 @@ export default async function Dashboard() {
     d.week.forEach((e) => byPerson.set(e.user_id, (byPerson.get(e.user_id) ?? 0) + workedMs(e, now) / 36e5));
     const accepted = d.reqs.filter((r) => ["Accepted", "Awarded"].includes(r.status));
     return (
-      <div className="min-w-0 space-y-6">
+      <div className="min-w-0 space-y-8">
         {header}
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">This week</p>
         <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
           <KpiTile label="Crew hours this week" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? (d.lastWeek.length ? `Last week ${lastHours.toFixed(1)} h` : "No prior period") : ATTENDANCE_RESTRICTED} href="/office/time" spark={crewTime ? hourDays.map((x) => x.hours) : undefined} />
           <KpiTile label="People over 40 h" value={crewTime ? String([...byPerson.values()].filter((h) => h > 40).length) : "—"} hint={crewTime ? "Current week from time entries" : ATTENDANCE_RESTRICTED} />
@@ -303,8 +304,9 @@ export default async function Dashboard() {
     const mine = openLeads.filter((l) => l.assigned_to === profile.id);
     const unassigned = openLeads.filter((l) => !l.assigned_to);
     return (
-      <div className="min-w-0 space-y-6">
+      <div className="min-w-0 space-y-8">
         {header}
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Assigned work</p>
         <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-3 xl:grid-cols-6">
           <KpiTile label="My open inquiries" value={String(mine.length)} hint="Assigned to you" href="/office/inquiries?owner=me" />
           <KpiTile label="My follow-ups due" value={String(mine.filter((l) => l.follow_up && l.follow_up <= today).length)} hint="Current period" href="/office/inquiries?owner=me&view=action" />
@@ -355,9 +357,20 @@ export default async function Dashboard() {
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-8">
       {header}
 
+      <nav className="tab-scroll rounded-md border border-line bg-white px-2 py-1" aria-label="Dashboard sections">
+        <a href="#position" className="tab">Position</a>
+        <a href="#performance" className="tab">Performance</a>
+        <a href="#projects" className="tab">Projects</a>
+        <a href="#pipeline" className="tab">Pipeline</a>
+        <a href="#field" className="tab">Field</a>
+        <a href="#follow-up" className="tab">Follow-up</a>
+      </nav>
+
+      <div id="position">
+        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Company position</p>
       <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
         <KpiTile label="Total contract value" value={finance ? (contractSum != null ? money(contractSum, 0) : "Not entered") : "—"} hint={finance ? (contractJobs.length ? `${contractJobs.length} jobs with a contract value` : "No contract values entered") : BOOKS_RESTRICTED} href="/office/projects" />
         <KpiTile label="Open pipeline value" value={pipeline != null ? money(pipeline, 0) : "Not entered"} hint={pipeline != null ? `${openLeads.length} open inquiries · ${openBids.length} open bids` : "No verified pipeline amounts entered"} href="/office/inquiries" />
@@ -368,7 +381,10 @@ export default async function Dashboard() {
         <KpiTile label="Weekly workforce hours" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? `${staff.length} active crew · ${d.lastWeek.length ? `last week ${lastHours.toFixed(1)} h` : "No prior period"}` : ATTENDANCE_RESTRICTED} href="/office/time" spark={crewTime ? hourDays.map((x) => x.hours) : undefined} />
         <KpiTile label="Pending actions" value={String(pendingActions)} hint={`${crewTime ? `${d.corrections.length} corrections · ` : ""}${d.tasks.length} tasks${finance ? ` · ${d.batches.length} payroll · ${d.cases.length} DIR` : ""}`} href="/tasks" />
       </div>
+      </div>
 
+      <div id="performance">
+        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Performance</p>
       <div className="grid min-w-0 gap-6 xl:grid-cols-2">
         <section className="card min-w-0">
           <div className="flex items-baseline justify-between gap-3">
@@ -403,7 +419,10 @@ export default async function Dashboard() {
           {crewTime && <div className="mt-3"><HoursChart days={hourDays} /></div>}
         </section>
       </div>
+      </div>
 
+      <div id="projects">
+        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Projects and actions</p>
       <div className="grid min-w-0 gap-6 xl:grid-cols-3">
         <section className="card xl:col-span-2">
           <div className="flex items-baseline justify-between gap-3">
@@ -464,7 +483,10 @@ export default async function Dashboard() {
           </ul>
         </section>
       </div>
+      </div>
 
+      <div id="pipeline">
+        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Pipeline</p>
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <Panel title="Upcoming bid deadlines" href="/office/inquiries">
           {upcomingLeads.slice(0, 5).map(leadRow)}
@@ -486,9 +508,15 @@ export default async function Dashboard() {
           {!d.bids.some((b) => b.status === "Submitted" || WON.includes(b.status)) && !wonLeads.length && <Empty>No submitted or awarded records yet.</Empty>}
         </Panel>
       </div>
+      </div>
 
+      <div id="field">
+        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Field desk</p>
       <FieldDesk supabase={supabase} people={d.people} jobs={d.jobs} tasks={d.tasks} openCount={d.open.length} crewTimeVisible={crewTime} booksVisible={finance} scheduleVisible={scheduleVisible} />
+      </div>
 
+      <div id="records">
+        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Safety, books, and activity</p>
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <section className="card min-w-0">
           <div className="flex items-baseline justify-between gap-3">
@@ -537,7 +565,10 @@ export default async function Dashboard() {
           </ol>
         </section>
       </div>
+      </div>
 
+      <div id="follow-up">
+        <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Follow-up</p>
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <Panel title="Inquiries needing action" href="/office/inquiries?view=action">{needAction.slice(0, 8).map(leadRow)}{!needAction.length && <Empty>Nothing new or overdue.</Empty>}</Panel>
         <Panel title="On the clock now" href="/office/time" linkLabel="Crew time">
@@ -555,6 +586,7 @@ export default async function Dashboard() {
           {(["executive", "project_manager", "finance", "employee"] as const).map((r) => (
             <li key={r} className="flex justify-between py-2"><span>{ROLE_LABEL[r]}</span><span className="num">{d.people.filter((p) => p.role === r && isAssignableStaff(p)).length}</span></li>))}
         </Panel>
+      </div>
       </div>
     </div>
   );

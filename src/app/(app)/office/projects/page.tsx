@@ -5,6 +5,7 @@ import { PROJECT_STATUSES, type Project } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { createProject } from "../../projects/actions";
 import { loadDirectory } from "@/lib/directory";
+import { PageHeader } from "@/components/ui";
 
 export default async function Projects({ searchParams }: PageProps<"/office/projects">) {
   const sp = await searchParams;
@@ -30,8 +31,7 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   const managers = assignable.filter((p) => p.role !== "employee");
   return (
     <div>
-      <h1 className="h-page">Projects</h1>
-      <p className="mt-1 text-mut">Awarded bids become projects automatically. Crews clock into Pre-construction and Active projects.</p>
+      <PageHeader eyebrow="Office records" title="Projects" detail="Awarded bids become projects automatically. Crews clock into Pre-construction and Active projects." />
       <details className="card mt-5">
         <summary className="cursor-pointer font-semibold text-ink">New project</summary>
         <form action={createProject} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -55,7 +55,7 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
         <label className="label w-48">Status<select name="status" defaultValue={status} className="input"><option value="">Open projects</option>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <button className="btn">Filter</button>
       </form>
-      <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[980px]">
+      <div className="table-shell mt-4"><table className="tbl min-w-[980px]">
         <thead><tr><th>Project</th><th>Client</th><th>PM</th><th>Schedule</th><th className="num">Open tasks</th><th className="num">Contract</th><th>Status</th></tr></thead>
         <tbody>{rows.map((p) => { const t = openTasks(p.id); const late = t.filter((x) => x.due_date && x.due_date < today).length; return (
           <tr key={p.id}>
