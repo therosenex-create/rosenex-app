@@ -4,7 +4,6 @@ import { fmtDate } from "@/lib/format";
 import { daysLeft, expiryLabel, libraryCategories, type CompanyDoc } from "@/lib/compliance";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
-import RingStat from "@/components/RingStat";
 import DocForm from "./DocForm";
 import ComplianceDocs from "./ComplianceDocs";
 import { reviewEmployeeDocument, runReminders } from "./actions";
@@ -51,11 +50,7 @@ export default async function Compliance({ searchParams }: PageProps<"/office/co
       </div>
       <Flash sp={sp} />
       {profile.role === "admin" ? (<>
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <RingStat label="Current documents" value={String(docs.length - expired)} hint={`${docs.length} company documents on file`} pct={docs.length ? (docs.length - expired) / docs.length : null} />
-        <RingStat label="With a stored file" value={String(docs.filter((d) => d.path).length)} hint="From stored file paths" pct={docs.length ? docs.filter((d) => d.path).length / docs.length : null} />
-        <RingStat label="Expiring in 30 days" value={String(soon)} hint="From stored expiry dates" pct={null} />
-      </div>
+      {docs.length ? <div className="mt-5"><div className="flex justify-between text-[13px] text-mut"><span>Documents not expired</span><span>{docs.length - expired} of {docs.length}</span></div><div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ok" style={{ width: `${Math.round(((docs.length - expired) / docs.length) * 100)}%` }} /></div></div> : null}
       <KpiRow>
         <Kpi label="Documents" value={String(docs.length)} />
         <Kpi label="Expired" value={String(expired)} tone={expired ? "bronze" : undefined} />

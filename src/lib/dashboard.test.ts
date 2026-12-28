@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildMonthSeries, parseApAging, parseArAging, parseBalanceSheet, parseProfitAndLoss,
-  latestReport, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney, snapshotFreshness, taskProgress,
+  arAgingBuckets, latestReport, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney, snapshotFreshness, taskProgress,
 } from "./dashboard.ts";
 
 const arAging = {
@@ -128,6 +128,17 @@ test("missing contract amounts stay not entered rather than zero", () => {
 test("snapshots older than three days are flagged", () => {
   assert.equal(snapshotFreshness({ as_of: "2026-12-20" }, new Date("2026-12-26T18:00:00Z")).stale, true);
   assert.equal(snapshotFreshness({ as_of: "2026-12-25" }, new Date("2026-12-26T18:00:00Z")).stale, false);
+});
+
+test("A/R aging buckets read the stored snapshot and stay empty when absent", () => {
+  assert.equal(arAgingBuckets({}), null);
+  assert.deepEqual(arAgingBuckets({ summary: { summary: { bucketTotals: { Current: 10, "1-30": 0, "31-60": -2, "61-90": 0, "91+": 0 } } } }), [
+    { label: "Current", value: 10 },
+    { label: "1-30", value: 0 },
+    { label: "31-60", value: -2 },
+    { label: "61-90", value: 0 },
+    { label: "91+", value: 0 },
+  ]);
 });
 
 test("task progress stays honest when a project has no tasks", () => {

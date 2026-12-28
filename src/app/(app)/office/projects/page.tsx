@@ -6,7 +6,6 @@ import StatusPill from "@/components/StatusPill";
 import { createProject } from "../../projects/actions";
 import { loadDirectory } from "@/lib/directory";
 import { PageHeader } from "@/components/ui";
-import RingStat from "@/components/RingStat";
 
 export default async function Projects({ searchParams }: PageProps<"/office/projects">) {
   const sp = await searchParams;
@@ -17,7 +16,7 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   const [{ data }, { data: staff }, { data: tasks }, moneyRows] = await Promise.all([
     supabase.from("jobs").select("id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").order("created_at", { ascending: false }),
     loadDirectory(supabase).then((data) => ({ data })),
-    supabase.from("tasks").select("project_id,status,due_date").neq("status", "Done"),
+    supabase.from("tasks").select("project_id,status,due_date"),
     books ? supabase.rpc("job_contract_list") : Promise.resolve({ data: [] }),
   ]);
   const moneyById = new Map(((moneyRows.data ?? []) as { id: string; contract_value: number | null }[]).map((r) => [r.id, r.contract_value]));
@@ -27,17 +26,17 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
   if (q) rows = rows.filter((p) => [p.name, p.job_no, p.client, p.location].join(" ").toLowerCase().includes(q));
   const name = (id: string | null) => { const p = staff?.find((x) => x.id === id); return p ? p.full_name || p.email : "—"; };
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
-  const openTasks = (pid: string) => (tasks ?? []).filter((t) => t.project_id === pid);
+  const openTasks = (pid: string) => (tasks ?? []).filter((t) => t.project_id === pid && t.status !== "Done");
+  const taskShare = (pid: string) => {
+    const all = (tasks ?? []).filter((t) => t.project_id === pid);
+    const done = all.filter((t) => t.status === "Done").length;
+    return all.length ? { done, total: all.length, pct: Math.round((done / all.length) * 100) } : null;
+  };
   const assignable = (staff ?? []).filter(isAssignableStaff);
   const managers = assignable.filter((p) => p.role !== "employee");
   return (
     <div>
       <PageHeader eyebrow="Office records" title="Projects" detail="Awarded bids become projects automatically. Crews clock into Pre-construction and Active projects." />
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <RingStat label="Shown projects" value={String(rows.length)} hint={`${(data ?? []).length} jobs on file`} pct={(data ?? []).length ? rows.length / (data ?? []).length : null} />
-        <RingStat label="With open tasks" value={String(rows.filter((p) => openTasks(p.id).length).length)} hint="From stored tasks" pct={rows.length ? rows.filter((p) => openTasks(p.id).length).length / rows.length : null} />
-        <RingStat label="Contract entered" value={books ? String(rows.filter((p) => p.contract_value != null).length) : "Restricted"} hint={books ? "Stored contract values only" : "Books are restricted to the CEO"} pct={books && rows.length ? rows.filter((p) => p.contract_value != null).length / rows.length : null} />
-      </div>
       <details className="card mt-5">
         <summary className="cursor-pointer font-semibold text-ink">New project</summary>
         <form action={createProject} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -81,6 +80,12 @@ export default async function Projects({ searchParams }: PageProps<"/office/proj
                 <div><dt className="text-mut">Open tasks</dt><dd>{t.length}{late > 0 ? ` · ${late} late` : ""}</dd></div>
                 <div className="col-span-2"><dt className="text-mut">Contract</dt><dd>{books ? (p.contract_value != null ? money(Number(p.contract_value), 0) : "Not entered") : "Restricted"}</dd></div>
               </dl>
+              {taskShare(p.id) ? (
+                <div className="mt-3">
+                  <div className="flex justify-between text-[12px] text-mut"><span>Task completion</span><span>{taskShare(p.id)!.done} of {taskShare(p.id)!.total}</span></div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ok" style={{ width: `${taskShare(p.id)!.pct}%` }} /></div>
+                </div>
+              ) : <p className="mt-3 text-[12px] text-mut">No tasks yet</p>}
             </Link>
           );
         })}

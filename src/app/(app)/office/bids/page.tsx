@@ -5,7 +5,6 @@ import { daysTo, fmtDate, money } from "@/lib/format";
 import StatusPill from "@/components/StatusPill";
 import { createBid } from "../actions";
 import { PageHeader } from "@/components/ui";
-import RingStat from "@/components/RingStat";
 
 export default async function Bids({ searchParams }: PageProps<"/office/bids">) {
   const sp = await searchParams;
@@ -25,10 +24,17 @@ export default async function Bids({ searchParams }: PageProps<"/office/bids">) 
           <button className="btn-bronze">New bid</button>
         </form>
       } />
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <RingStat label="Shown bids" value={String(rows.length)} hint={`${(data ?? []).length} bids on file`} pct={(data ?? []).length ? rows.length / (data ?? []).length : null} />
-        <RingStat label="Priced bids" value={String(rows.filter((b) => bidAmountsEntered(b)).length)} hint="Bids with quantity and cost entered" pct={rows.length ? rows.filter((b) => bidAmountsEntered(b)).length / rows.length : null} />
-        <RingStat label="Due in 7 days" value={String(rows.filter((b) => { const d = daysTo(b.due_date); return d !== null && d >= 0 && d <= 7; }).length)} hint="From stored due dates" pct={null} />
+      <div className="mt-5 grid gap-2">
+        {BID_STATUSES.map((statusName) => {
+          const count = ((data ?? []) as Bid[]).filter((b) => b.status === statusName).length;
+          const max = Math.max(1, ...BID_STATUSES.map((s) => ((data ?? []) as Bid[]).filter((b) => b.status === s).length));
+          return (
+            <div key={statusName}>
+              <div className="flex justify-between text-[13px]"><span>{statusName}</span><span className="tabular-nums text-mut">{count}</span></div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-bronze" style={{ width: `${(count / max) * 100}%` }} /></div>
+            </div>
+          );
+        })}
       </div>
       <form className="mt-5 flex flex-wrap gap-3">
         <label className="label w-full max-w-xs">Search<input name="q" defaultValue={q} className="input" placeholder="Project, agency, bid no." /></label>

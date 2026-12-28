@@ -8,7 +8,6 @@ import { PAYROLL_ROLES, TIME_APPROVERS, daysOf, isMonday, mondayKey, otSplit, we
 import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
 import HoursDownload from "@/components/HoursDownload";
-import RingStat from "@/components/RingStat";
 import { approveAll, lockWeek, reopenTimesheet, reviewTimesheet } from "./actions";
 import { loadDirectory } from "@/lib/directory";
 
@@ -68,10 +67,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
         </div>
       </div>
       <Flash sp={sp} />
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <RingStat label="Waiting this week" value={String(rows.filter((r) => r.sheet?.status === "Submitted").length)} hint={`${rows.length} people with time or a sheet`} pct={rows.length ? rows.filter((r) => r.sheet?.status === "Submitted").length / rows.length : null} />
-        <RingStat label="Approved this week" value={String(rows.filter((r) => r.sheet?.status === "Approved" || r.sheet?.status === "Locked").length)} hint="From stored timesheet status" pct={rows.length ? rows.filter((r) => r.sheet?.status === "Approved" || r.sheet?.status === "Locked").length / rows.length : null} />
-      </div>
+      {rows.length ? <div className="mt-5"><div className="flex justify-between text-[13px] text-mut"><span>Approved or locked this week</span><span>{rows.filter((r) => r.sheet?.status === "Approved" || r.sheet?.status === "Locked").length} of {rows.length}</span></div><div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ok" style={{ width: `${Math.round((rows.filter((r) => r.sheet?.status === "Approved" || r.sheet?.status === "Locked").length / rows.length) * 100)}%` }} /></div></div> : null}
 
       <div className="mt-5 flex flex-wrap gap-3">
         {canApprove && submitted.some((r) => r.p.id !== profile.id) && (

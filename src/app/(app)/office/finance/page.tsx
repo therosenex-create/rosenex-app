@@ -5,9 +5,8 @@ import { AGING_BUCKETS, ageDays, n, type ChangeOrder, type JobCost, type PayApp,
 import type { Project } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { Kpi, KpiRow } from "@/components/ui";
-import RingStat from "@/components/RingStat";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
-import { latestReport, receivablesFromReports } from "@/lib/dashboard";
+import { arAgingBuckets, latestReport, receivablesFromReports } from "@/lib/dashboard";
 import type { FinancialReport } from "@/lib/business";
 
 const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
@@ -36,6 +35,7 @@ export default async function FinanceOverview() {
   const storedReceivables = receivablesFromReports(latestReport(reportRows, "A/R aging")?.snapshot, latestReport(reportRows, "Balance Sheet")?.snapshot);
   const payAppReceivables = open.length ? open.reduce((t, a) => t + n(a.amount_due), 0) : null;
   const receivablesLabel = storedReceivables.value != null ? money(storedReceivables.value) : payAppReceivables != null ? money(payAppReceivables) : "Not entered";
+  const agingBuckets = arAgingBuckets(latestReport(reportRows, "A/R aging")?.snapshot);
   const rows = projects.filter((p) => n(p.contract_value) || appList.some((a) => a.project_id === p.id) || costList.some((c) => c.project_id === p.id)).map((p) => {
     const mine = appList.filter((a) => a.project_id === p.id);
     const work = lineList.filter((l) => mine.some((a) => a.id === l.pay_app_id)).reduce((t, l) => t + n(l.this_period), 0);
@@ -56,19 +56,17 @@ export default async function FinanceOverview() {
         <div><p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p><h1 className="h-page mt-1">Finance</h1><p className="mt-2 text-mut">Receivables, billing and job cost across all projects</p></div>
         {invoices.length > 0 && <a className="btn-ink" download="rosenex_invoices.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Invoices CSV (QuickBooks import)</a>}
       </div>
-      <div className="mt-6 grid gap-3 md:grid-cols-3">
-        <RingStat label="Open pay apps" value={String(open.length)} hint={open.length ? money(payAppReceivables ?? 0, 0) : "None outstanding"} pct={invoices.length ? open.length / invoices.length : null} />
-        <RingStat label="Pending change orders" value={String(pendingCO.length)} hint={`${coList.length} change orders on file`} pct={coList.length ? pendingCO.length / coList.length : null} />
-        <RingStat label="Projects with cost records" value={String(rows.length)} hint={`${projects.length} projects`} pct={projects.length ? rows.length / projects.length : null} />
-      </div>
       <KpiRow>
         <Kpi label="Open receivables" value={receivablesLabel} tone={storedReceivables.value ? "bronze" : undefined} />
-        {buckets.map((b) => <Kpi key={b.label} label={`AR ${b.label}`} value={open.length ? money(b.items.reduce((t, a) => t + n(a.amount_due), 0), 0) : "Not entered"} tone={b.label === "Over 90" && b.items.length ? "bronze" : undefined} />)}
+        {(agingBuckets ?? buckets.map((b) => ({ label: b.label, value: open.length ? b.items.reduce((t, a) => t + n(a.amount_due), 0) : null }))).map((b) => (
+          <Kpi key={b.label} label={`AR ${b.label}`} value={b.value == null ? "Not entered" : money(b.value)} />
+        ))}
         <Kpi label="Change orders pending" value={String(pendingCO.length)} href="/approvals?view=all" />
       </KpiRow>
+      {agingBuckets ? <p className="mt-3 text-[13px] text-mut">Aging amounts come from the stored A/R snapshot. A negative bucket is the stored figure, not a calculated balance.</p> : null}
 
       <h2 className="h-sec mt-8">Unpaid pay applications</h2>
-      <RecordBoard empty="Nothing outstanding.">
+      <RecordBoard empty={storedReceivables.value != null ? "No unpaid pay applications. The receivables figure above is the stored A/R snapshot." : "No unpaid pay applications."}>
         {open.map((a) => (
           <RecordCard key={a.id} title={<Link href={`/projects/${a.project_id}/finance/pay-apps/${a.id}`} className="text-bronze-deep underline">{pname(a.project_id)} · #{a.app_no}</Link>} meta={`Submitted ${fmtDate(a.submitted_at)} · ${ageDays(a.submitted_at!)} days`} aside={money(n(a.amount_due))}>
             <StatusPill status={a.status} />

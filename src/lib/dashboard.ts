@@ -116,6 +116,16 @@ export function parseBalanceSheet(snapshot: unknown): BalanceSheet {
   };
 }
 
+const AR_BUCKETS = ["Current", "1-30", "31-60", "61-90", "91+"] as const;
+
+/** Stored QuickBooks A/R aging buckets. Missing buckets stay null rather than zero. */
+export function arAgingBuckets(snapshot: unknown) {
+  const totals = asRecord(asRecord(asRecord(snapshot)?.summary)?.summary)?.bucketTotals;
+  const row = asRecord(totals);
+  if (!row) return null;
+  return AR_BUCKETS.map((label) => ({ label, value: moneyNum(row[label]) }));
+}
+
 export function receivablesFromReports(arSnapshot: unknown, balanceSheetSnapshot: unknown) {
   const ar = parseArAging(arSnapshot);
   if (ar.total != null) {

@@ -9,7 +9,6 @@ import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import PayrollMfa from "../payroll/PayrollMfa";
 import { savePayment } from "./actions";
-import RingStat from "@/components/RingStat";
 
 const TABS = [
   ["vendors", "Vendor payments"],
@@ -73,10 +72,6 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
       <h1 className="h-page mt-1">Payments</h1>
       <p className="mt-2 max-w-2xl text-mut">Vendor payments, employee payments, receipts, and the searchable history. Links to vendors, employees, and projects stay on each row. QuickBooks Online Payroll remains the payroll record.</p>
       <Flash sp={sp} />
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <RingStat label="Stored payments" value={String(payments.length)} hint="From stored payment rows" pct={null} />
-        <RingStat label="Shown in this tab" value={String(filtered.length)} hint="After the current filter" pct={payments.length ? filtered.length / payments.length : null} />
-      </div>
       <KpiRow>
         <Kpi label="Payments" value={String(payments.length)} />
         <Kpi label="Money out" value={payments.length ? money(out, 0) : "Not entered"} />

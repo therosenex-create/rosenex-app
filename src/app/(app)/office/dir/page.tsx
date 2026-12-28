@@ -13,7 +13,6 @@ import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import { saveDirCase, saveEcpr, saveRegistration } from "./actions";
 import { RecordBoard, RecordCard } from "@/components/RecordBoard";
-import RingStat from "@/components/RingStat";
 
 const TABS = [
   ["registrations", "DIR registrations"],
@@ -54,11 +53,6 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
       <h1 className="h-page mt-1">DIR records</h1>
       <p className="mt-2 max-w-2xl text-mut">Public works registration, certified payroll (eCPR) submissions, and DLSE / labor-enforcement cases. Pay amounts stay in QuickBooks. Company DIR files already in Compliance remain listed here.</p>
       <Flash sp={sp} />
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <RingStat label="Registrations" value={String(registrations.length)} hint="Stored DIR registrations" pct={null} />
-        <RingStat label="Open cases" value={String(caseRows.filter((c) => !["Closed", "Settled"].includes(c.status)).length)} hint={`${caseRows.length} cases on file`} pct={caseRows.length ? caseRows.filter((c) => !["Closed", "Settled"].includes(c.status)).length / caseRows.length : null} />
-        <RingStat label="eCPR rows" value={String(submissions.length)} hint="Stored certified payroll submissions" pct={null} />
-      </div>
       <KpiRow>
         <Kpi label="Registrations" value={String(registrations.length)} />
         <Kpi label="eCPR rows" value={String(submissions.length)} />

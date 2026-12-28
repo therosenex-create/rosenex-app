@@ -6,7 +6,6 @@ import Link from "next/link";
 import type { Task } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import TimeClock from "./TimeClock";
-import RingStat from "@/components/RingStat";
 
 export default async function Crew() {
   const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
@@ -55,10 +54,6 @@ export default async function Crew() {
           ))}</ul>
         </section>
       )}
-      <div className="mb-6 grid gap-3 md:grid-cols-2">
-        <RingStat label="Hours this week" value={weekH.toFixed(2)} hint="Preview from your stored punches" pct={null} />
-        <RingStat label="Open tasks" value={String(tasks.length)} hint="Assigned to you" pct={null} />
-      </div>
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <TimeClock shift={shift} jobs={jobList} defaultJobId={defaultJobId} employeeName={profile.full_name || "Crew"} />
         <section className="card">

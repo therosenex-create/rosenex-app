@@ -90,7 +90,7 @@ export default function BidEditor({ initial, projectId }: { initial: Bid; projec
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 className="h-sec">Bid schedule</h2>
             <div className="flex flex-wrap gap-2">
-              <select className="input w-auto max-w-[280px]" value="" onChange={(e) => { const l = LIB[Number(e.target.value)]; if (l) addItem({ desc: l[0], unit: l[1], qty: l[1] === "LS" ? 1 : 0, cost: l[2] }); }}>
+              <select className="input w-full max-w-full sm:w-auto sm:max-w-[280px]" value="" onChange={(e) => { const l = LIB[Number(e.target.value)]; if (l) addItem({ desc: l[0], unit: l[1], qty: l[1] === "LS" ? 1 : 0, cost: l[2] }); }}>
                 <option value="">Add from price list…</option>{LIB.map((l, k) => <option key={k} value={k}>{l[0]} ({l[1]}, {money(l[2])})</option>)}
               </select>
               <button className="btn" onClick={() => addItem({})}>Add line</button>

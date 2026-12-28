@@ -4,7 +4,6 @@ import Flash from "@/components/Flash";
 import PayrollDesk from "./PayrollDesk";
 import PayrollMfa from "./PayrollMfa";
 import { approvePayrollBatch, publishPayrollBatch, withdrawPayrollDocument } from "./actions";
-import RingStat from "@/components/RingStat";
 
 type Batch = {
   id: string; doc_type: string; status: string; pay_date: string | null; tax_year: number | null;
@@ -52,11 +51,6 @@ export default async function Payroll({ searchParams }: PageProps<"/office/payro
       <p className="mt-2 max-w-2xl text-mut">QuickBooks Online Payroll is the system of record. Upload its PDFs, match each file to the person, then have the CEO approve and publish the batch. A W-2 file cannot be published to someone on file as a contractor, and a 1099 cannot be published to a W-2 employee.</p>
       <Flash sp={sp} />
       {batchError && <p className="mt-4 font-semibold text-bronze">{batchError.message}</p>}
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <RingStat label="In review" value={String(((batches ?? []) as Batch[]).filter((b) => b.status === "Review").length)} hint={`${(batches ?? []).length} batches on file`} pct={(batches ?? []).length ? ((batches ?? []) as Batch[]).filter((b) => b.status === "Review").length / (batches ?? []).length : null} />
-        <RingStat label="Published documents" value={String(list.filter((d) => d.status === "Published").length)} hint={`${list.length} payroll documents`} pct={list.length ? list.filter((d) => d.status === "Published").length / list.length : null} />
-        <RingStat label="Matched files" value={String(list.filter((d) => d.match_status === "Matched" || d.employee_id).length)} hint="From stored match status" pct={list.length ? list.filter((d) => d.employee_id).length / list.length : null} />
-      </div>
       <nav className="mt-6 flex flex-wrap gap-2" aria-label="Payroll sections">
         <a href="#upload" className="btn">Upload</a>
         <a href="#review" className="btn">In review</a>

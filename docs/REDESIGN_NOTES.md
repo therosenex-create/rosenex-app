@@ -37,6 +37,12 @@ Signed-in before-and-after screenshots need a staging login. This environment do
 - Dashboard rings no longer claim 100% without a stored comparison, and duplicate project and hour tiles were removed.
 - Finance receivables use the stored A/R snapshot when one exists. Aging tiles say Not entered when there are no pay applications.
 - HEIC photos say the browser cannot display them and offer the stored file.
-- No staging video was uploaded. The video player remains untested.
+## Retest 18 fixes
+
+- Empty dash rings were removed. The dashboard opening view shows project progress, the stored financial chart, pending approvals, and deadlines. Awarded contracts appear once.
+- Finance aging tiles read the stored A/R snapshot buckets. Unpaid pay applications no longer say nothing is outstanding as if the receivables figure were zero.
+- Project cards show task-completion bars from stored tasks. The bid desk shows a status pipeline from stored bid counts.
+- The price-list select stays inside the bid card on a phone.
+- Staging storage has no video file, and this environment has no staging upload login. The player remains untested.
 
 - Staging retest of the signed-in redesign is still required.

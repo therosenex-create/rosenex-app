@@ -13,7 +13,6 @@ import { FieldDesk } from "@/components/FieldDesk";
 import { FinancialChart, Funnel, HoursChart, ProportionBar, Ring, Sparkline } from "@/components/dashboard/Charts";
 import Portfolio from "@/components/dashboard/Portfolio";
 import DashboardBoard from "@/components/DashboardBoard";
-import RingStat from "@/components/RingStat";
 import {
   OPEN_CASES, buildMonthSeries, greetingForHour, groupCountValue, hoursByDay, pacificHour, pacificLongDate,
   latestReport, parseBalanceSheet, parseProfitAndLoss, payablesFromReports, receivablesFromReports, receivablesOverdueHint, recordedMoney,
@@ -365,11 +364,16 @@ export default async function Dashboard() {
       <DashboardBoard>
       <div id="position">
         <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Company position</p>
-      <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <RingStat label="Active projects" value={String(activeJobs.length)} hint={`${d.jobs.length} jobs on file`} pct={d.jobs.length ? activeJobs.length / d.jobs.length : null} />
-        <RingStat label="Awarded records" value={wonBids.length + wonLeads.length ? String(wonBids.length + wonLeads.length) : "None recorded"} hint={`${openBids.length} open bids · no completion percentage`} pct={null} />
-        <RingStat label="Workforce hours" value={crewTime ? weekHours.toFixed(1) : "—"} hint={crewTime ? (d.lastWeek.length ? `Last week ${lastHours.toFixed(1)} h` : "No prior week to compare") : ATTENDANCE_RESTRICTED} pct={null} />
-        <RingStat label="Open tasks" value={String(d.tasks.length)} hint={`${d.allTasks.filter((t) => t.status === "Done").length} completed tasks on file`} pct={d.allTasks.length ? d.allTasks.filter((t) => t.status === "Done").length / d.allTasks.length : null} />
+      <div className="mb-4 rounded-[20px] border border-line bg-white px-5 py-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-mut">Active projects</div>
+            <div className="mt-1 font-display text-[28px] tabular-nums">{activeJobs.length}</div>
+            <div className="text-[13px] text-mut">{d.jobs.length ? `${activeJobs.length} of ${d.jobs.length} jobs are active` : "No jobs on file"}</div>
+          </div>
+          <div className="text-[13px] text-mut">{crewTime ? `${weekHours.toFixed(1)} workforce hours this week${d.lastWeek.length ? ` · last week ${lastHours.toFixed(1)} h` : " · no prior week to compare"}` : ATTENDANCE_RESTRICTED}</div>
+        </div>
+        {d.jobs.length ? <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ok" style={{ width: `${Math.round((activeJobs.length / d.jobs.length) * 100)}%` }} /></div> : null}
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
         <KpiTile label="Total contract value" value={finance ? (contractSum != null ? money(contractSum, 0) : "Not entered") : "—"} hint={finance ? (contractJobs.length ? `${contractJobs.length} jobs with a contract value` : "No contract values entered") : BOOKS_RESTRICTED} href="/office/projects" />
@@ -378,6 +382,21 @@ export default async function Dashboard() {
         <KpiTile label="Awarded contracts" value={wonBids.length + wonLeads.length ? String(wonBids.length + wonLeads.length) : "None recorded"} hint={finance ? (contractSum != null ? money(contractSum, 0) : "No awarded value entered") : BOOKS_RESTRICTED} href="/office/bids?show=Awarded" />
         <KpiTile label="Outstanding receivables" value={receivables != null ? money(receivables) : "Not entered"} hint={finance ? receivablesHint : "Books are restricted to the CEO"} href={finance ? "/office/accounting?tab=reports" : undefined} />
         <KpiTile label="Pending actions" value={String(pendingActions)} hint={`${crewTime ? `${d.corrections.length} corrections · ` : ""}${d.tasks.length} tasks${finance ? ` · ${d.batches.length} payroll · ${d.cases.length} DIR` : ""}`} href="/tasks" />
+      </div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        <section className="card min-w-0">
+          <h2 className="h-sec">Monthly financial performance</h2>
+          <p className="mt-1 text-[13px] text-mut">Partial ledger from imported transactions. This chart does not reconcile to the QuickBooks P&amp;L.</p>
+          <div className="mt-3">{finance ? <FinancialChart series={months} /> : <p className="text-[14px] text-mut">Books are restricted to the CEO.</p>}</div>
+        </section>
+        <section className="card">
+          <h2 className="h-sec">Deadlines and alerts</h2>
+          <ul className="mt-3 divide-y divide-line text-[14px]">
+            {attention.map(([label, href]) => <li key={href} className="py-2"><Link href={href} className="font-medium text-bronze-deep underline">{label}</Link></li>)}
+            {upcomingBids.slice(0, 3).map((b) => <li key={b.id} className="py-2"><Link href={`/office/bids/${b.id}`} className="font-medium text-bronze-deep underline">{b.name}</Link><span className="block text-[13px] text-mut">Due {fmtDate(b.due_date)}</span></li>)}
+            {!attention.length && !upcomingBids.length && <li className="py-2 text-mut">No pending approvals or upcoming bid deadlines.</li>}
+          </ul>
+        </section>
       </div>
       </div>
 
