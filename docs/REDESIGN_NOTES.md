@@ -18,9 +18,16 @@ Authenticated screens used plain white cards, square buttons, a white sidebar, a
 
 Signed-in before-and-after screenshots need a staging login. This environment does not have one, so sign-in redirects are not presented as signed-in screens.
 
+## Second pass
+
+- Inquiries, tasks, approvals, portal requests, accounting accounts, ledger, and vendors, the audit log, finance lists, safety training, attendance, DIR eCPR, and project tasks, reports, and files now use record cards.
+- Daily report photos and videos use the working media player.
+- Weekly hour grids remain tables because a day-by-day hours matrix is the right tool. They sit in the design-system table shell.
+- The People desktop table remains so Since dates stay fully visible at 1280px.
+- Crew home has a field-desk header, and shared crew cards and buttons follow the design system.
+
 ## Unfinished
 
-- Detail screens that are still table-first, including accounting ledgers, audit log, and some safety registers, inherit the new canvas but were not individually recomposed.
-- The Expo crew screens inherit the updated theme and header type. A full native layout redesign of every crew screen is not finished.
+- Project finance line tables and the pay-app schedule remain dense tables inside the design system.
 - No staging sample video was uploaded. Players work only when a real stored file exists.
 - Staging retest of the signed-in redesign is still required.

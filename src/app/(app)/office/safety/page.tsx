@@ -139,14 +139,20 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
               empty="No training video or photo is stored yet."
             />
           </div>
-          <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[760px]">
-            <thead><tr><th>Employee</th><th>Course</th><th>Completed</th><th>Expires</th><th>File</th></tr></thead>
-            <tbody>{shownTraining.map((r) => (
-              <tr key={r.id}><td>{person(r.employee_id)}</td><td>{r.course}{r.provider ? ` · ${r.provider}` : ""}</td><td>{fmtDate(r.completed_on)}</td><td>{fmtDate(r.expires_on)}</td>
-                <td><ModuleFileLink path={r.storage_path} name={r.file_name ?? "training"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
-                  missing={<OfficeFileAttach bucket="safety-archive" table="safety_training_records" id={r.id} pathPrefix={`training/${r.id}`} />} /></td></tr>
-            ))}{!shownTraining.length && <tr><td colSpan={5} className="py-6 text-center text-mut">No training records match.</td></tr>}</tbody>
-          </table></div>
+          <div className="mt-4 grid gap-3">
+            {shownTraining.map((r) => (
+              <article key={r.id} className="card">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <b>{r.course}</b>
+                  <span className="text-[13px] text-mut">{person(r.employee_id)} · completed {fmtDate(r.completed_on)} · expires {fmtDate(r.expires_on)}</span>
+                </div>
+                {r.provider ? <p className="mt-1 text-[13px] text-mut">{r.provider}</p> : null}
+                <ModuleFileLink path={r.storage_path} name={r.file_name ?? "training"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
+                  missing={<OfficeFileAttach bucket="safety-archive" table="safety_training_records" id={r.id} pathPrefix={`training/${r.id}`} />} />
+              </article>
+            ))}
+            {!shownTraining.length && <p className="text-mut">No training records match.</p>}
+          </div>
         </>
       )}
 

@@ -121,7 +121,11 @@ export default function Home() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <Text style={s.h1}>Hi{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}</Text>
+      <View style={{ borderRadius: 24, padding: 18, backgroundColor: '#F4EDE3', gap: 6 }}>
+        <Text style={s.muted}>Field desk</Text>
+        <Text style={s.h1}>Hi{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}</Text>
+        <Text style={s.muted}>{open ? 'You are checked in. Check out when you leave the job.' : 'Check in when you arrive. Your time is set by the server.'}</Text>
+      </View>
       {error ? <Text style={s.error}>{error}</Text> : null}
 
       <Card style={{ gap: 8 }}>
@@ -138,7 +142,7 @@ export default function Home() {
         {open ? (
           <>
             <Text style={s.muted}>On the clock{open.job_name ? ` · ${open.job_name}` : ''}</Text>
-            <Text style={[s.h1, { fontSize: 34 }]}>{fmtH(hoursBetween(new Date(open.clock_in), new Date(now)))}</Text>
+            <Text style={[s.h1, { fontSize: 42, letterSpacing: -1 }]}>{fmtH(hoursBetween(new Date(open.clock_in), new Date(now)))}</Text>
             <Text style={s.muted}>Since {formatTime(new Date(open.clock_in))}. Meal 12:00 to 12:30 is confirmed when you clock out.</Text>
             <Button title="CHECK OUT" kind="clock" onPress={() => router.push('/clock-out')} />
             <Button title="Rest break" kind="ghost" onPress={async () => {

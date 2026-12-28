@@ -57,7 +57,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
         </div>
       </div>
       <Flash sp={sp} />
-      <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[760px]">
+      <div className="table-shell mt-5"><table className="tbl min-w-[760px]">
         <thead><tr><th>Employee</th>{days.map((d) => <th key={d} className="num">{fmtDate(d).replace(/, \d{4}$/, "")}</th>)}<th className="num">Total</th></tr></thead>
         <tbody>{grid.map(({ p, perDay, total }) => (
           <tr key={p.id}><td className="font-semibold">{p.full_name || p.email}</td>{perDay.map((h, i) => <td key={i} className={`num ${h > 8 ? "font-semibold text-bronze" : ""}`}>{h ? h.toFixed(2) : "—"}</td>)}<td className={`num font-bold ${total > 40 ? "text-bronze" : ""}`}>{total.toFixed(2)}</td></tr>

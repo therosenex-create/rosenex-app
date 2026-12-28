@@ -12,6 +12,7 @@ import OfficeFileAttach from "@/components/OfficeFileAttach";
 import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import { saveDirCase, saveEcpr, saveRegistration } from "./actions";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 const TABS = [
   ["registrations", "DIR registrations"],
@@ -129,14 +130,15 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
             <label className="label">Source id<input name="source_id" className="input" /></label>
             <div className="flex items-end"><button className="btn-ink">Save submission</button></div>
           </form>
-          <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[860px]">
-            <thead><tr><th>Week ending</th><th>Project</th><th>Status</th><th>Confirmation</th><th>Filing</th><th>File</th></tr></thead>
-            <tbody>{shownEcpr.map((r) => (
-              <tr key={r.id}><td>{fmtDate(r.week_ending)}</td><td>{jobName(r.project_id)}</td><td>{r.status}</td><td>{r.confirmation_ref ?? "—"}</td><td>{r.filing_ref ?? "—"}</td>
-                <td><ModuleFileLink path={r.storage_path} name={r.file_name ?? "eCPR"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
-                  missing={<OfficeFileAttach bucket="dir-docs" table="dir_ecpr_submissions" id={r.id} pathPrefix={`ecpr/${r.id}`} />} /></td></tr>
-            ))}{!shownEcpr.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No eCPR submissions match.</td></tr>}</tbody>
-          </table></div>
+          <RecordBoard empty="No eCPR submissions match.">
+            {shownEcpr.map((r) => (
+              <RecordCard key={r.id} title={jobName(r.project_id)} meta={`Week ending ${fmtDate(r.week_ending)} · ${r.status}`} aside={r.confirmation_ref ?? "No confirmation"}>
+                <p className="text-mut">Filing {r.filing_ref ?? "not entered"}</p>
+                <ModuleFileLink path={r.storage_path} name={r.file_name ?? "eCPR"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
+                  missing={<OfficeFileAttach bucket="dir-docs" table="dir_ecpr_submissions" id={r.id} pathPrefix={`ecpr/${r.id}`} />} />
+              </RecordCard>
+            ))}
+          </RecordBoard>
         </>
       )}
 

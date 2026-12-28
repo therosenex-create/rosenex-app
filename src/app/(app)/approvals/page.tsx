@@ -6,6 +6,7 @@ import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
 import { createApproval } from "./actions";
 import { loadDirectory } from "@/lib/directory";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 export default async function Approvals({ searchParams }: PageProps<"/approvals">) {
   const sp = await searchParams;
@@ -51,18 +52,16 @@ export default async function Approvals({ searchParams }: PageProps<"/approvals"
         </form>
       </details>
 
-      <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[760px]">
-        <thead><tr><th>Request</th><th>Type</th><th>From</th><th className="num">Amount</th><th>Dates</th><th>Status</th></tr></thead>
-        <tbody>{rows.map((a) => (
-          <tr key={a.id}>
-            <td><Link href={`/approvals/${a.id}`} className="font-semibold text-bronze-deep underline">{a.title}</Link>{pname(a.project_id) && <span className="block text-[13px] text-mut">{pname(a.project_id)}</span>}</td>
-            <td>{a.kind}</td><td>{name(a.requested_by)}</td>
-            <td className="num">{a.amount != null ? money(Number(a.amount)) : "—"}</td>
-            <td className="whitespace-nowrap">{a.start_date ? `${fmtDate(a.start_date)}${a.end_date && a.end_date !== a.start_date ? ` to ${fmtDate(a.end_date)}` : ""}` : fmtDate(a.created_at)}</td>
-            <td><StatusPill status={a.status} /></td>
-          </tr>
-        ))}{!rows.length && <tr><td colSpan={6} className="py-6 text-center text-mut">{view === "waiting" ? "Nothing is waiting on you." : "No requests yet."}</td></tr>}</tbody>
-      </table></div>
+      <RecordBoard empty={view === "waiting" ? "Nothing is waiting on you." : "No requests yet."}>
+        {rows.map((a) => (
+          <RecordCard key={a.id} title={<Link href={`/approvals/${a.id}`} className="text-bronze-deep underline">{a.title}</Link>} meta={`${a.kind} · ${name(a.requested_by)}${pname(a.project_id) ? ` · ${pname(a.project_id)}` : ""}`} aside={a.amount != null ? money(Number(a.amount)) : "Amount not entered"}>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill status={a.status} />
+              <span className="text-mut">{a.start_date ? `${fmtDate(a.start_date)}${a.end_date && a.end_date !== a.start_date ? ` to ${fmtDate(a.end_date)}` : ""}` : fmtDate(a.created_at)}</span>
+            </div>
+          </RecordCard>
+        ))}
+      </RecordBoard>
     </div>
   );
 }

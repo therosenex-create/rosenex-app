@@ -393,7 +393,14 @@ export default async function Dashboard() {
           </div>
           <p className="mt-1 text-[13px] text-mut">Partial ledger from imported transactions. This chart does not reconcile to the QuickBooks P&amp;L.</p>
           <div className="mt-3">
-            {finance ? <FinancialChart series={months} /> : <p className="text-[14px] text-mut">Books are restricted to the CEO.</p>}
+            {finance ? (
+              <>
+                <FinancialChart series={months} />
+                <p className="mt-3 text-[13px] text-mut">
+                  Latest stored month profit: {months.at(-1) && (months.at(-1)!.revenue || months.at(-1)!.expenses) ? money(months.at(-1)!.revenue - months.at(-1)!.expenses) : "Not entered"}
+                </p>
+              </>
+            ) : <p className="text-[14px] text-mut">Books are restricted to the CEO.</p>}
           </div>
         </section>
         <section className="card min-w-0">

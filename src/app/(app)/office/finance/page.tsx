@@ -6,6 +6,7 @@ import type { Project } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { Kpi, KpiRow } from "@/components/ui";
 import RingStat from "@/components/RingStat";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 const csvCell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
@@ -61,23 +62,30 @@ export default async function FinanceOverview() {
       </KpiRow>
 
       <h2 className="h-sec mt-8">Unpaid pay applications</h2>
-      <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
-        <thead><tr><th>Project</th><th>App</th><th>Submitted</th><th className="num">Days</th><th>Status</th><th className="num">Amount due</th></tr></thead>
-        <tbody>{open.map((a) => (
-          <tr key={a.id}><td>{pname(a.project_id)}</td><td><Link href={`/projects/${a.project_id}/finance/pay-apps/${a.id}`} className="font-semibold text-bronze-deep underline">#{a.app_no}</Link></td>
-            <td>{fmtDate(a.submitted_at)}</td><td className={`num ${ageDays(a.submitted_at!) > 60 ? "font-semibold text-bronze" : ""}`}>{ageDays(a.submitted_at!)}</td><td><StatusPill status={a.status} /></td><td className="num">{money(n(a.amount_due))}</td></tr>
-        ))}{!open.length && <tr><td colSpan={6} className="py-4 text-center text-mut">Nothing outstanding.</td></tr>}</tbody></table></div>
+      <RecordBoard empty="Nothing outstanding.">
+        {open.map((a) => (
+          <RecordCard key={a.id} title={<Link href={`/projects/${a.project_id}/finance/pay-apps/${a.id}`} className="text-bronze-deep underline">{pname(a.project_id)} · #{a.app_no}</Link>} meta={`Submitted ${fmtDate(a.submitted_at)} · ${ageDays(a.submitted_at!)} days`} aside={money(n(a.amount_due))}>
+            <StatusPill status={a.status} />
+          </RecordCard>
+        ))}
+      </RecordBoard>
       <p className="mt-2 text-[13px] text-mut">California public agencies must pay undisputed progress payments within 30 days (Public Contract Code 20104.50). Over 30 days, interest may be owed.</p>
 
       <h2 className="h-sec mt-8">Job cost by project</h2>
-      <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[900px]">
-        <thead><tr><th>Project</th><th className="num">Revised contract</th><th className="num">Work billed</th><th className="num">% billed</th><th className="num">Cost to date</th><th className="num">Margin</th><th className="num">Receivable</th><th className="num">Paid</th></tr></thead>
-        <tbody>{rows.map((r) => (
-          <tr key={r.p.id}><td><Link href={`/projects/${r.p.id}/finance`} className="font-semibold text-bronze-deep underline">{r.p.name}</Link><span className="block text-[13px] text-mut">{r.p.client ?? ""}</span></td>
-            <td className="num">{money(r.revised, 0)}</td><td className="num">{money(r.work, 0)}</td><td className="num">{r.revised ? ((r.work / r.revised) * 100).toFixed(0) : 0}%</td>
-            <td className="num">{money(r.cost, 0)}</td><td className={`num ${r.margin != null && r.margin < 10 ? "font-semibold text-bronze" : ""}`}>{r.margin == null ? "—" : `${r.margin.toFixed(0)}%`}</td>
-            <td className="num">{money(r.ar, 0)}</td><td className="num">{money(r.paid, 0)}</td></tr>
-        ))}{!rows.length && <tr><td colSpan={8} className="py-4 text-center text-mut">Set a contract value on a project to start tracking.</td></tr>}</tbody></table></div>
+      <RecordBoard empty="Set a contract value on a project to start tracking.">
+        {rows.map((r) => (
+          <RecordCard key={r.p.id} title={<Link href={`/projects/${r.p.id}/finance`} className="text-bronze-deep underline">{r.p.name}</Link>} meta={r.p.client || "No client"} aside={r.revised ? money(r.revised, 0) : "Not entered"}>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <span>Work billed {money(r.work, 0)}</span>
+              <span>{r.revised ? `${((r.work / r.revised) * 100).toFixed(0)}% billed` : "Percent billed not entered"}</span>
+              <span>Cost {money(r.cost, 0)}</span>
+              <span>Margin {r.margin == null ? "Not entered" : `${r.margin.toFixed(0)}%`}</span>
+              <span>Receivable {money(r.ar, 0)}</span>
+              <span>Paid {money(r.paid, 0)}</span>
+            </div>
+          </RecordCard>
+        ))}
+      </RecordBoard>
     </div>
   );
 }

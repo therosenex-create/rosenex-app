@@ -121,7 +121,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       <p className="mt-2 text-[13px] text-mut">{corrections?.length ?? 0} punch correction{(corrections?.length ?? 0) === 1 ? "" : "s"} waiting. Approve them on Crew time.</p>
 
       <h2 className="h-sec mt-8">Checked in now</h2>
-      <div className="mt-3 grid gap-3 md:hidden">
+      <div className="mt-3 grid gap-3">
         {openList.map((e) => (
           <article key={e.id} className="card">
             <b>{name(e.user_id)}</b>
@@ -130,14 +130,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         ))}
         {!openList.length && <p className="text-mut">Nobody is checked in.</p>}
       </div>
-      <div className="mt-3 hidden overflow-x-auto md:block"><table className="tbl">
-        <thead><tr><th>Employee</th><th>Project</th><th>Since</th></tr></thead>
-        <tbody>{openList.map((e) => <tr key={e.id}><td>{name(e.user_id)}</td><td>{e.job_name ?? "—"}</td><td>{fmtTime(e.clock_in)}</td></tr>)}
-          {!openList.length && <tr><td colSpan={3} className="py-6 text-center text-mut">Nobody is checked in.</td></tr>}</tbody>
-      </table></div>
 
       <h2 className="h-sec mt-8">Today</h2>
-      <div className="mt-3 grid gap-3 md:hidden">
+      <div className="mt-3 grid gap-3">
         {todayPunches.map((e) => (
           <article key={e.id} className="card">
             <b>{name(e.user_id)}</b>
@@ -147,12 +142,6 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         ))}
         {!todayPunches.length && <p className="text-mut">No punches today.</p>}
       </div>
-      <div className="mt-3 hidden overflow-x-auto md:block"><table className="tbl">
-        <thead><tr><th>Employee</th><th>Project</th><th>In</th><th>Out</th><th className="num">Hours</th></tr></thead>
-        <tbody>{todayPunches.map((e) => (
-          <tr key={e.id}><td>{name(e.user_id)}</td><td>{e.job_name ?? "—"}</td><td>{fmtTime(e.clock_in)}</td><td>{e.clock_out ? fmtTime(e.clock_out) : "open"}</td><td className="num">{(workedMs(e, now) / 36e5).toFixed(2)}</td></tr>
-        ))}{!todayPunches.length && <tr><td colSpan={5} className="py-6 text-center text-mut">No punches today.</td></tr>}</tbody>
-      </table></div>
 
       {notYet.length > 0 && (
         <>
@@ -169,7 +158,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
 
       <h2 className="h-sec mt-8">Pay-period summary</h2>
       <p className="text-[13px] text-mut">{fmtDate(from)} to {fmtDate(to)}. Regular, overtime, and double-time are hours, including the California 7th-day rule.</p>
-      <div className="mt-3 grid gap-3 md:hidden">
+      <div className="mt-3 grid gap-3">
+        {!summary.length && <p className="text-mut">No hours in this period.</p>}
         {summary.map(({ p, split, total, premiums }) => (
           <article key={p.id} className="card">
             <b>{p.full_name || p.email}</b>
@@ -178,12 +168,6 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           </article>
         ))}
       </div>
-      <div className="mt-3 hidden overflow-x-auto md:block"><table className="tbl">
-        <thead><tr><th>Employee</th><th className="num">Regular</th><th className="num">OT</th><th className="num">DT</th><th className="num">Total</th><th className="num">Meal flags</th></tr></thead>
-        <tbody>{summary.map(({ p, split, total, premiums }) => (
-          <tr key={p.id}><td>{p.full_name || p.email}</td><td className="num">{split.regular.toFixed(2)}</td><td className="num">{split.overtime.toFixed(2)}</td><td className="num">{split.double.toFixed(2)}</td><td className="num">{total.toFixed(2)}</td><td className="num">{premiums}</td></tr>
-        ))}{!summary.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No hours in this period.</td></tr>}</tbody>
-      </table></div>
 
       <h2 className="h-sec mt-8">Hours by project</h2>
       <div className="mt-3 grid gap-2">

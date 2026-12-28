@@ -5,6 +5,7 @@ import { LEAD_STATUSES, OPEN_LEAD, todayKey, type Lead } from "@/lib/leads";
 import StatusPill from "@/components/StatusPill";
 import { loadDirectory } from "@/lib/directory";
 import { PageHeader } from "@/components/ui";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 export default async function Inquiries({ searchParams }: PageProps<"/office/inquiries">) {
   const sp = await searchParams;
@@ -26,7 +27,8 @@ export default async function Inquiries({ searchParams }: PageProps<"/office/inq
   if (q) rows = rows.filter((l) => [l.first_name, l.last_name, l.organization, l.email, l.project_type, l.description, l.location].join(" ").toLowerCase().includes(q));
   const assignable = (staff ?? []).filter(isAssignableStaff);
   const name = (id: string | null) => { const p = staff?.find((x) => x.id === id); return p ? p.full_name || p.email : "—"; };
-  const total = rows.reduce((t, l) => t + Number(l.estimated_value ?? 0), 0);
+  const valued = rows.filter((l) => l.estimated_value != null);
+  const total = valued.reduce((t, l) => t + Number(l.estimated_value), 0);
   return (
     <div>
       <PageHeader eyebrow="Pipeline" title="Inquiries" detail="Every new-business inquiry: rosenex.co, the app, phone, email and referrals." actions={<Link href="/office/inquiries/new" className="btn-bronze">Log an inquiry</Link>} />
@@ -37,18 +39,24 @@ export default async function Inquiries({ searchParams }: PageProps<"/office/inq
         <label className="label">Show<select name="view" defaultValue={view} className="input"><option value="">Open inquiries</option><option value="action">Needs action (new or follow-up due)</option><option value="all">All, including closed</option></select></label>
         <button className="btn-ink">Filter</button>
       </form>
-      <p className="mt-4 text-[15px] text-mut">{rows.length} inquiries · estimated value {money(total, 0)}</p>
-      <div className="mt-2 overflow-x-auto"><table className="tbl min-w-[960px]">
-        <thead><tr><th>Contact / organization</th><th>Project type</th><th>Source</th><th>Received</th><th>Owner</th><th>Follow up</th><th>Priority</th><th>Status</th><th className="num">Est. value</th></tr></thead>
-        <tbody>{rows.map((l) => (
-          <tr key={l.id}>
-            <td><Link href={`/office/inquiries/${l.id}`} className="font-semibold text-bronze-deep underline">{l.organization || `${l.first_name} ${l.last_name}`}</Link>{l.organization && <div className="text-[13px] text-mut">{l.first_name} {l.last_name}</div>}</td>
-            <td>{l.project_type || "—"}</td><td>{l.source}</td><td className="whitespace-nowrap">{fmtDateTime(l.created_at)}</td><td>{name(l.assigned_to)}</td>
-            <td className={`whitespace-nowrap ${l.follow_up && l.follow_up <= today && OPEN_LEAD.includes(l.status) ? "font-semibold text-bronze" : ""}`}>{fmtDate(l.follow_up)}</td>
-            <td><StatusPill status={l.priority} /></td><td><StatusPill status={l.status} /></td><td className="num">{l.estimated_value != null ? money(Number(l.estimated_value), 0) : "—"}</td>
-          </tr>
-        ))}{!rows.length && <tr><td colSpan={9} className="py-6 text-center text-mut">No inquiries match.</td></tr>}</tbody>
-      </table></div>
+      <p className="mt-4 text-[15px] text-mut">{rows.length} inquiries · estimated value {valued.length ? money(total, 0) : "Not entered"}</p>
+      <RecordBoard empty="No inquiries match.">
+        {rows.map((l) => (
+          <RecordCard
+            key={l.id}
+            title={<Link href={`/office/inquiries/${l.id}`} className="text-bronze-deep underline">{l.organization || `${l.first_name} ${l.last_name}`}</Link>}
+            meta={`${l.project_type || "No project type"} · ${l.source} · received ${fmtDateTime(l.created_at)}`}
+            aside={l.estimated_value != null ? money(Number(l.estimated_value), 0) : "Not entered"}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill status={l.status} />
+              <StatusPill status={l.priority} />
+              <span className="text-mut">Owner {name(l.assigned_to)}</span>
+              <span className={l.follow_up && l.follow_up <= today && OPEN_LEAD.includes(l.status) ? "font-semibold text-bronze-deep" : "text-mut"}>Follow up {fmtDate(l.follow_up)}</span>
+            </div>
+          </RecordCard>
+        ))}
+      </RecordBoard>
     </div>
   );
 }

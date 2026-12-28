@@ -11,6 +11,7 @@ import { serverNow, workedMs, type Entry } from "@/lib/time";
 import StatusPill from "@/components/StatusPill";
 import FileUploader from "@/components/FileUploader";
 import MediaStage from "@/components/MediaStage";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 import ScrollTabs from "@/components/ScrollTabs";
 import { addMember, createTask, deleteFile, removeMember, saveProject, setTaskStatus } from "../actions";
 
@@ -135,30 +136,30 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <button className="btn-bronze">Add task</button>
             <label className="label sm:col-span-2 lg:col-span-5">Details (optional)<input name="description" className="input" /></label>
           </form>
-          <div className="table-shell"><table className="tbl min-w-[820px]">
-            <thead><tr><th>Task</th><th>Assigned to</th><th>Due</th><th>Priority</th><th>Status</th></tr></thead>
-            <tbody>{taskList.map((t) => (
-              <tr key={t.id} className={t.status === "Done" ? "opacity-60" : ""}>
-                <td><Link href={`/tasks/${t.id}`} className="font-semibold text-bronze-deep underline">{t.title}</Link></td>
-                <td>{name(t.assignee_id)}</td>
-                <td className={`whitespace-nowrap ${t.due_date && t.due_date < today && t.status !== "Done" ? "font-semibold text-bronze" : ""}`}>{fmtDate(t.due_date)}</td>
-                <td><StatusPill status={t.priority} /></td>
-                <td><form action={setTaskStatus} className="flex gap-2"><input type="hidden" name="id" value={t.id} /><select name="status" defaultValue={t.status} className="input min-h-9 w-auto py-1">{TASK_STATUSES.map((x) => <option key={x}>{x}</option>)}</select><button className="btn min-h-9">Set</button></form></td>
-              </tr>))}
-              {!taskList.length && <tr><td colSpan={5} className="py-6 text-center text-mut">No tasks yet.</td></tr>}</tbody>
-          </table></div>
+          <RecordBoard empty="No tasks yet.">
+            {taskList.map((t) => (
+              <RecordCard key={t.id} title={<Link href={`/tasks/${t.id}`} className="text-bronze-deep underline">{t.title}</Link>} meta={name(t.assignee_id)} aside={<span className={t.due_date && t.due_date < today && t.status !== "Done" ? "font-semibold text-bronze-deep" : ""}>{fmtDate(t.due_date)}</span>}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusPill status={t.priority} />
+                  <StatusPill status={t.status} />
+                  <form action={setTaskStatus} className="flex gap-2"><input type="hidden" name="id" value={t.id} /><select name="status" defaultValue={t.status} className="input min-h-9 w-auto py-1">{TASK_STATUSES.map((x) => <option key={x}>{x}</option>)}</select><button className="btn min-h-9">Set</button></form>
+                </div>
+              </RecordCard>
+            ))}
+          </RecordBoard>
         </div>
       )}
 
       {tab === "reports" && (
         <div className="mt-6">
           <Link href={`/projects/${p.id}/reports/new`} className="btn-bronze">New daily report</Link>
-          <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[760px]">
-            <thead><tr><th>Date</th><th>By</th><th className="num">Crew</th><th className="num">Hours</th><th>Work performed</th></tr></thead>
-            <tbody>{reportList.map((r) => (
-              <tr key={r.id}><td className="whitespace-nowrap"><Link href={`/projects/${p.id}/reports/${r.id}`} className="font-semibold text-bronze-deep underline">{fmtDate(r.report_date)}</Link></td><td>{name(r.author_id)}</td><td className="num">{r.crew_count ?? "—"}</td><td className="num">{r.crew_hours ?? "—"}</td><td className="max-w-md truncate">{r.work_performed}</td></tr>))}
-              {!reportList.length && <tr><td colSpan={5} className="py-6 text-center text-mut">No daily reports yet.</td></tr>}</tbody>
-          </table></div>
+          <RecordBoard empty="No daily reports yet.">
+            {reportList.map((r) => (
+              <RecordCard key={r.id} title={<Link href={`/projects/${p.id}/reports/${r.id}`} className="text-bronze-deep underline">{fmtDate(r.report_date)}</Link>} meta={`${name(r.author_id)} · crew ${r.crew_count ?? "not entered"} · ${r.crew_hours ?? "hours not entered"}`} >
+                {r.work_performed || "No work description"}
+              </RecordCard>
+            ))}
+          </RecordBoard>
         </div>
       )}
 
@@ -174,17 +175,18 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               />
             </div>
           </section>
-          <div className="overflow-x-auto"><table className="tbl min-w-[760px]">
-            <thead><tr><th>File</th><th>Category</th><th>Uploaded</th><th>By</th><th className="num">Size</th><th></th></tr></thead>
-            <tbody>{fileList.map((f) => { const catalog = catalogKindFromPath(f.path); const u = catalog ? null : url(f.path); return (
-              <tr key={f.id}>
-                <td className="break-all">{catalog ? <CatalogFileLink path={f.path} name={f.name} fields={[f.description]} /> : u ? <a href={u} target="_blank" rel="noopener noreferrer" className="font-semibold text-bronze-deep underline">{f.name}</a> : f.name}{f.daily_report_id && <Link href={`/projects/${p.id}/reports/${f.daily_report_id}`} className="ml-2 text-[13px] text-mut underline">daily report</Link>}</td>
-                <td>{f.category}</td><td className="whitespace-nowrap">{fmtDateTime(f.created_at)}</td><td>{name(f.uploaded_by)}</td>
-                <td className="num">{f.size ? `${(f.size / 1048576).toFixed(1)} MB` : "—"}</td>
-                <td>{(office || f.uploaded_by === profile.id) && <form action={deleteFile}><input type="hidden" name="id" value={f.id} /><button className="text-sm text-mut underline hover:text-bronze">Delete</button></form>}</td>
-              </tr>); })}
-              {!fileList.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No files yet. Upload plans, specs, the contract, submittals and photos here.</td></tr>}</tbody>
-          </table></div>
+          <RecordBoard empty="No files yet. Upload plans, specs, the contract, submittals and photos here.">
+            {fileList.map((f) => {
+              const catalog = catalogKindFromPath(f.path);
+              const u = catalog ? null : url(f.path);
+              return (
+                <RecordCard key={f.id} title={catalog ? <CatalogFileLink path={f.path} name={f.name} fields={[f.description]} /> : u ? <a href={u} target="_blank" rel="noopener noreferrer" className="text-bronze-deep underline">{f.name}</a> : f.name} meta={`${f.category} · ${fmtDateTime(f.created_at)} · ${name(f.uploaded_by)}`} aside={f.size ? `${(f.size / 1048576).toFixed(1)} MB` : "Size not entered"}>
+                  {f.daily_report_id ? <Link href={`/projects/${p.id}/reports/${f.daily_report_id}`} className="text-[13px] text-mut underline">daily report</Link> : null}
+                  {(office || f.uploaded_by === profile.id) && <form action={deleteFile} className="mt-2"><input type="hidden" name="id" value={f.id} /><button className="text-sm text-mut underline hover:text-bronze">Delete</button></form>}
+                </RecordCard>
+              );
+            })}
+          </RecordBoard>
         </div>
       )}
 

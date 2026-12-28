@@ -6,6 +6,7 @@ import Flash from "@/components/Flash";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { DailyReport, ProjectFile } from "@/lib/projects";
 import { loadDirectory } from "@/lib/directory";
+import MediaStage from "@/components/MediaStage";
 
 export default async function Report({ params, searchParams }: PageProps<"/projects/[id]/reports/[rid]">) {
   const { id, rid } = await params;
@@ -45,16 +46,19 @@ export default async function Report({ params, searchParams }: PageProps<"/proje
         {row("Equipment", r.equipment)}{row("Materials", r.materials)}{row("Delays / issues", r.delays)}
         {row("Safety", r.safety)}{row("Visitors / inspections", r.visitors)}
       </section>
-      {!!list.length && (
-        <section className="mt-6">
-          <h2 className="h-sec">Photos and attachments</h2>
-          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{list.map((f) => { const u = signed.find((x) => x.path === f.path)?.signedUrl; return (
-            <a key={f.id} href={u ?? "#"} target="_blank" rel="noreferrer" className="card block overflow-hidden p-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {u && /\.(jpe?g|png|gif|webp|heic)$/i.test(f.name) ? <img src={u} alt={f.name} className="aspect-square w-full object-cover" /> : <div className="p-4 text-sm break-all">{f.name}</div>}
-            </a>); })}</div>
-        </section>
-      )}
+      <section className="mt-6">
+        <h2 className="h-sec">Photos and video</h2>
+        <div className="mt-3">
+          <MediaStage
+            items={list.map((f) => ({ id: f.id, name: f.name, url: signed.find((x) => x.path === f.path)?.signedUrl ?? null }))}
+            empty="No photos or videos are attached to this report."
+          />
+        </div>
+        {list.filter((f) => !/\.(avif|gif|jpe?g|png|webp|bmp|heic|mp4|webm|ogg|mov|m4v|mp3|wav|m4a|aac|oga)$/i.test(f.name)).map((f) => {
+          const u = signed.find((x) => x.path === f.path)?.signedUrl;
+          return u ? <a key={f.id} href={u} target="_blank" rel="noreferrer" className="mt-2 block text-sm font-semibold text-bronze-deep underline">{f.name}</a> : <p key={f.id} className="mt-2 text-sm text-mut">{f.name}</p>;
+        })}
+      </section>
     </div>
   );
 }

@@ -77,7 +77,7 @@ export default async function OfficeTimesheets({ searchParams }: PageProps<"/off
           : <p className="self-center text-[13px] text-mut">Payroll can be locked after Sunday.</p>)}
       </div>
 
-      <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[900px]">
+      <div className="table-shell mt-5"><table className="tbl min-w-[900px]">
         <thead><tr><th>Employee</th>{days.map((d) => <th key={d} className="num">{fmtDate(d).replace(/, \d{4}$/, "")}</th>)}<th className="num">Reg</th><th className="num">OT</th><th className="num">DT</th><th>Status</th></tr></thead>
         <tbody>{rows.map(({ p, perDay, split, sheet, open }) => (
           <tr key={p.id}>
