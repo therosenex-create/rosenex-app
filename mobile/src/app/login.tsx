@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Text, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { SITE_URL } from '@/lib/config';
 import { Button, s } from '@/components/ui';
 import { colors } from '@/lib/theme';
 
@@ -19,22 +21,34 @@ export default function Login() {
     if (e) setError(e.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : e.message);
   }
 
+  const resetUrl = SITE_URL
+    ? `${SITE_URL}/login`
+    : Platform.OS === 'web' && typeof window !== 'undefined'
+      ? `${window.location.origin}/login`
+      : '';
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.navy }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 14 }}>
-        <Text style={[s.h1, { color: '#fff' }]}>Rosenex Crew</Text>
-        <Text style={{ color: '#CBD5E1', fontSize: 16, marginBottom: 8 }}>Sign in with your Rosenex account.</Text>
+        <Text style={[s.muted, { color: colors.amberDark, letterSpacing: 1.4, textTransform: 'uppercase' }]}>Rosenex</Text>
+        <Text style={s.h1}>Rosenex Crew</Text>
+        <Text style={[s.muted, { marginBottom: 8 }]}>Sign in with the account the office invited. This app does not create accounts.</Text>
         <TextInput style={s.input} placeholder="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address"
           textContentType="username" value={email} onChangeText={setEmail} />
         <TextInput style={s.input} placeholder="Password" secureTextEntry autoComplete="password"
           textContentType="password" value={password} onChangeText={setPassword} onSubmitEditing={signIn} />
-        {error ? <Text style={[s.error, { color: '#FCA5A5' }]}>{error}</Text> : null}
+        {error ? <Text style={s.error}>{error}</Text> : null}
         <Button title="Sign in" kind="clock" onPress={signIn} busy={busy} disabled={!email || !password} />
-        <View style={{ alignItems: 'center', marginTop: 8 }}>
-          <Text style={{ color: '#CBD5E1' }} onPress={() => Linking.openURL(`${Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : ''}/login`)}>
-            Forgot password or need an invite? Use this site’s sign-in page
+        {resetUrl ? (
+          <Text style={[s.body, { color: colors.amberDark, textAlign: 'center' }]} onPress={() => Linking.openURL(resetUrl)}>
+            Forgot password? Use the Rosenex sign-in page
           </Text>
-        </View>
+        ) : (
+          <Text style={[s.muted, { textAlign: 'center' }]}>Forgot your password? Ask the office. Accounts are by invitation.</Text>
+        )}
+        <Text style={[s.body, { color: colors.amberDark, textAlign: 'center' }]} onPress={() => router.push('/privacy')}>
+          Privacy and location
+        </Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

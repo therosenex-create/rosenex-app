@@ -9,6 +9,7 @@ import { isNetworkError, upsertQueue, type ShiftItem } from '@/lib/offline';
 import { loadQueue, saveQueue } from '@/lib/queueStore';
 import { formatTime, hoursBetween, paidHours, pacificDate, pacificWeekStart } from '@/lib/meal';
 import { useSession } from '@/lib/session';
+import { accuracyText, LOCATION_DISCLOSURE } from '@/lib/locationCopy';
 import { colors } from '@/lib/theme';
 
 const fmtH = (h: number) => `${Math.floor(h)}h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}m`;
@@ -145,6 +146,8 @@ export default function Home() {
             <Text style={s.muted}>On the clock{open.job_name ? ` · ${open.job_name}` : ''}</Text>
             <Text style={[s.h1, { fontSize: 42, letterSpacing: -1 }]}>{fmtH(hoursBetween(new Date(open.clock_in), new Date(now)))}</Text>
             <Text style={s.muted}>Since {formatTime(new Date(open.clock_in))}. Meal 12:00 to 12:30 is confirmed when you clock out.</Text>
+            <Text style={s.muted}>Check-in {accuracyText(open.in_accuracy_m)}.</Text>
+            <Text style={s.muted}>{LOCATION_DISCLOSURE}</Text>
             <Button title="CHECK OUT" kind="clock" onPress={() => router.push('/clock-out')} />
             <Button title="Rest break" kind="ghost" onPress={async () => {
               setRestNote(null);
@@ -176,7 +179,7 @@ export default function Home() {
               <Text onPress={() => setNoteOpen(true)} style={s.muted}>Add note</Text>
             )}
             <Button title="CHECK IN" kind="clock" onPress={doClockIn} busy={busy} />
-            <Text style={s.muted}>Your time is set by the server. Location is captured only when you check in or check out, to confirm jobsite presence. Rosenex does not track your location in the background or while you are off duty.</Text>
+            <Text style={s.muted}>Your time is set by the server. {LOCATION_DISCLOSURE}</Text>
           </>
         )}
       </Card>
@@ -220,6 +223,8 @@ export default function Home() {
           ['/correction', 'Fix a punch', 'Ask for a missing or wrong punch'],
           ['/pay', 'Pay and tax documents', 'Your files only'],
           ['/my-docs', 'My documents', 'Certifications, ID, and forms'],
+          ['/privacy', 'Privacy and location', 'What this app collects, and when'],
+          ['/delete-account', 'Request account deletion', 'Ask the office to close this login'],
         ] as const).map(([href, title, detail]) => (
           <Text key={href} onPress={() => router.push(href)} style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line }}>
             <Text style={s.body}>{title}</Text>{'\n'}<Text style={s.muted}>{detail}</Text>

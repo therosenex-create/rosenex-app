@@ -8,6 +8,7 @@ import { loadQueue, saveQueue } from '@/lib/queueStore';
 import {
   defaultFitsShift, defaultMealWindow, formatTime, hoursBetween, mealRequired, paidHours, premiumReason, type MealStatus,
 } from '@/lib/meal';
+import { LOCATION_DISCLOSURE } from '@/lib/locationCopy';
 import { colors } from '@/lib/theme';
 
 const STEP = 15 * 60_000;
@@ -154,7 +155,7 @@ export default function ClockOut() {
       {error ? <Text style={s.error}>{error}</Text> : null}
       <Button title="Confirm and clock out" kind="clock" onPress={submit} busy={busy} disabled={!canSubmit} />
       <Text style={s.muted}>You can change your meal answer for 72 hours. After that, ask for a correction.</Text>
-      <Text style={s.muted}>Location is captured only at this check-out, to confirm jobsite presence. Rosenex does not track your location in the background or while you are off duty.</Text>
+      <Text style={s.muted}>{LOCATION_DISCLOSURE}</Text>
     </ScrollView>
   );
 }

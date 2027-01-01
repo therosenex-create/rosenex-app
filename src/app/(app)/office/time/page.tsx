@@ -6,6 +6,7 @@ import { fmtDate, fmtTime } from "@/lib/format";
 import { serverNow, dayKey, isoToPacificInput, weekDays, weekStart, workedMs, type Entry } from "@/lib/time";
 import { addPunch, adminEditEntry, decideCorrection, excludePunch, restorePunchHours } from "../actions";
 import { loadDirectory, loadExcludedPunchIds } from "@/lib/directory";
+import { ADMIN_CLOSED_LABEL, administratorClosed } from "@/lib/adminClose";
 import Flash from "@/components/Flash";
 import HoursDownload from "@/components/HoursDownload";
 
@@ -26,9 +27,14 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
     supabase.rpc("clock_jobs"),
     supabase.from("time_corrections").select("id, user_id, kind, reason, status, created_at, requested_break_minutes").eq("status", "Pending").order("created_at"),
   ]);
-  type Punch = Entry & { voided_at?: string | null; void_reason?: string | null; replaces_entry_id?: string | null; source?: string | null; admin_closed_at?: string | null };
+  type Punch = Entry & { voided_at?: string | null; void_reason?: string | null; replaces_entry_id?: string | null; source?: string | null; admin_closed_at?: string | null; admin_closed?: boolean };
   const excluded = await loadExcludedPunchIds(supabase);
-  const all = ((entries ?? []) as Punch[]).map((e) => ({ ...e, excluded_from_hours: excluded.has(e.id) }));
+  const punchIds = ((entries ?? []) as Punch[]).map((e) => e.id);
+  const audit = punchIds.length && profile.role === "admin"
+    ? await supabase.from("audit_log").select("row_id, actor_id, action, changes").eq("table_name", "time_entries").eq("action", "update").in("row_id", punchIds)
+    : { data: [] };
+  const closes = (audit.data ?? []) as { row_id: string | null; actor_id: string | null; action: string; changes: Record<string, unknown> | null }[];
+  const all = ((entries ?? []) as Punch[]).map((e) => ({ ...e, excluded_from_hours: excluded.has(e.id), admin_closed: administratorClosed(e, closes) }));
   // Voided and excluded punches stay on screen for the record but never count toward hours.
   const list = all.filter((e) => !e.voided_at && !e.excluded_from_hours);
   const days = weekDays(ws);
@@ -112,7 +118,7 @@ export default async function CrewTime({ searchParams }: PageProps<"/office/time
           <form action={adminEditEntry} className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_1fr_90px_80px_minmax(180px,auto)]">
             <input type="hidden" name="id" value={e.id} /><input type="hidden" name="w" value={back} />
             <div><b>{name(e.user_id)}</b><div className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.source ? ` · ${e.source}` : ""}{e.note ? ` · ${e.note}` : ""}</div>
-              {e.admin_closed_at ? <div className="text-[13px] font-semibold text-bronze-deep">Closed by an administrator. The original source label stays on the punch.</div> : null}
+              {e.admin_closed ? <div className="text-[13px] font-semibold text-bronze-deep">{ADMIN_CLOSED_LABEL}</div> : null}
               {e.in_lat != null && e.in_lng != null && <a className="text-[13px] text-bronze-deep underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${e.in_lat},${e.in_lng}`}>Clock-in location</a>}</div>
             <label className="label">In<input type="datetime-local" name="clock_in" defaultValue={isoToPacificInput(e.clock_in)} className="input" disabled={!canEdit} /></label>
             <label className="label">Out<input type="datetime-local" name="clock_out" defaultValue={isoToPacificInput(e.clock_out)} className="input" disabled={!canEdit} /></label>

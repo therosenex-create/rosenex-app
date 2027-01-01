@@ -26,6 +26,7 @@ function Root() {
       headerShadowVisible: false,
       contentStyle: { backgroundColor: colors.bg },
     }}>
+      <Stack.Screen name="privacy" options={{ title: 'Privacy and location' }} />
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>
@@ -40,6 +41,7 @@ function Root() {
         <Stack.Screen name="pay" options={{ title: 'Pay and tax documents' }} />
         <Stack.Screen name="my-docs" options={{ title: 'My documents' }} />
         <Stack.Screen name="safety" options={{ title: 'Safety' }} />
+        <Stack.Screen name="delete-account" options={{ title: 'Request account deletion' }} />
       </Stack.Protected>
     </Stack>
   );
