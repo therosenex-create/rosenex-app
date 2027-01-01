@@ -29,6 +29,18 @@ Security is enforced in the database (`supabase/migrations/`): customers only se
 3. **Keys.** From **Project Settings > API Keys**, copy the project URL and the publishable key into `.env.local` (see `.env.example`).
 4. **Run locally:** `npm install` then `npm run dev`, and open http://localhost:3000.
 5. **Become admin.** The **first account created is made admin automatically**. Sign up at `/login` yourself before sharing the link.
+
+### Crew web app (`/mobile`)
+
+`public/mobile` is a static Expo export. It is baked to whichever Supabase URL was present when it was built. The copy currently in the repository points at the production project and must not be treated as a staging artifact.
+
+Before any staging or production release, rebuild it for that environment:
+
+```bash
+npm run build:mobile
+```
+
+That command reads `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the `EXPO_PUBLIC_` equivalents) and writes a fresh export to `public/mobile`. `npm run build:release` rebuilds `/mobile` and then runs `next build`. Do not deploy a branch whose `/mobile` bundle was built for a different Supabase project.
 6. **Add your team.** In **People**, invite each person by email with their role. They sign up at `/login?mode=signup` with that email.
 7. **Deploy.** Import the repo in [Vercel](https://vercel.com/new), add the three environment variables, deploy, then point a domain such as `app.rosenex.co` (or `rosenex.co`) at it.
 

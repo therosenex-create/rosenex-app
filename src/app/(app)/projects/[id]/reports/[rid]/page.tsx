@@ -5,19 +5,23 @@ import { reviewReport } from "@/app/(app)/office/actions";
 import Flash from "@/components/Flash";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { DailyReport, ProjectFile } from "@/lib/projects";
+import { loadDirectory } from "@/lib/directory";
+import MediaStage from "@/components/MediaStage";
 
 export default async function Report({ params, searchParams }: PageProps<"/projects/[id]/reports/[rid]">) {
   const { id, rid } = await params;
   const sp = await searchParams;
   const { supabase, profile } = await requireRole(STAFF);
-  const [{ data: p }, { data }, { data: files }] = await Promise.all([
-    supabase.from("jobs").select("id,name").eq("id", id).maybeSingle(),
+  const [{ data: card }, { data }, { data: files }] = await Promise.all([
+    supabase.rpc("crew_job_card", { pid: id }),
     supabase.from("daily_reports").select("*").eq("id", rid).eq("project_id", id).maybeSingle(),
     supabase.from("project_files").select("*").eq("daily_report_id", rid),
   ]);
+  const p = ((Array.isArray(card) ? card[0] : card) ?? (await supabase.from("jobs").select("id,name").eq("id", id).maybeSingle()).data) as { id: string; name: string } | null;
   if (!p || !data) notFound();
   const r = data as DailyReport;
-  const { data: author } = await supabase.from("profiles").select("full_name,email").eq("id", r.author_id).maybeSingle();
+  const directory = await loadDirectory(supabase);
+  const author = directory.find((p) => p.id === r.author_id) ?? null;
   const list = (files ?? []) as ProjectFile[];
   const signed = list.length ? (await supabase.storage.from("project-files").createSignedUrls(list.map((f) => f.path), 3600)).data ?? [] : [];
   const row = (label: string, v: string | number | null) => v != null && v !== "" && <div><div className="label">{label}</div><p className="whitespace-pre-wrap">{v}</p></div>;
@@ -42,16 +46,19 @@ export default async function Report({ params, searchParams }: PageProps<"/proje
         {row("Equipment", r.equipment)}{row("Materials", r.materials)}{row("Delays / issues", r.delays)}
         {row("Safety", r.safety)}{row("Visitors / inspections", r.visitors)}
       </section>
-      {!!list.length && (
-        <section className="mt-6">
-          <h2 className="h-sec">Photos and attachments</h2>
-          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{list.map((f) => { const u = signed.find((x) => x.path === f.path)?.signedUrl; return (
-            <a key={f.id} href={u ?? "#"} target="_blank" rel="noreferrer" className="card block overflow-hidden p-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {u && /\.(jpe?g|png|gif|webp|heic)$/i.test(f.name) ? <img src={u} alt={f.name} className="aspect-square w-full object-cover" /> : <div className="p-4 text-sm break-all">{f.name}</div>}
-            </a>); })}</div>
-        </section>
-      )}
+      <section className="mt-6">
+        <h2 className="h-sec">Photos and video</h2>
+        <div className="mt-3">
+          <MediaStage
+            items={list.map((f) => ({ id: f.id, name: f.name, url: signed.find((x) => x.path === f.path)?.signedUrl ?? null }))}
+            empty="No photos or videos are attached to this report."
+          />
+        </div>
+        {list.filter((f) => !/\.(avif|gif|jpe?g|png|webp|bmp|heic|mp4|webm|ogg|mov|m4v|mp3|wav|m4a|aac|oga)$/i.test(f.name)).map((f) => {
+          const u = signed.find((x) => x.path === f.path)?.signedUrl;
+          return u ? <a key={f.id} href={u} target="_blank" rel="noreferrer" className="mt-2 block text-sm font-semibold text-bronze-deep underline">{f.name}</a> : <p key={f.id} className="mt-2 text-sm text-mut">{f.name}</p>;
+        })}
+      </section>
     </div>
   );
 }

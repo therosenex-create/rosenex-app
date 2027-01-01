@@ -8,8 +8,9 @@ export default async function Board() {
   const { data: posts } = await supabase.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false });
   return (
     <div className="max-w-3xl">
-      <h1 className="h-page">Company board</h1>
-      <p className="mt-1 text-mut">Safety meetings, yard changes, holiday schedule. New posts notify every staff member.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Company</p>
+      <h1 className="h-page mt-1">Company board</h1>
+      <p className="mt-2 text-mut">Safety meetings, yard changes, holiday schedule. New posts notify every staff member.</p>
       {admin && <form action={postAnnouncement} className="card mt-6 grid gap-3">
         <label className="label">Title<input name="title" required className="input" placeholder="Tailgate safety meeting, Monday 6:45 AM" /></label>
         <label className="label">Details<textarea name="body" rows={4} className="input" /></label>

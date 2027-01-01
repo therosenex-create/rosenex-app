@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { FINANCE, requireRole } from "@/lib/auth";
 import { fmtDate, money } from "@/lib/format";
 import { serverNow, workedMs, type Entry } from "@/lib/time";
 import { COST_CATEGORIES, n, type ChangeOrder, type JobCost, type PayApp, type PayAppLine, type SovItem } from "@/lib/finance";
@@ -8,21 +8,24 @@ import type { Project } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
 import { Kpi, KpiRow } from "@/components/ui";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 import { addChangeOrder, addJobCost, addSovItem, changeOrderAction, createPayApp, deleteJobCost, saveContract, saveSovItem } from "./actions";
 
 export default async function ProjectFinance({ params, searchParams }: PageProps<"/projects/[id]/finance">) {
   const { id } = await params;
   const sp = await searchParams;
-  const { supabase } = await requireRole(OFFICE);
-  const { data } = await supabase.from("jobs").select("*").eq("id", id).maybeSingle();
+  const { supabase } = await requireRole(FINANCE);
+  const { data } = await supabase.from("jobs").select("id,name,job_no,client,location,description,status,active,pm_id,super_id,start_date,end_date,prevailing_wage,bid_id,created_at,updated_at").eq("id", id).maybeSingle();
   if (!data) notFound();
-  const p = data as Project;
+  const contract = await supabase.rpc("job_contract_fields", { pid: id });
+  const moneyRow = Array.isArray(contract.data) ? contract.data[0] : contract.data;
+  const p = { ...(data as Project), contract_value: moneyRow?.contract_value ?? null, budget: moneyRow?.budget ?? null };
   const [{ data: sov }, { data: cos }, { data: apps }, { data: costs }, { data: time }] = await Promise.all([
     supabase.from("sov_items").select("*").eq("project_id", id).order("line_no"),
     supabase.from("change_orders").select("*").eq("project_id", id).order("co_no"),
     supabase.from("pay_apps").select("*").eq("project_id", id).order("app_no"),
     supabase.from("job_costs").select("*").eq("project_id", id).order("cost_date", { ascending: false }),
-    supabase.from("time_entries").select("*").is("voided_at", null).eq("job_id", id),
+    supabase.from("time_entries_effective").select("*").eq("job_id", id),
   ]);
   const sovList = (sov ?? []) as SovItem[];
   const coList = (cos ?? []) as ChangeOrder[];
@@ -80,20 +83,19 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
       <section className="mt-8" id="sov">
         <h2 className="h-sec">Schedule of values</h2>
         {sovList.length > 0 && Math.abs(sovTotal - original) > 0.5 && <p className="mt-1 font-semibold text-bronze">Schedule total {money(sovTotal)} doesn&apos;t match the original contract {money(original)}.</p>}
-        <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
-          <thead><tr><th className="w-14">Line</th><th>Description</th><th className="num">Scheduled value</th><th className="num">Billed</th><th className="num">% </th><th /></tr></thead>
-          <tbody>{sovList.map((x) => { const b = billedByLine(x.id); return (
-            <tr key={x.id}><td colSpan={6} className="p-0">
-              <form action={saveSovItem} className="grid grid-cols-[56px_1fr_160px_130px_60px_auto] items-center gap-2 px-3 py-1.5">
+        <RecordBoard empty="No schedule of values lines yet.">
+          {sovList.map((x) => { const b = billedByLine(x.id); return (
+            <RecordCard key={x.id} title={`Line ${x.line_no}`} meta={`Billed ${money(b)} · ${n(x.scheduled_value) ? ((b / n(x.scheduled_value)) * 100).toFixed(0) : 0}%`} aside={money(n(x.scheduled_value))}>
+              <form action={saveSovItem} className="grid gap-2 sm:grid-cols-[1fr_160px_auto]">
                 <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={x.id} />
-                <span className="num">{x.line_no}</span>
                 <input name="description" defaultValue={x.description} className="input" />
                 <input name="scheduled_value" defaultValue={x.scheduled_value} inputMode="decimal" className="input text-right" />
-                <span className="num">{money(b)}</span><span className="num">{n(x.scheduled_value) ? ((b / n(x.scheduled_value)) * 100).toFixed(0) : 0}%</span>
                 <span className="flex gap-1"><button name="op" value="save" className="btn min-h-9">Save</button>{b === 0 && <button name="op" value="delete" className="btn min-h-9">Delete</button>}</span>
-              </form></td></tr>); })}
-            <tr><td colSpan={2} className="font-semibold">Total</td><td className="num font-bold">{money(sovTotal)}</td><td className="num font-bold">{money(sovList.reduce((t, x) => t + billedByLine(x.id), 0))}</td><td colSpan={2} /></tr>
-          </tbody></table></div>
+              </form>
+            </RecordCard>
+          ); })}
+        </RecordBoard>
+        {sovList.length > 0 && <p className="mt-3 text-[15px] font-semibold">Schedule total {money(sovTotal)} · billed {money(sovList.reduce((t, x) => t + billedByLine(x.id), 0))}</p>}
         <form action={addSovItem} className="mt-3 flex flex-wrap items-end gap-3">
           <input type="hidden" name="project_id" value={p.id} />
           <label className="label min-w-[260px] flex-1">New line description<input name="description" maxLength={300} className="input" placeholder="e.g. Mobilization, AC grind and overlay 2 in., Striping" /></label>
@@ -104,17 +106,17 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
 
       <section className="mt-10" id="cos">
         <h2 className="h-sec">Change orders</h2>
-        <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
-          <thead><tr><th className="w-14">CO</th><th>Title</th><th className="num">Amount</th><th className="num">Days</th><th>Status</th><th /></tr></thead>
-          <tbody>{coList.map((c) => (
-            <tr key={c.id}><td className="num">{c.co_no}</td><td><b>{c.title}</b>{c.description && <span className="block text-[13px] text-mut">{c.description}</span>}</td>
-              <td className="num">{money(n(c.amount))}</td><td className="num">{c.days_added || "—"}</td>
-              <td><StatusPill status={c.status} />{c.approval_id && <Link href={`/approvals/${c.approval_id}`} className="ml-2 text-[13px] text-bronze-deep underline">approval</Link>}</td>
-              <td>{["Draft", "Rejected"].includes(c.status) && (
-                <form action={changeOrderAction} className="flex gap-1"><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={c.id} />
+        <RecordBoard empty="No change orders.">
+          {coList.map((c) => (
+            <RecordCard key={c.id} title={`CO ${c.co_no} · ${c.title}`} meta={c.description || "No description"} aside={money(n(c.amount))}>
+              <p><StatusPill status={c.status} />{c.days_added ? ` · ${c.days_added} days` : ""}{c.approval_id && <Link href={`/approvals/${c.approval_id}`} className="ml-2 text-[13px] text-bronze-deep underline">approval</Link>}</p>
+              {["Draft", "Rejected"].includes(c.status) && (
+                <form action={changeOrderAction} className="mt-2 flex gap-1"><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={c.id} />
                   <button name="op" value="submit" className="btn-bronze min-h-9">{c.status === "Rejected" ? "Resubmit" : "Submit for approval"}</button>
-                  <button name="op" value="delete" className="btn min-h-9">Delete</button></form>)}</td></tr>
-          ))}{!coList.length && <tr><td colSpan={6} className="py-4 text-center text-mut">No change orders.</td></tr>}</tbody></table></div>
+                  <button name="op" value="delete" className="btn min-h-9">Delete</button></form>)}
+            </RecordCard>
+          ))}
+        </RecordBoard>
         <form action={addChangeOrder} className="mt-3 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_100px_2fr_auto]">
           <input type="hidden" name="project_id" value={p.id} />
           <label className="label">Title<input name="title" maxLength={200} className="input" placeholder="e.g. Added ADA ramp at Bldg C" /></label>
@@ -128,13 +130,13 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
 
       <section className="mt-10" id="payapps">
         <h2 className="h-sec">Pay applications</h2>
-        <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
-          <thead><tr><th>No.</th><th>Period to</th><th>Status</th><th className="num">Amount due</th><th className="num">Paid</th><th>Paid on</th></tr></thead>
-          <tbody>{appList.map((a) => (
-            <tr key={a.id}><td><Link href={`/projects/${p.id}/finance/pay-apps/${a.id}`} className="font-semibold text-bronze-deep underline">#{a.app_no}</Link></td><td>{fmtDate(a.period_to)}</td>
-              <td><StatusPill status={a.status} /></td><td className="num">{a.amount_due != null ? money(n(a.amount_due)) : "—"}</td>
-              <td className="num">{a.paid_amount != null ? money(n(a.paid_amount)) : "—"}</td><td>{fmtDate(a.paid_at)}</td></tr>
-          ))}{!appList.length && <tr><td colSpan={6} className="py-4 text-center text-mut">No pay applications yet.</td></tr>}</tbody></table></div>
+        <RecordBoard empty="No pay applications yet.">
+          {appList.map((a) => (
+            <RecordCard key={a.id} title={<Link href={`/projects/${p.id}/finance/pay-apps/${a.id}`} className="text-bronze-deep underline">Pay application #{a.app_no}</Link>} meta={`Period to ${fmtDate(a.period_to)}${a.paid_at ? ` · paid ${fmtDate(a.paid_at)}` : ""}`} aside={a.amount_due != null ? money(n(a.amount_due)) : "Not entered"}>
+              <p><StatusPill status={a.status} />{a.paid_amount != null ? ` · paid ${money(n(a.paid_amount))}` : ""}</p>
+            </RecordCard>
+          ))}
+        </RecordBoard>
         {!hasDraft && (
           <form action={createPayApp} className="mt-3 flex flex-wrap items-end gap-3">
             <input type="hidden" name="project_id" value={p.id} />
@@ -160,12 +162,14 @@ export default async function ProjectFinance({ params, searchParams }: PageProps
           <label className="label">Amount ($)<input name="amount" inputMode="decimal" className="input" /></label>
           <button className="btn-ink">Add cost</button>
         </form>
-        <div className="mt-3 overflow-x-auto"><table className="tbl min-w-[760px]">
-          <thead><tr><th>Date</th><th>Category</th><th>Vendor</th><th>Description</th><th>Invoice</th><th className="num">Amount</th><th /></tr></thead>
-          <tbody>{costList.map((c) => (
-            <tr key={c.id}><td className="whitespace-nowrap">{fmtDate(c.cost_date)}</td><td>{c.category}</td><td>{c.vendor ?? "—"}</td><td>{c.description ?? ""}</td><td>{c.invoice_no ?? ""}</td><td className="num">{money(n(c.amount))}</td>
-              <td><form action={deleteJobCost}><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={c.id} /><button className="text-[13px] text-mut underline">Delete</button></form></td></tr>
-          ))}{!costList.length && <tr><td colSpan={7} className="py-4 text-center text-mut">No costs recorded.</td></tr>}</tbody></table></div>
+        <RecordBoard empty="No costs recorded.">
+          {costList.map((c) => (
+            <RecordCard key={c.id} title={c.vendor || c.category} meta={`${fmtDate(c.cost_date)} · ${c.category}${c.invoice_no ? ` · invoice ${c.invoice_no}` : ""}`} aside={money(n(c.amount))}>
+              <p>{c.description || "No description"}</p>
+              <form action={deleteJobCost} className="mt-2"><input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={c.id} /><button className="text-[13px] text-mut underline">Delete</button></form>
+            </RecordCard>
+          ))}
+        </RecordBoard>
       </section>
     </div>
   );

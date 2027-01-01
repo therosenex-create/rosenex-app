@@ -1,36 +1,57 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { OFFICE, STAFF, requireRole } from "@/lib/auth";
+import { FINANCE, OFFICE, STAFF, requireRole } from "@/lib/auth";
 import { PROJECT_STATUSES, MEMBER_ROLES, TASK_STATUSES } from "@/lib/projects";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const money = (v: string) => { const n = Number(v.replace(/[$,\s]/g, "")); return v && Number.isFinite(n) ? n : null; };
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"];
 
-function projectFields(form: FormData) {
+function projectFields(form: FormData, books: boolean) {
   return {
     name: s(form, "name"), job_no: s(form, "job_no") || null, client: s(form, "client") || null, location: s(form, "location") || null,
     description: s(form, "description") || null, status: PROJECT_STATUSES.includes(s(form, "status")) ? s(form, "status") : "Active",
     pm_id: s(form, "pm_id") || null, super_id: s(form, "super_id") || null,
-    contract_value: money(s(form, "contract_value")), budget: money(s(form, "budget")),
+    ...(books ? { contract_value: money(s(form, "contract_value")), budget: money(s(form, "budget")) } : {}),
     start_date: s(form, "start_date") || null, end_date: s(form, "end_date") || null, prevailing_wage: form.get("prevailing_wage") === "on",
   };
 }
 
 export async function createProject(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
-  const row = projectFields(form);
+  const { supabase, profile } = await requireRole(OFFICE);
+  const row = projectFields(form, FINANCE.includes(profile.role));
   if (!row.name) throw new Error("Project name is required.");
   const { data, error } = await supabase.from("jobs").insert(row).select("id").single();
   if (error) throw new Error(error.message);
   redirect(`/projects/${data.id}`);
 }
 
-export async function saveProject(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+export async function saveProjectGeofence(form: FormData) {
+  const { supabase, profile } = await requireRole(["admin"]);
+  if (profile.role !== "admin") throw new Error("Only the CEO can set an approved jobsite boundary.");
   const id = s(form, "id");
-  const row = projectFields(form);
+  const clear = form.get("clear") === "yes";
+  const lat = s(form, "geofence_lat");
+  const lng = s(form, "geofence_lng");
+  const radius = s(form, "geofence_radius_m");
+  const label = s(form, "geofence_label");
+  const { error } = await supabase.rpc("save_project_geofence", {
+    p_project: id,
+    p_lat: clear || !lat ? null : Number(lat),
+    p_lng: clear || !lng ? null : Number(lng),
+    p_radius_m: clear || !radius ? null : Number(radius),
+    p_label: label || null,
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/office/attendance");
+}
+
+export async function saveProject(form: FormData) {
+  const { supabase, profile } = await requireRole(OFFICE);
+  const id = s(form, "id");
+  const row = projectFields(form, FINANCE.includes(profile.role));
   if (!row.name) throw new Error("Project name is required.");
   const { error } = await supabase.from("jobs").update(row).eq("id", id);
   if (error) throw new Error(error.message);

@@ -6,6 +6,7 @@ export type Bid = {
   due_date: string | null; due_time: string | null; status: string; estimator: string | null;
   eng_estimate: number | null; notes: string | null; markups: Markups; items: Item[]; addenda: Addendum[];
   checklist: Record<string, boolean>; request_id: string | null; updated_at: string;
+  takeoff_notes?: string | null; quote_log?: { id: string; vendor: string; item: string; amount: string; notes: string }[];
 };
 
 export const UNITS = ["LS", "EA", "LF", "SF", "SY", "CY", "TON", "HR", "DAY"];
@@ -54,6 +55,11 @@ export const num = (v: unknown) => {
   const n = parseFloat(String(v ?? "").replace(/[$,]/g, ""));
   return Number.isFinite(n) ? n : 0;
 };
+
+/** True when at least one line has both a quantity and a cost. An empty bid is not a $0.00 total. */
+export function bidAmountsEntered(b: Pick<Bid, "items">) {
+  return (b.items ?? []).some((i) => num(i.qty) !== 0 && num(i.cost) !== 0);
+}
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 /** Step-by-step bid build-up. Markups compound in order; allowances carry at face value. */

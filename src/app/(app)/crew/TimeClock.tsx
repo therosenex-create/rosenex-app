@@ -4,6 +4,7 @@ import Link from "next/link";
 import { clockIn, clockOut, toggleBreak } from "./actions";
 import { projectLabel, workedMs, type Entry } from "@/lib/time";
 import { defaultFitsShift, mealRequired, suggestedMealStatus, type MealStatus } from "@/lib/meal";
+import { LOCATION_DISCLOSURE, type GpsStatus } from "@/lib/geo";
 
 type Job = { id: string; name: string; location: string | null; job_no?: string | null };
 
@@ -12,13 +13,17 @@ const fmt = (ms: number) => {
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
-function getPosition(): Promise<{ lat: string; lng: string }> {
+function getPosition(): Promise<{ lat: string; lng: string; acc: string; status: GpsStatus }> {
   return new Promise((res) => {
-    if (!navigator.geolocation) return res({ lat: "", lng: "" });
+    if (!navigator.geolocation) return res({ lat: "", lng: "", acc: "", status: "unavailable" });
     navigator.geolocation.getCurrentPosition(
-      (p) => res({ lat: String(p.coords.latitude), lng: String(p.coords.longitude) }),
-      () => res({ lat: "", lng: "" }),
-      { timeout: 8000, maximumAge: 60000 },
+      (p) => res({
+        lat: String(p.coords.latitude), lng: String(p.coords.longitude),
+        acc: Number.isFinite(p.coords.accuracy) ? String(p.coords.accuracy) : "",
+        status: "captured",
+      }),
+      (err) => res({ lat: "", lng: "", acc: "", status: err.code === 1 ? "permission_denied" : "failed" }),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
     );
   });
 }
@@ -52,7 +57,12 @@ export default function TimeClock({
     start(async () => {
       const f = new FormData(formRef.current ?? undefined);
       f.set("job_id", jobId);
-      if (shareLoc) { const p = await getPosition(); f.set("lat", p.lat); f.set("lng", p.lng); }
+      if (shareLoc) {
+        const p = await getPosition();
+        f.set("lat", p.lat); f.set("lng", p.lng); f.set("acc", p.acc); f.set("gps_status", p.status);
+      } else {
+        f.set("gps_status", "permission_denied");
+      }
       try { await fn(f); setMealStep(false); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong."); }
     });
   };
@@ -101,7 +111,8 @@ export default function TimeClock({
         <button type="button" onClick={() => setNoteOpen(true)} className={`mt-4 text-sm underline ${shift ? "text-white/80" : "text-bronze-deep"}`}>Add note</button>
       )}
 
-      <label className="mt-4 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={shareLoc} onChange={(e) => setShareLoc(e.target.checked)} className="h-5 w-5" /> Record my location with this punch</label>
+      <p className={`mt-4 text-sm ${shift ? "text-white/80" : "text-mut"}`}>{LOCATION_DISCLOSURE}</p>
+      <label className="mt-3 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={shareLoc} onChange={(e) => setShareLoc(e.target.checked)} className="h-5 w-5" /> Record my location with this punch</label>
       {error && <p className={`mt-3 rounded-md p-2 text-sm font-medium ${shift ? "bg-white/15" : "bg-[#F4EDE3] text-bronze-deep"}`}>{error}</p>}
 
       {mealStep && shift ? (

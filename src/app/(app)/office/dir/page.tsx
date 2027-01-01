@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FINANCE, requireRole } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
-import { daysLeft, expiryLabel, type CompanyDoc } from "@/lib/compliance";
+import { dirDisplayStatus, type CompanyDoc } from "@/lib/compliance";
 import {
   CASE_AGENCIES, CASE_STATUSES, DIR_REG_STATUSES, ECPR_STATUSES, matchesQuery,
   type DirCase, type DirRegistration, type EcprSubmission,
@@ -12,6 +12,7 @@ import OfficeFileAttach from "@/components/OfficeFileAttach";
 import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import { saveDirCase, saveEcpr, saveRegistration } from "./actions";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 const TABS = [
   ["registrations", "DIR registrations"],
@@ -48,8 +49,9 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
 
   return (
     <div>
-      <h1 className="h-page">DIR records</h1>
-      <p className="mt-1 text-mut">Public works registration, certified payroll (eCPR) submissions, and DLSE / labor-enforcement cases. Pay amounts stay in QuickBooks. Company DIR files already in Compliance remain listed here.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Compliance</p>
+      <h1 className="h-page mt-1">DIR records</h1>
+      <p className="mt-2 max-w-2xl text-mut">Public works registration, certified payroll (eCPR) submissions, and DLSE / labor-enforcement cases. Pay amounts stay in QuickBooks. Company DIR files already in Compliance remain listed here.</p>
       <Flash sp={sp} />
       <KpiRow>
         <Kpi label="Registrations" value={String(registrations.length)} />
@@ -86,14 +88,17 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
             <div className="flex items-end"><button className="btn-ink">Save registration</button></div>
           </form>
           <div className="mt-4 space-y-3">{shownRegs.map((r) => {
-            const exp = expiryLabel(daysLeft(r.expires_on));
+            const exp = dirDisplayStatus(r.expires_on, r.confirmed_renewal_on);
+            const shownExpiry = r.confirmed_renewal_on || r.expires_on;
             return (
               <article key={r.id} className="card">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <b className="text-ink">{r.registration_no}</b>
-                  <span className={exp.tone}>{r.status}{r.expires_on ? ` · ${exp.text} · ${fmtDate(r.expires_on)}` : ""}</span>
+                  <span className={exp.tone}>{exp.status === exp.text ? exp.status : `${exp.status} · ${exp.text}`}{shownExpiry ? ` · ${fmtDate(shownExpiry)}` : ""}</span>
                 </div>
                 <p className="mt-1 text-[15px]">{r.legal_name ?? "Rosenex"}{r.notes ? ` · ${r.notes}` : ""}</p>
+                {r.confirmation_source && <p className="mt-1 text-[13px] text-mut">{r.confirmation_source}</p>}
+                {r.status && r.status !== exp.status && <p className="mt-1 text-[13px] text-mut">Stored label {r.status} is not used for display.</p>}
                 <ModuleFileLink path={r.storage_path} name={r.file_name ?? "registration"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
                   missing={<OfficeFileAttach bucket="dir-docs" table="dir_registrations" id={r.id} pathPrefix={`registrations/${r.id}`} />} />
               </article>
@@ -125,14 +130,15 @@ export default async function DirDesk({ searchParams }: PageProps<"/office/dir">
             <label className="label">Source id<input name="source_id" className="input" /></label>
             <div className="flex items-end"><button className="btn-ink">Save submission</button></div>
           </form>
-          <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[860px]">
-            <thead><tr><th>Week ending</th><th>Project</th><th>Status</th><th>Confirmation</th><th>Filing</th><th>File</th></tr></thead>
-            <tbody>{shownEcpr.map((r) => (
-              <tr key={r.id}><td>{fmtDate(r.week_ending)}</td><td>{jobName(r.project_id)}</td><td>{r.status}</td><td>{r.confirmation_ref ?? "—"}</td><td>{r.filing_ref ?? "—"}</td>
-                <td><ModuleFileLink path={r.storage_path} name={r.file_name ?? "eCPR"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
-                  missing={<OfficeFileAttach bucket="dir-docs" table="dir_ecpr_submissions" id={r.id} pathPrefix={`ecpr/${r.id}`} />} /></td></tr>
-            ))}{!shownEcpr.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No eCPR submissions match.</td></tr>}</tbody>
-          </table></div>
+          <RecordBoard empty="No eCPR submissions match.">
+            {shownEcpr.map((r) => (
+              <RecordCard key={r.id} title={jobName(r.project_id)} meta={`Week ending ${fmtDate(r.week_ending)} · ${r.status}`} aside={r.confirmation_ref ?? "No confirmation"}>
+                <p className="text-mut">Filing {r.filing_ref ?? "not entered"}</p>
+                <ModuleFileLink path={r.storage_path} name={r.file_name ?? "eCPR"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
+                  missing={<OfficeFileAttach bucket="dir-docs" table="dir_ecpr_submissions" id={r.id} pathPrefix={`ecpr/${r.id}`} />} />
+              </RecordCard>
+            ))}
+          </RecordBoard>
         </>
       )}
 

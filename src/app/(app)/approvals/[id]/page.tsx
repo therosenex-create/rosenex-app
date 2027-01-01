@@ -6,6 +6,7 @@ import { approverRoles, type Approval } from "@/lib/approvals";
 import StatusPill from "@/components/StatusPill";
 import Flash from "@/components/Flash";
 import { cancelApproval, decideApproval } from "../actions";
+import { loadDirectory } from "@/lib/directory";
 
 export default async function ApprovalDetail({ params, searchParams }: PageProps<"/approvals/[id]">) {
   const { id } = await params;
@@ -14,9 +15,8 @@ export default async function ApprovalDetail({ params, searchParams }: PageProps
   const { data } = await supabase.from("approvals").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const a = data as Approval;
-  const ids = [a.requested_by, a.decided_by].filter(Boolean) as string[];
   const [{ data: people }, { data: project }] = await Promise.all([
-    supabase.from("profiles").select("id,full_name,email").in("id", ids),
+    loadDirectory(supabase).then((data) => ({ data })),
     a.project_id ? supabase.from("jobs").select("id,name").eq("id", a.project_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const name = (uid: string | null) => { const p = people?.find((x) => x.id === uid); return p?.full_name || p?.email || "—"; };

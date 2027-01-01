@@ -1,5 +1,8 @@
 /** Pure helpers for the executive dashboard. Every figure is derived from loaded rows. */
 
+const moneyLabel = (v: number) =>
+  (v < 0 ? "-" : "") + "$" + Math.abs(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export const REVENUE_TYPES = ["Invoice", "Sales Receipt"] as const;
 export const EXPENSE_TYPES = ["Expense", "Check", "Bill Payment", "Payroll Check", "Tax Payment", "Credit Card Payment"] as const;
 export const OPEN_CASES = ["Open", "Notice received", "Response filed", "Hearing"] as const;
@@ -38,7 +41,15 @@ function numAt(root: unknown, path: string[]): number | null {
   return moneyNum(cur);
 }
 
-export type ArAging = { total: number | null; overdueInvoiceCount: number | null };
+export type ArAging = {
+  total: number | null;
+  overdueInvoiceCount: number | null;
+  overdueCustomerCount: number | null;
+  totalOverdue: number | null;
+  summaryCustomerCount: number | null;
+  summaryOverdue: number | null;
+  overdueStatus: "conflicting" | "unverified" | "agreed" | null;
+};
 export type ApAging = { total: number | null; overdueCount: number | null };
 export type ProfitAndLoss = { netIncome: number | null };
 export type BalanceSheet = {
@@ -51,11 +62,33 @@ export type BalanceSheet = {
   accountsPayable: number | null;
 };
 
-/** Live QBO A/R aging snapshot: snapshot.detail.summary.totalOverdue */
+/** Live QBO A/R aging snapshot. Detail and summary sections can disagree. */
 export function parseArAging(snapshot: unknown): ArAging {
+  const totalReceivables = numAt(snapshot, ["detail", "summary", "totalReceivables"])
+    ?? numAt(snapshot, ["summary", "summary", "totalReceivables"]);
+  const totalOverdue = numAt(snapshot, ["detail", "summary", "totalOverdue"]);
+  const overdueInvoiceCount = numAt(snapshot, ["detail", "summary", "overdueInvoiceCount"])
+    ?? numAt(snapshot, ["detail", "summary", "overdueTransactions"]);
+  const overdueCustomerCount = numAt(snapshot, ["detail", "summary", "overdueCustomerCount"]);
+  const summaryCustomerCount = numAt(snapshot, ["summary", "summary", "overdueCustomerCount"]);
+  const summaryOverdue = numAt(snapshot, ["summary", "summary", "totalOverdue"]);
+  const counts = [overdueInvoiceCount, overdueCustomerCount, summaryCustomerCount].filter((n) => n != null);
+  const amounts = [totalOverdue, summaryOverdue].filter((n) => n != null);
+  const countConflict = counts.length > 1 && counts.some((n) => n !== counts[0]);
+  const amountConflict = amounts.length > 1 && amounts.some((n) => n !== amounts[0]);
+  const overdueStatus = countConflict || amountConflict
+    ? "conflicting"
+    : counts.length || amounts.length
+      ? (counts.length > 1 || amounts.length > 1 ? "agreed" : "unverified")
+      : null;
   return {
-    total: numAt(snapshot, ["detail", "summary", "totalOverdue"]),
-    overdueInvoiceCount: numAt(snapshot, ["detail", "summary", "overdueInvoiceCount"]),
+    total: totalReceivables ?? totalOverdue ?? summaryOverdue,
+    overdueInvoiceCount,
+    overdueCustomerCount,
+    totalOverdue: totalOverdue ?? summaryOverdue,
+    summaryCustomerCount,
+    summaryOverdue,
+    overdueStatus,
   };
 }
 
@@ -79,18 +112,71 @@ export function parseBalanceSheet(snapshot: unknown): BalanceSheet {
     totalLiabilities: numAt(snapshot, ["report", "summary", "totalLiabilities"]),
     totalEquity: numAt(snapshot, ["report", "summary", "totalEquity"]),
     cash: numAt(snapshot, ["report", "summary", "assetBreakdown", "cash"]),
-    workingCapital: numAt(snapshot, ["report", "ratios", "workingCapital"]),
+    workingCapital: numAt(snapshot, ["report", "summary", "ratios", "workingCapital"])
+      ?? numAt(snapshot, ["report", "ratios", "workingCapital"]),
     accountsReceivable: numAt(snapshot, ["report", "summary", "assetBreakdown", "accountsReceivable"]),
     accountsPayable: numAt(snapshot, ["report", "summary", "liabilityBreakdown", "accountsPayable"]),
   };
 }
 
+const AR_BUCKETS = ["Current", "1-30", "31-60", "61-90", "91+"] as const;
+
+/** Stored QuickBooks A/R aging buckets. Missing buckets stay null rather than zero. */
+export function arAgingBuckets(snapshot: unknown) {
+  const totals = asRecord(asRecord(asRecord(snapshot)?.summary)?.summary)?.bucketTotals;
+  const row = asRecord(totals);
+  if (!row) return null;
+  return AR_BUCKETS.map((label) => ({ label, value: moneyNum(row[label]) }));
+}
+
+/** Stored A/R total and stored buckets can disagree. This reports that disagreement and does not reconcile it. */
+export function arAgingInconsistency(total: number | null, buckets: { label: string; value: number | null }[] | null) {
+  if (total == null || !buckets || buckets.some((b) => b.value == null)) return null;
+  const bucketSum = buckets.reduce((sum, b) => sum + (b.value ?? 0), 0);
+  const negative = buckets.filter((b) => (b.value ?? 0) < 0);
+  if (Math.abs(bucketSum - total) < 0.005 && !negative.length) return null;
+  return { total, bucketSum, negative };
+}
+
+export function arAgingConflictLabel(
+  gap: { total: number; bucketSum: number; negative: { label: string; value: number | null }[] } | null,
+  detailOverdue: number | null,
+  currentBucket: number | null,
+) {
+  if (!gap && detailOverdue == null) return null;
+  const parts = [];
+  if (gap) {
+    parts.push(`Open receivables are ${moneyLabel(gap.total)}. The stored buckets add to ${moneyLabel(gap.bucketSum)}`);
+    if (gap.negative.length) parts.push(gap.negative.map((b) => `${b.label} is ${moneyLabel(Number(b.value))}`).join(", "));
+  }
+  if (detailOverdue != null && currentBucket != null && Math.abs(detailOverdue - currentBucket) > 0.005) {
+    parts.push(`The snapshot detail treats ${moneyLabel(detailOverdue)} as overdue, while the aging buckets put ${moneyLabel(currentBucket)} in Current`);
+  }
+  if (!parts.length) return null;
+  return `The stored A/R snapshot is internally inconsistent. ${parts.join(". ")}. These stored figures are shown as recorded. No reconciled total is calculated.`;
+}
+
 export function receivablesFromReports(arSnapshot: unknown, balanceSheetSnapshot: unknown) {
   const ar = parseArAging(arSnapshot);
-  if (ar.total != null) return { value: ar.total, source: "ar" as const, overdueInvoiceCount: ar.overdueInvoiceCount };
+  if (ar.total != null) {
+    return {
+      value: ar.total,
+      source: "ar" as const,
+      overdueInvoiceCount: ar.overdueStatus === "agreed" ? (ar.summaryCustomerCount ?? ar.overdueCustomerCount ?? ar.overdueInvoiceCount) : null,
+      overdueStatus: ar.overdueStatus,
+      totalOverdue: ar.overdueStatus === "agreed" ? ar.totalOverdue : null,
+    };
+  }
   const bs = parseBalanceSheet(balanceSheetSnapshot);
-  if (bs.accountsReceivable != null) return { value: bs.accountsReceivable, source: "balance-sheet" as const, overdueInvoiceCount: null };
-  return { value: null, source: null, overdueInvoiceCount: null };
+  if (bs.accountsReceivable != null) return { value: bs.accountsReceivable, source: "balance-sheet" as const, overdueInvoiceCount: null, overdueStatus: null, totalOverdue: null };
+  return { value: null, source: null, overdueInvoiceCount: null, overdueStatus: null, totalOverdue: null };
+}
+
+export function receivablesOverdueHint(status: "conflicting" | "unverified" | "agreed" | null, count: number | null) {
+  if (status === "conflicting") return "overdue count conflicting and unverified";
+  if (status === "unverified") return "overdue count unverified";
+  if (status === "agreed" && count != null) return `${count} overdue`;
+  return null;
 }
 
 export function payablesFromReports(apSnapshot: unknown, balanceSheetSnapshot: unknown) {
@@ -253,4 +339,25 @@ export function pacificLongDate(now = new Date()) {
 export function taskProgress(done: number, total: number) {
   if (!total) return { pct: null as number | null, label: "No tasks yet" };
   return { pct: Math.round((done / total) * 100), label: `${done} of ${total} tasks complete` };
+}
+
+/** Snapshot age in Pacific days. Null when the report has no as-of or period end. */
+export function snapshotAgeDays(stamp: { as_of?: string | null; period_end?: string | null } | null, now = new Date()) {
+  const raw = stamp?.as_of || stamp?.period_end;
+  if (!raw) return null;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(now);
+  return Math.round((Date.parse(today + "T00:00:00Z") - Date.parse(raw.slice(0, 10) + "T00:00:00Z")) / 864e5);
+}
+
+export function snapshotFreshness(stamp: { as_of?: string | null; period_end?: string | null } | null, now = new Date()) {
+  const age = snapshotAgeDays(stamp, now);
+  if (age == null) return { stale: false, label: "No snapshot date" };
+  if (age > 3) return { stale: true, label: `Outdated snapshot · ${age} days old` };
+  return { stale: false, label: age <= 0 ? "Snapshot is current" : `Snapshot · ${age} day${age === 1 ? "" : "s"} old` };
+}
+
+export function recordedMoney(values: Array<number | null | undefined>) {
+  const entered = values.filter((v): v is number => v != null && Number.isFinite(v));
+  if (!entered.length) return { value: null as number | null, label: "Not entered" };
+  return { value: entered.reduce((t, v) => t + v, 0), label: null as string | null };
 }

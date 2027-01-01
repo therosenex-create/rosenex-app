@@ -6,7 +6,9 @@ import ReportForm from "./ReportForm";
 export default async function NewReport({ params }: PageProps<"/projects/[id]/reports/new">) {
   const { id } = await params;
   const { supabase, profile } = await requireRole(STAFF);
-  const { data: p } = await supabase.from("jobs").select("id,name").eq("id", id).maybeSingle();
+  const card = await supabase.rpc("crew_job_card", { pid: id });
+  const fromCard = Array.isArray(card.data) ? card.data[0] : card.data;
+  const p = (fromCard ?? (await supabase.from("jobs").select("id,name").eq("id", id).maybeSingle()).data) as { id: string; name: string } | null;
   if (!p) notFound();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   return (

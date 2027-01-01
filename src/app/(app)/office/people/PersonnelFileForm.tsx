@@ -44,7 +44,7 @@ export default function PersonnelFileForm({ ownerId }: { ownerId: string }) {
   return (
     <form onSubmit={submit} className="card mt-6 grid gap-3 sm:grid-cols-2">
       <h2 className="h-sec sm:col-span-2">File a contract, onboarding packet, or personnel record</h2>
-      <p className="text-[15px] text-mut sm:col-span-2">These files stay with the person, including after employment ends. Project managers cannot open them. Do not type a Social Security number.</p>
+      <p className="text-[15px] text-mut sm:col-span-2">These files stay with the person, including after employment ends. Only the CEO with two-factor can open another person&apos;s copy. Do not type a Social Security number.</p>
       <label className="label">Name *<input name="name" required maxLength={200} className="input" /></label>
       <label className="label">Kind
         <select name="category" className="input" defaultValue="Employment Agreement / Contract">{OFFICE_PERSONNEL_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>

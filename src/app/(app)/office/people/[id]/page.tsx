@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ADMIN, requireRole, ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
+import { requireRole, ROLE_LABEL, type Profile, type Role } from "@/lib/auth";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { disableEmployee, releaseEmployee, saveStaffProfile, setWorkerClass } from "../../actions";
 import type { EmployeeDoc } from "@/lib/employeeDocs";
@@ -10,7 +10,7 @@ const ROLES: Role[] = ["employee", "project_manager", "finance", "executive", "a
 
 export default async function Person({ params }: PageProps<"/office/people/[id]">) {
   const { id } = await params;
-  const { supabase, profile: me } = await requireRole(ADMIN);
+  const { supabase, profile: me } = await requireRole(["admin"]);
   const { data } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const p = data as Profile;

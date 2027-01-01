@@ -8,9 +8,13 @@ const coord = (v: FormDataEntryValue | null) => {
   const n = parseFloat(String(v ?? ""));
   return Number.isFinite(n) ? n : null;
 };
+const gpsStatus = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "");
+  return s === "captured" || s === "permission_denied" || s === "unavailable" || s === "failed" ? s : null;
+};
 
 export async function clockIn(form: FormData) {
-  const { supabase, profile } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
   const jobId = String(form.get("job_id") ?? "") || null;
   let jobName: string | null = null;
   if (jobId) {
@@ -21,15 +25,16 @@ export async function clockIn(form: FormData) {
   }
   const { error } = await supabase.from("time_entries").insert({
     user_id: profile.id, job_id: jobId, job_name: jobName, note: String(form.get("note") ?? "") || null,
-    in_lat: coord(form.get("lat")), in_lng: coord(form.get("lng")), source: "Web",
+    in_lat: coord(form.get("lat")), in_lng: coord(form.get("lng")),
+    in_accuracy_m: coord(form.get("acc")), in_gps_status: gpsStatus(form.get("gps_status")), source: "Web",
   });
   if (error) throw new Error(error.code === "23505" ? "You're already clocked in." : error.message);
   revalidatePath("/crew");
 }
 
 async function openShift() {
-  const ctx = await requireRole(STAFF);
-  const { data } = await ctx.supabase.from("time_entries").select("*").eq("user_id", ctx.profile.id).is("clock_out", null).is("voided_at", null).maybeSingle();
+  const ctx = await requireRole(STAFF, { skipMfa: true });
+  const { data } = await ctx.supabase.from("time_entries_effective").select("*").eq("user_id", ctx.profile.id).is("clock_out", null).maybeSingle();
   return { ...ctx, shift: data };
 }
 
@@ -62,7 +67,13 @@ export async function clockOut(form: FormData) {
   };
   let { error } = await supabase.rpc("clock_out_shift", {
     ...meal, p_out_lat: coord(form.get("lat")), p_out_lng: coord(form.get("lng")),
+    p_out_accuracy_m: coord(form.get("acc")), p_out_gps_status: gpsStatus(form.get("gps_status")),
   });
+  if (error && /p_out_accuracy|p_out_gps_status|schema cache/i.test(error.message)) {
+    ({ error } = await supabase.rpc("clock_out_shift", {
+      ...meal, p_out_lat: coord(form.get("lat")), p_out_lng: coord(form.get("lng")),
+    }));
+  }
   if (error && /p_out_lat|p_out_lng|schema cache/i.test(error.message)) {
     ({ error } = await supabase.rpc("clock_out_shift", meal));
   }
@@ -71,7 +82,7 @@ export async function clockOut(form: FormData) {
 }
 
 export async function requestCorrection(form: FormData) {
-  const { supabase, profile } = await requireRole(STAFF);
+  const { supabase, profile } = await requireRole(STAFF, { skipMfa: true });
   const kind = String(form.get("kind") ?? "");
   const reason = String(form.get("reason") ?? "").trim();
   const day = String(form.get("day") ?? "");

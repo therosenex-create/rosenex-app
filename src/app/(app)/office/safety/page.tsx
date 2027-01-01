@@ -12,7 +12,12 @@ import OfficeFileAttach from "@/components/OfficeFileAttach";
 import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import SafetyArchiveForm from "./SafetyArchiveForm";
-import { saveIncident, saveInspection, saveTraining } from "./actions";
+import { saveIncident, saveInspection, saveTraining, updateIncidentStatus } from "./actions";
+import { loadDirectory } from "@/lib/directory";
+import { SAFETY_RECORDS_RESTRICTED } from "@/lib/crewAccess";
+import ScrollTabs from "@/components/ScrollTabs";
+import MediaStage from "@/components/MediaStage";
+import { CountBars } from "@/components/dashboard/Charts";
 
 const TABS = [
   ["incidents", "Incidents"],
@@ -25,17 +30,20 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
   const sp = await searchParams;
   const tab = TABS.some(([id]) => id === sp.tab) ? String(sp.tab) : "incidents";
   const q = typeof sp.q === "string" ? sp.q.toLowerCase() : "";
-  const { supabase } = await requireRole(OFFICE);
-  const [{ data: incidents }, { data: training }, { data: inspections }, { data: archives }, { data: jobs }, { data: people }, { data: liveForms }, { data: talks }] = await Promise.all([
+  const { supabase, profile } = await requireRole(OFFICE);
+  const safetyRecordsVisible = profile.role !== "executive";
+  const [{ data: incidents }, { data: training }, { data: inspections }, { data: archives }, { data: jobs }, { data: people }, { data: liveForms }, { data: talks }, signatures] = await Promise.all([
     supabase.from("safety_incidents").select("*").order("incident_date", { ascending: false }).limit(300),
     supabase.from("safety_training_records").select("*").order("completed_on", { ascending: false }).limit(300),
     supabase.from("safety_inspections").select("*").order("inspection_date", { ascending: false }).limit(300),
     supabase.from("safety_form_archives").select("*").order("form_date", { ascending: false }).limit(300),
     supabase.from("jobs").select("id,name").order("name"),
-    supabase.from("profiles").select("id,full_name,email,access_state,role").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("safety_forms").select("id, form_type, form_date, description, project_id").order("form_date", { ascending: false }).limit(20),
     supabase.from("toolbox_talks").select("id, topic, talk_date, project_id").order("talk_date", { ascending: false }).limit(20),
+    supabase.from("toolbox_signatures").select("talk_id"),
   ]);
+  const signatureCount = (talkId: string) => (signatures.data ?? []).filter((s) => s.talk_id === talkId).length;
   const incidentRows = (incidents ?? []) as SafetyIncident[];
   const trainingRows = (training ?? []) as SafetyTraining[];
   const inspectionRows = (inspections ?? []) as SafetyInspection[];
@@ -53,29 +61,39 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
 
   return (
     <div>
-      <h1 className="h-page">Safety records</h1>
-      <p className="mt-1 text-mut">Incident, training, and inspection registers, plus historical signed forms. Live toolbox talks and safety forms still require a signature in the app and are listed below.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Office records</p>
+      <h1 className="h-page mt-1">Safety records</h1>
+      <p className="mt-2 max-w-2xl text-mut">Incident, training, and inspection registers, plus historical signed forms. Live toolbox talks and safety forms still require a signature in the app and are listed below.</p>
       <Flash sp={sp} />
+      {safetyRecordsVisible && incidentRows.length ? <div className="mt-5"><div className="flex justify-between text-[13px] text-mut"><span>Closed incidents</span><span>{incidentRows.filter((i) => i.status === "Closed").length} of {incidentRows.length}</span></div><div className="mt-1 h-2 overflow-hidden rounded-full bg-paper-2"><div className="h-full rounded-full bg-ok" style={{ width: `${Math.round((incidentRows.filter((i) => i.status === "Closed").length / incidentRows.length) * 100)}%` }} /></div></div> : null}
       <KpiRow>
-        <Kpi label="Open incidents" value={String(incidentRows.filter((i) => i.status !== "Closed").length)} tone={incidentRows.some((i) => i.status === "Open") ? "bronze" : undefined} />
-        <Kpi label="Training records" value={String(trainingRows.length)} />
-        <Kpi label="Inspections" value={String(inspectionRows.length)} />
-        <Kpi label="Archived signed forms" value={String(archiveRows.length)} />
-        <Kpi label="Live safety forms" value={String(liveForms?.length ?? 0)} />
-        <Kpi label="Recent toolbox talks" value={String(talks?.length ?? 0)} />
+        <Kpi label="Open incidents" value={safetyRecordsVisible ? String(incidentRows.filter((i) => i.status !== "Closed").length) : "Restricted"} />
+        <Kpi label="Training records" value={safetyRecordsVisible ? String(trainingRows.length) : "Restricted"} />
+        <Kpi label="Inspections" value={safetyRecordsVisible ? String(inspectionRows.length) : "Restricted"} />
+        <Kpi label="Archived signed forms" value={safetyRecordsVisible ? String(archiveRows.length) : "Restricted"} />
+        <Kpi label="Live safety forms" value={safetyRecordsVisible ? String(liveForms?.length ?? 0) : "Restricted"} />
+        <Kpi label="Recent toolbox talks" value={safetyRecordsVisible ? String(talks?.length ?? 0) : "Restricted"} />
       </KpiRow>
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
+      {safetyRecordsVisible ? <section className="card mt-6"><h2 className="h-sec">Stored safety records</h2><p className="mt-1 text-[13px] text-mut">Counts come from stored safety registers.</p><div className="mt-3"><CountBars rows={[
+        { key: "incidents", label: "Incidents", count: incidentRows.length },
+        { key: "training", label: "Training", count: trainingRows.length },
+        { key: "inspections", label: "Inspections", count: inspectionRows.length },
+        { key: "archive", label: "Archived signed forms", count: archiveRows.length },
+      ].filter((row) => row.count > 0)} empty="No stored safety records." /></div></section> : null}
+      {safetyRecordsVisible && inspectionRows.length ? <section className="card mt-4"><h2 className="h-sec">Inspections by result</h2><p className="mt-1 text-[13px] text-mut">Counts come from stored inspection results.</p><div className="mt-3"><CountBars rows={[...new Set(inspectionRows.map((row) => row.result || "Result not entered"))].map((result) => ({ key: result, label: result, count: inspectionRows.filter((row) => (row.result || "Result not entered") === result).length }))} empty="No stored inspection results." /></div></section> : null}
+      <ScrollTabs label="Safety sections" hint="Swipe sideways for Historical signed forms and the other safety tabs.">
         {TABS.map(([id, label]) => (
           <Link key={id} href={`/office/safety?tab=${id}`} className={`tab ${tab === id ? "tab-on" : ""}`}>{label}</Link>
         ))}
-      </div>
+      </ScrollTabs>
       <form className="mt-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="tab" value={tab} />
         <label className="label w-72">Search<input name="q" defaultValue={q} className="input" placeholder="Project, person, type, notes" /></label>
         <button className="btn">Search</button>
       </form>
 
-      {tab === "incidents" && (
+      {tab === "incidents" && !safetyRecordsVisible && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
+      {tab === "incidents" && safetyRecordsVisible && (
         <>
           <form action={saveIncident} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <h2 className="h-sec sm:col-span-2 lg:col-span-4">Record an incident</h2>
@@ -97,6 +115,13 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
               </div>
               <p className="mt-1 text-[15px]">{r.description}</p>
               <p className="mt-1 text-[13px] text-mut">{jobName(r.project_id)} · {person(r.employee_id)}{r.corrective_action ? ` · ${r.corrective_action}` : ""}</p>
+              {profile.role === "admin" && (
+                <form action={updateIncidentStatus} className="mt-3 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="id" value={r.id} />
+                  <label className="label">Status<select name="status" defaultValue={r.status} className="input">{INCIDENT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
+                  <button className="btn">Save status</button>
+                </form>
+              )}
               <ModuleFileLink path={r.storage_path} name={r.file_name ?? "incident"} fields={[r.description]} signedUrl={fileUrl(r.storage_path)}
                 missing={<OfficeFileAttach bucket="safety-archive" table="safety_incidents" id={r.id} pathPrefix={`incidents/${r.id}`} />} />
             </article>
@@ -104,7 +129,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
         </>
       )}
 
-      {tab === "training" && (
+      {tab === "training" && !safetyRecordsVisible && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
+      {tab === "training" && safetyRecordsVisible && (
         <>
           <form action={saveTraining} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <h2 className="h-sec sm:col-span-2 lg:col-span-4">Add a training record</h2>
@@ -116,18 +142,31 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
             <label className="label lg:col-span-2">Notes<input name="notes" className="input" /></label>
             <div className="flex items-end"><button className="btn-ink">Save training</button></div>
           </form>
-          <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[760px]">
-            <thead><tr><th>Employee</th><th>Course</th><th>Completed</th><th>Expires</th><th>File</th></tr></thead>
-            <tbody>{shownTraining.map((r) => (
-              <tr key={r.id}><td>{person(r.employee_id)}</td><td>{r.course}{r.provider ? ` · ${r.provider}` : ""}</td><td>{fmtDate(r.completed_on)}</td><td>{fmtDate(r.expires_on)}</td>
-                <td><ModuleFileLink path={r.storage_path} name={r.file_name ?? "training"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
-                  missing={<OfficeFileAttach bucket="safety-archive" table="safety_training_records" id={r.id} pathPrefix={`training/${r.id}`} />} /></td></tr>
-            ))}{!shownTraining.length && <tr><td colSpan={5} className="py-6 text-center text-mut">No training records match.</td></tr>}</tbody>
-          </table></div>
+          <div className="mt-4">
+            <MediaStage
+              items={shownTraining.map((r) => ({ id: r.id, name: r.file_name ?? r.course, url: fileUrl(r.storage_path) ?? null, hint: `${person(r.employee_id)} · ${r.course}` }))}
+              empty="No training video or photo is stored yet."
+            />
+          </div>
+          <div className="mt-4 grid gap-3">
+            {shownTraining.map((r) => (
+              <article key={r.id} className="card">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <b>{r.course}</b>
+                  <span className="text-[13px] text-mut">{person(r.employee_id)} · completed {fmtDate(r.completed_on)} · expires {fmtDate(r.expires_on)}</span>
+                </div>
+                {r.provider ? <p className="mt-1 text-[13px] text-mut">{r.provider}</p> : null}
+                <ModuleFileLink path={r.storage_path} name={r.file_name ?? "training"} fields={[r.notes]} signedUrl={fileUrl(r.storage_path)}
+                  missing={<OfficeFileAttach bucket="safety-archive" table="safety_training_records" id={r.id} pathPrefix={`training/${r.id}`} />} />
+              </article>
+            ))}
+            {!shownTraining.length && <p className="text-mut">No training records match.</p>}
+          </div>
         </>
       )}
 
-      {tab === "inspections" && (
+      {tab === "inspections" && !safetyRecordsVisible && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
+      {tab === "inspections" && safetyRecordsVisible && (
         <>
           <form action={saveInspection} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <h2 className="h-sec sm:col-span-2 lg:col-span-4">Add an inspection</h2>
@@ -153,7 +192,8 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
         </>
       )}
 
-      {tab === "archive" && (
+      {tab === "archive" && !safetyRecordsVisible && <p className="mt-6 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p>}
+      {tab === "archive" && safetyRecordsVisible && (
         <>
           <SafetyArchiveForm jobs={(jobs ?? []).map((j) => ({ id: j.id, name: j.name }))} types={[...ARCHIVE_FORM_TYPES]} />
           <div className="mt-4 space-y-3">{shownArchive.map((r) => (
@@ -172,16 +212,18 @@ export default async function SafetyDesk({ searchParams }: PageProps<"/office/sa
 
       <section className="mt-10">
         <h2 className="h-sec">Live safety forms and toolbox talks</h2>
+        {!safetyRecordsVisible ? <p className="mt-3 text-[15px] text-mut">{SAFETY_RECORDS_RESTRICTED}</p> : <>
         <p className="mt-1 text-[15px] text-mut">These stay on the project safety tab. A live form still needs the author&apos;s signature. Historical signed files belong in the archive tab.</p>
         <ul className="mt-3 divide-y divide-line">
           {(liveForms ?? []).map((f) => (
             <li key={f.id} className="py-2"><b>{f.form_type}</b> <span className="text-mut">{fmtDate(f.form_date)} · {jobName(f.project_id)} · {f.description}</span></li>
           ))}
           {(talks ?? []).map((t) => (
-            <li key={t.id} className="py-2"><b>Toolbox talk</b> <span className="text-mut">{fmtDate(t.talk_date)} · {jobName(t.project_id)} · {t.topic}</span></li>
+            <li key={t.id} className="py-2"><b>Toolbox talk</b> <span className="text-mut">{fmtDate(t.talk_date)} · {jobName(t.project_id)} · {t.topic} · {signatureCount(t.id)} signed</span></li>
           ))}
           {!liveForms?.length && !talks?.length && <li className="py-2 text-mut">No live safety forms or toolbox talks yet.</li>}
         </ul>
+        </>}
       </section>
     </div>
   );

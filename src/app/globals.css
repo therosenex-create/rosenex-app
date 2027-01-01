@@ -21,21 +21,87 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing
 
 /* Authenticated office surfaces. Public landing and sign-in keep the original canvas. */
 .app-canvas {
-  --color-paper: #faf9f6;
-  --color-paper-2: #f3f1ec;
-  --color-panel: #f3f1ec;
-  --color-line: #e5e1d8;
-  background: #faf9f6;
+  --color-paper: #f6f3ec;
+  --color-paper-2: #fffdf9;
+  --color-panel: #f3efe6;
+  --color-line: #e4ddd0;
+  background:
+    radial-gradient(1100px 420px at 0% -8%, rgba(150, 118, 78, 0.12), transparent 58%),
+    radial-gradient(900px 380px at 100% 0%, rgba(33, 66, 53, 0.08), transparent 52%),
+    #f6f3ec;
   color: #1a1917;
 }
 .app-canvas .card {
   min-width: 0;
-  background: #ffffff;
-  border-color: #e5e1d8;
-  box-shadow: 0 1px 2px rgba(26, 25, 23, 0.04), 0 8px 24px rgba(26, 25, 23, 0.03);
+  border-radius: 20px;
+  background: #fffdf9;
+  border-color: #e4ddd0;
+  box-shadow: 0 1px 2px rgba(26, 25, 23, 0.04), 0 14px 32px rgba(26, 25, 23, 0.05);
+}
+.app-canvas .btn,
+.app-canvas .btn-bronze,
+.app-canvas .btn-ink {
+  border-radius: 999px;
+}
+.app-canvas .input {
+  border-radius: 14px;
+  background: #fffdf9;
+  min-width: 0;
+  max-width: 100%;
+}
+.app-canvas form,
+.app-canvas label,
+.app-canvas details,
+.app-canvas .card {
+  min-width: 0;
+  max-width: 100%;
+}
+.app-canvas .table-shell {
+  border-radius: 20px;
+  background: #fffdf9;
+  box-shadow: 0 10px 28px rgba(26, 25, 23, 0.04);
+}
+.app-sidebar {
+  background: #1a1917;
+  color: #f7f5f0;
+  border-color: #2b2926;
+}
+.app-sidebar a,
+.app-sidebar button {
+  color: inherit;
+}
+.app-rise {
+  animation: app-rise 280ms ease both;
+}
+@keyframes app-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 .app-canvas .h-page { font-size: clamp(26px, 3vw, 34px); }
 .app-main { @apply mx-auto w-full min-w-0 max-w-[1440px] px-4 sm:px-6 lg:px-8; }
+.app-canvas { scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+.app-bottom-safe,
+.app-bottom-safe-crew {
+  padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .app-canvas .app-bottom-safe { padding-bottom: 2rem; }
+}
+@media (min-width: 1024px) {
+  .app-canvas .app-bottom-safe-crew { padding-bottom: 2.5rem; }
+}
+.tab-scroll {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #cfc8ba transparent;
+}
+.tab-scroll::-webkit-scrollbar { height: 6px; }
+.tab-scroll::-webkit-scrollbar-thumb { background: #cfc8ba; border-radius: 999px; }
+.file-name { overflow-wrap: anywhere; word-break: break-word; }
 
 @layer components {
   .wrap { @apply mx-auto w-full max-w-[1180px] px-4 sm:px-6; }
@@ -49,7 +115,14 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-ink-2 px-5 text-[15px] font-medium text-white transition hover:bg-ink disabled:opacity-50;
   }
   .input {
-    @apply min-h-11 w-full rounded-md border border-line bg-white px-3 py-2 text-base outline-none transition focus:border-bronze-deep focus:ring-2 focus:ring-bronze/30;
+    @apply min-h-11 w-full min-w-0 max-w-full rounded-md border border-line bg-white px-3 py-2 text-base outline-none transition focus:border-bronze-deep focus:ring-2 focus:ring-bronze/30;
+  }
+  textarea.input {
+    field-sizing: content;
+    overflow: hidden;
+    resize: none;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .label { @apply block text-[12px] font-medium tracking-[0.04em] text-mut; }
   .label > .input { @apply mt-1; }
@@ -59,10 +132,11 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing
   .h-page { @apply font-display text-[clamp(30px,4vw,42px)] font-medium tracking-[-0.035em] text-ink; }
   .h-sec { @apply font-display text-[22px] font-medium tracking-[-0.03em] text-ink; }
   .pill { @apply inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium; }
-  .tbl { @apply w-full border-collapse text-[15px]; }
-  .tbl th { @apply border-b border-line px-3 py-2.5 text-left text-[11px] font-medium uppercase tracking-[0.12em] text-mut; }
-  .tbl td { @apply border-b border-line px-3 py-2.5 align-middle; }
+  .tbl { @apply w-full border-separate border-spacing-0 text-[15px]; }
+  .tbl th { @apply bg-panel px-3 py-3 text-left text-[11px] font-medium uppercase tracking-[0.12em] text-mut first:rounded-tl-[16px] last:rounded-tr-[16px]; }
+  .tbl td { @apply border-b border-line bg-[#fffdf9] px-3 py-3 align-middle; }
   .tbl tbody tr { @apply transition hover:bg-paper-2; }
+  .table-shell { @apply overflow-x-auto rounded-md border border-line bg-white; }
   .num { @apply whitespace-nowrap text-right tabular-nums; }
   .tab {
     @apply inline-flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-3 text-[14px] font-medium text-mut transition hover:text-ink;

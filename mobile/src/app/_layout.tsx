@@ -1,10 +1,16 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans';
 import { SessionProvider, useSession } from '@/lib/session';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 import LockScreen from '@/components/LockScreen';
+
+const textDefaults = Text as typeof Text & { defaultProps?: { style?: object } };
+const inputDefaults = TextInput as typeof TextInput & { defaultProps?: { style?: object } };
+textDefaults.defaultProps = { ...textDefaults.defaultProps, style: { fontFamily: fonts.regular } };
+inputDefaults.defaultProps = { ...inputDefaults.defaultProps, style: { fontFamily: fonts.regular } };
 
 function Root() {
   const { ready, session, locked } = useSession();
@@ -13,7 +19,13 @@ function Root() {
   }
   if (session && locked) return <LockScreen />;
   return (
-    <Stack screenOptions={{ headerTintColor: colors.navy, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack screenOptions={{
+      headerTintColor: colors.navy,
+      headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
+      headerStyle: { backgroundColor: colors.card },
+      headerShadowVisible: false,
+      contentStyle: { backgroundColor: colors.bg },
+    }}>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>
@@ -27,12 +39,21 @@ function Root() {
         <Stack.Screen name="correction" options={{ title: 'Fix a punch' }} />
         <Stack.Screen name="pay" options={{ title: 'Pay and tax documents' }} />
         <Stack.Screen name="my-docs" options={{ title: 'My documents' }} />
+        <Stack.Screen name="safety" options={{ title: 'Safety' }} />
       </Stack.Protected>
     </Stack>
   );
 }
 
 export default function Layout() {
+  const [fontsReady] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+  });
+  if (!fontsReady) {
+    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}><ActivityIndicator color={colors.navy} /></View>;
+  }
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />

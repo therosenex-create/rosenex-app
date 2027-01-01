@@ -23,6 +23,10 @@ type ShellProfile = {
   mfa: "aal2" | "aal1" | "none";
 };
 
+function shortNavLabel(label: string) {
+  return ({ "Executive Overview": "Overview", "Bids & Estimating": "Bids", "Field Operations": "Field", "People & HR": "People" } as Record<string, string>)[label] ?? label;
+}
+
 function splitHref(href: string) {
   const [path, query = ""] = href.split("?");
   return { path, query };
@@ -174,7 +178,7 @@ export default function ShellFrame({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const active = useMemo(() => sections.find((section) => sectionActive(pathname, search, section)) ?? sections[0], [pathname, search, sections]);
   const primary = sections.slice(0, 4);
-  const home = profile.role === "customer" ? "/portal" : profile.role === "employee" ? "/crew" : "/dashboard";
+  const home = profile.role === "customer" ? "/portal" : profile.role === "employee" ? "/mobile" : "/dashboard";
   const pendingCount = pending.reduce((t, p) => t + p.count, 0);
   const badge = unread + pendingCount;
 
@@ -202,7 +206,7 @@ export default function ShellFrame({
     } catch { /* ignore */ }
   };
 
-  const nav = (compact: boolean, onNavigate?: () => void) => (
+  const nav = (compact: boolean, onNavigate?: () => void, dark = true) => (
     <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-3" aria-label="Primary">
       {sections.map((section) => {
         const on = active?.id === section.id;
@@ -214,13 +218,13 @@ export default function ShellFrame({
                 href={section.href}
                 title={section.label}
                 onClick={onNavigate}
-                className={`flex min-h-10 flex-1 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium transition ${on ? "bg-ink-2 text-white" : "text-ink hover:bg-paper-2"} ${compact ? "justify-center px-0" : ""}`}
+                className={`flex min-h-10 flex-1 items-center gap-2.5 rounded-full px-2.5 text-[13.5px] font-medium transition ${on ? "bg-bronze text-white" : dark ? "text-[#F7F5F0] hover:bg-white/10" : "text-ink hover:bg-paper-2"} ${compact ? "justify-center px-0" : ""}`}
               >
                 <Icon name={section.icon} />
                 {!compact && <span className="truncate">{section.label}</span>}
               </Link>
               {!compact && section.links.length > 0 && (
-                <button type="button" className="ml-0.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-mut hover:bg-paper-2" aria-label={`${expanded ? "Collapse" : "Expand"} ${section.label}`} onClick={() => setOpenGroups((g) => ({ ...g, [section.id]: !expanded }))}>
+                <button type="button" className={`ml-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full ${dark ? "text-[#C9C2B4] hover:bg-white/10" : "text-mut hover:bg-paper-2"}`} aria-label={`${expanded ? "Collapse" : "Expand"} ${section.label}`} onClick={() => setOpenGroups((g) => ({ ...g, [section.id]: !expanded }))}>
                   <span className={`text-[11px] transition ${expanded ? "rotate-90" : ""}`}>▸</span>
                 </button>
               )}
@@ -228,7 +232,7 @@ export default function ShellFrame({
             {!compact && expanded && section.links.map((link) => {
               const linkOn = pathMatches(pathname, search, link.href, link.match);
               return (
-                <Link key={link.href + link.label} href={link.href} onClick={onNavigate} aria-current={linkOn ? "page" : undefined} className={`ml-8 flex min-h-9 items-center rounded-md px-2 text-[13px] ${linkOn ? "font-medium text-ink" : "text-mut hover:text-ink"}`}>
+                <Link key={link.href + link.label} href={link.href} onClick={onNavigate} aria-current={linkOn ? "page" : undefined} className={`ml-8 flex min-h-9 items-center rounded-full px-2 text-[13px] ${linkOn ? (dark ? "font-medium text-white" : "font-medium text-ink") : dark ? "text-[#C9C2B4] hover:text-white" : "text-mut hover:text-ink"}`}>
                   {link.label}
                 </Link>
               );
@@ -242,7 +246,7 @@ export default function ShellFrame({
   if (!office) {
     return (
       <div className="app-canvas flex min-h-full flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-line bg-[#fffdf9]/90 backdrop-blur">
           <div className="wrap flex items-center justify-between gap-3 py-3">
             <Link href={home} className="flex min-h-11 items-baseline gap-3">
               <span className="font-display text-[22px] font-medium tracking-[0.18em]">ROSENEX</span>
@@ -302,21 +306,21 @@ export default function ShellFrame({
             </div>
           </div>
         )}
-        <main className="wrap flex-1 py-8 pb-28 lg:pb-10">{children}</main>
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Mobile">
+        <main className="wrap app-bottom-safe-crew flex-1 pt-8">{children}</main>
+        <nav className="fixed inset-x-3 bottom-3 z-30 rounded-[22px] border border-line bg-[#fffdf9]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_12px_32px_rgba(26,25,23,0.12)] backdrop-blur lg:hidden" aria-label="Mobile">
           <div className="flex">
             {primary.map((section) => {
               const on = active?.id === section.id;
               return (
-                <Link key={section.id} href={section.href} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${on ? "text-bronze-deep" : "text-mut"}`}>
+                <Link key={section.id} href={section.href} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none ${on ? "text-bronze-deep" : "text-mut"}`}>
                   <Icon name={section.icon} />
-                  {section.label}
+                  <span className="max-w-full truncate whitespace-nowrap">{shortNavLabel(section.label)}</span>
                 </Link>
               );
             })}
-            <button type="button" className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mut" onClick={() => setMenuOpen(true)}>
+            <button type="button" className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none text-mut" onClick={() => setMenuOpen(true)}>
               <Icon name="more" />
-              Menu
+              <span className="whitespace-nowrap">Menu</span>
             </button>
           </div>
         </nav>
@@ -328,13 +332,13 @@ export default function ShellFrame({
 
   return (
     <div className="app-canvas flex min-h-full flex-1">
-      <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-white transition-[width] duration-200 md:flex md:w-[72px] ${sidebarW}`}>
-        <div className={`flex h-14 items-center border-b border-line ${collapsed ? "justify-center px-2 lg:px-2" : "justify-between px-3"}`}>
-          <Link href={home} className="min-w-0">
+      <aside className={`app-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-r transition-[width] duration-200 md:flex md:w-[72px] ${sidebarW}`}>
+        <div className={`flex h-14 items-center border-b border-white/10 ${collapsed ? "justify-center px-2 lg:px-2" : "justify-between px-3"}`}>
+          <Link href={home} className="min-w-0 text-[#F7F5F0]">
             <span className={`font-display font-medium tracking-[0.16em] ${collapsed ? "hidden lg:hidden" : "hidden lg:inline"} text-[15px]`}>ROSENEX</span>
             <span className={`font-display text-[13px] font-medium tracking-[0.12em] ${collapsed ? "lg:inline" : "lg:hidden"} md:inline`}>RX</span>
           </Link>
-          <button type="button" onClick={toggleCollapsed} className="hidden h-8 w-8 items-center justify-center rounded-md text-mut hover:bg-paper-2 lg:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+          <button type="button" onClick={toggleCollapsed} className="hidden h-8 w-8 items-center justify-center rounded-full text-[#C9C2B4] hover:bg-white/10 lg:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
             <span className={collapsed ? "rotate-180" : ""}><Icon name="collapse" /></span>
           </button>
         </div>
@@ -343,13 +347,13 @@ export default function ShellFrame({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
-        <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-line bg-[#fffdf9]/90 backdrop-blur">
           <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
             <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-paper-2 md:hidden" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
               <Icon name="more" />
             </button>
             <Link href={home} className="font-display text-[15px] font-medium tracking-[0.16em] md:hidden">ROSENEX</Link>
-            <button type="button" onClick={() => setPalette(true)} className="ml-auto hidden min-h-10 min-w-[220px] items-center gap-2 rounded-md border border-line bg-paper px-3 text-[13px] text-mut hover:border-bronze/40 md:flex lg:min-w-[280px]">
+            <button type="button" onClick={() => setPalette(true)} className="ml-auto hidden min-h-10 min-w-[220px] items-center gap-2 rounded-full border border-line bg-white px-3 text-[13px] text-mut hover:border-bronze/40 md:flex lg:min-w-[280px]">
               <Icon name="search" />
               <span className="flex-1 text-left">Search workspace</span>
               <kbd className="rounded border border-line bg-white px-1.5 py-0.5 text-[11px]">⌘K</kbd>
@@ -418,7 +422,7 @@ export default function ShellFrame({
           </div>
         </header>
 
-        <main className="app-main min-w-0 flex-1 overflow-x-hidden py-6 pb-28 md:pb-8">{children}</main>
+        <main className="app-main app-bottom-safe min-w-0 flex-1 overflow-x-hidden pt-6">{children}</main>
       </div>
 
       {menuOpen && (
@@ -428,25 +432,25 @@ export default function ShellFrame({
               <span className="font-display text-[15px] tracking-[0.16em]">ROSENEX</span>
               <button type="button" className="btn min-h-10 px-3" onClick={() => setMenuOpen(false)}>Close</button>
             </div>
-            {nav(false, () => setMenuOpen(false))}
+            {nav(false, () => setMenuOpen(false), false)}
           </div>
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Mobile">
+      <nav className="fixed inset-x-3 bottom-3 z-30 rounded-[22px] border border-line bg-[#fffdf9]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_12px_32px_rgba(26,25,23,0.12)] backdrop-blur md:hidden" aria-label="Mobile">
         <div className="flex">
           {primary.map((section) => {
             const on = active?.id === section.id;
             return (
-              <Link key={section.id} href={section.href} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${on ? "text-bronze-deep" : "text-mut"}`}>
+              <Link key={section.id} href={section.href} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none ${on ? "text-bronze-deep" : "text-mut"}`}>
                 <Icon name={section.icon} />
-                {section.label}
+                <span className="max-w-full truncate whitespace-nowrap">{shortNavLabel(section.label)}</span>
               </Link>
             );
           })}
-          <button type="button" className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mut" onClick={() => setMenuOpen(true)}>
+          <button type="button" className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none text-mut" onClick={() => setMenuOpen(true)}>
             <Icon name="more" />
-            Menu
+            <span className="whitespace-nowrap">Menu</span>
           </button>
         </div>
       </nav>

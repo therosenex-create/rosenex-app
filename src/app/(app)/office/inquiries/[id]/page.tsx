@@ -5,6 +5,7 @@ import { fmtDate, fmtDateTime, money } from "@/lib/format";
 import { LEAD_STATUSES, PRIORITIES, type Lead } from "@/lib/leads";
 import StatusPill from "@/components/StatusPill";
 import { addInquiryNote, deleteInquiry, inquiryToBid, updateInquiry } from "../../actions";
+import { loadDirectory } from "@/lib/directory";
 
 type Activity = { id: string; author_id: string | null; kind: string; body: string; created_at: string };
 const KIND_LABEL: Record<string, string> = { note: "Note", call: "Call", email: "Email", meeting: "Meeting", status: "Status", assign: "Owner", system: "System" };
@@ -17,7 +18,7 @@ export default async function Inquiry({ params }: PageProps<"/office/inquiries/[
   const l = data as Lead;
   const [{ data: acts }, { data: staff }] = await Promise.all([
     supabase.from("lead_activity").select("*").eq("lead_id", id).order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
   ]);
   const assignable = (staff ?? []).filter(isAssignableStaff);
   const name = (uid: string | null) => { const p = staff?.find((x) => x.id === uid); return p ? p.full_name || p.email : uid ? "Former staff" : "Website"; };

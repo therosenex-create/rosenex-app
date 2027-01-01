@@ -2,7 +2,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { FINANCE, OFFICE, getSession, homeFor, isAssignableStaff } from "@/lib/auth";
+import { canReviewCrewTime } from "@/lib/crewAccess";
 import type { SearchHit } from "@/components/ShellFrame";
+import { loadDirectory } from "@/lib/directory";
 
 async function requestPath() {
   const h = await headers();
@@ -52,8 +54,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     profile.role === "finance"
       ? Promise.resolve({ data: [] as { id: string; organization: string | null; first_name: string; last_name: string; status: string }[] })
       : supabase.from("leads").select("id,organization,first_name,last_name,status").order("created_at", { ascending: false }).limit(200),
-    supabase.from("profiles").select("id,full_name,email,role,active,access_state,employment_status").neq("role", "customer").order("full_name").limit(200),
-    supabase.from("time_corrections").select("id", { count: "exact", head: true }).eq("status", "Pending"),
+    loadDirectory(supabase).then((data) => ({ data: data.slice(0, 200) })),
+    canReviewCrewTime(profile.role)
+      ? supabase.from("time_corrections").select("id", { count: "exact", head: true }).eq("status", "Pending")
+      : Promise.resolve({ count: null }),
     finance
       ? supabase.from("payroll_import_batches").select("id", { count: "exact", head: true }).eq("status", "Review")
       : Promise.resolve({ count: 0 }),
@@ -92,7 +96,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...modules,
     ...(jobs.data ?? []).map((j) => ({ id: `job-${j.id}`, label: j.name, hint: [j.job_no, j.client, j.status].filter(Boolean).join(" · ") || "Project", href: `/projects/${j.id}`, group: "Project" })),
     ...(leads.data ?? []).map((l) => ({ id: `lead-${l.id}`, label: l.organization || `${l.first_name} ${l.last_name}`, hint: l.status, href: `/office/inquiries/${l.id}`, group: "Bid" })),
-    ...(people.data ?? []).filter(isAssignableStaff).map((p) => ({
+    ...((people.data ?? []) as { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null }[]).filter(isAssignableStaff).map((p) => ({
       id: `person-${p.id}`,
       label: p.full_name || p.email || "Person",
       hint: p.role,
@@ -102,9 +106,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ];
 
   const pending = [
-    { label: "Time corrections", href: "/office/time", count: corrections.count ?? 0 },
-    { label: "Payroll batches in review", href: "/office/payroll", count: batches.count ?? 0 },
-    { label: "Open DIR cases", href: "/office/dir", count: cases.count ?? 0 },
+    ...(canReviewCrewTime(profile.role) ? [{ label: "Time corrections", href: "/office/time", count: corrections.count ?? 0 }] : []),
+    ...(finance ? [{ label: "Payroll batches in review", href: "/office/payroll", count: batches.count ?? 0 }] : []),
+    ...(finance ? [{ label: "Open DIR cases", href: "/office/dir", count: cases.count ?? 0 }] : []),
   ];
 
   return (

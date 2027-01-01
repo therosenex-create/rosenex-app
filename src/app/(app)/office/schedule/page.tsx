@@ -2,13 +2,24 @@ import { OFFICE, requireRole, isAssignableStaff } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import Flash from "@/components/Flash";
 import { publishShift } from "../actions";
+import { loadDirectory } from "@/lib/directory";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 export default async function SchedulePage({ searchParams }: PageProps<"/office/schedule">) {
   const sp = await searchParams;
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase, profile } = await requireRole(OFFICE);
+  if (profile.role === "finance") {
+    return (
+      <div>
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Field</p>
+        <h1 className="h-page mt-1">Crew schedule</h1>
+        <p className="mt-3 text-[15px] text-mut">The schedule is restricted.</p>
+      </div>
+    );
+  }
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   const [{ data: people }, { data: jobs }, { data: rows, error }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, active, access_state, employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
     supabase.from("jobs").select("id, name").eq("active", true).order("name"),
     supabase.from("schedules").select("id, user_id, project_id, work_date, start_time, end_time, published_at, notes").gte("work_date", today).order("work_date").limit(40),
   ]);
@@ -17,8 +28,9 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
   const job = (id: string | null) => jobs?.find((j) => j.id === id)?.name ?? "No job";
   return (
     <div>
-      <h1 className="h-page">Crew schedule</h1>
-      <p className="mt-1 text-mut">Publish a shift and the employee sees the reporting time, place, and supervisor on their phone. Only the job&apos;s project manager, superintendent, or an administrator can save it.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Field</p>
+      <h1 className="h-page mt-1">Crew schedule</h1>
+      <p className="mt-2 max-w-2xl text-mut">Publish a shift and the employee sees the reporting time, place, and supervisor on their phone. Only the job&apos;s project manager, superintendent, or an administrator can save it.</p>
       <Flash sp={sp} />
       <form action={publishShift} className="card mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="label">Employee<select name="user_id" required className="input" defaultValue=""><option value="" disabled>Choose</option>{assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
@@ -32,15 +44,11 @@ export default async function SchedulePage({ searchParams }: PageProps<"/office/
         <div><button className="btn-ink">Save shift</button></div>
       </form>
       {error && <p className="mt-4 font-semibold text-bronze">{error.message}</p>}
-      <ul className="mt-6 divide-y divide-line">
+      <RecordBoard empty="No upcoming shifts.">
         {(rows ?? []).map((r) => (
-          <li key={r.id} className="flex flex-wrap justify-between gap-2 py-2">
-            <span><b>{fmtDate(r.work_date)}</b> · {name(r.user_id)} · {job(r.project_id)}<span className="block text-[13px] text-mut">{String(r.start_time).slice(0, 5)} to {String(r.end_time).slice(0, 5)}{r.notes ? ` · ${r.notes}` : ""}</span></span>
-            <span className="text-[13px] text-mut">{r.published_at ? "Published" : "Hidden"}</span>
-          </li>
+          <RecordCard key={r.id} title={`${fmtDate(r.work_date)} · ${name(r.user_id)}`} meta={`${job(r.project_id)} · ${String(r.start_time).slice(0, 5)} to ${String(r.end_time).slice(0, 5)}${r.notes ? ` · ${r.notes}` : ""}`} aside={r.published_at ? "Published" : "Hidden"} />
         ))}
-        {!rows?.length && !error && <li className="py-3 text-mut">No upcoming shifts.</li>}
-      </ul>
+      </RecordBoard>
     </div>
   );
 }

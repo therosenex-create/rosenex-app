@@ -9,6 +9,7 @@ import { back } from "@/lib/flash";
 const office = () => requireRole(OFFICE);
 const admin = () => requireRole(ADMIN);
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const coordOrNull = (v: string) => { const n = Number(v); return v && Number.isFinite(n) ? n : null; };
 
 // ---------- Bids ----------
 export async function createBid(form: FormData) {
@@ -40,18 +41,20 @@ export async function deleteBid(id: string) {
 
 /** Awarded / in-progress bids become projects crews can clock into. */
 export async function syncJobForBid(id: string) {
-  const { supabase, profile } = await office();
+  const { supabase } = await office();
   const { data: b } = await supabase.from("bids").select("*").eq("id", id).single();
   if (!b) return;
   const won = ["Awarded", "In progress"].includes(b.status);
   const status = b.status === "Complete" ? "Complete" : won ? "Active" : null;
-  const { data: job } = await supabase.from("jobs").select("id").eq("bid_id", id).maybeSingle();
+  const { data: jobs } = await supabase.from("jobs").select("id").eq("bid_id", id).limit(2);
+  const job = jobs?.[0];
   if (job) {
     await supabase.from("jobs").update({ name: b.name, location: b.location, ...(status ? { status } : { status: "On hold" }) }).eq("id", job.id);
   } else if (won) {
+    const entered = (b as Bid).items?.some((item) => Number(item.qty) && Number(item.cost));
     await supabase.from("jobs").insert({
       name: b.name, location: b.location, bid_id: id, client: b.agency, job_no: b.bid_no, status: "Active",
-      contract_value: Math.round(calc(b as Bid).total * 100) / 100, pm_id: profile.role === "project_manager" ? profile.id : null,
+      contract_value: entered ? Math.round(calc(b as Bid).total * 100) / 100 : null,
     });
   }
   revalidatePath("/office/projects");
@@ -88,7 +91,7 @@ export async function requestToBid(form: FormData) {
 // ---------- Time ----------
 export async function adminEditEntry(form: FormData) {
   // Punches are never edited in place: admin_correct_punch() voids the original and adds a replacement.
-  const { supabase } = await admin();
+  const { supabase } = await requireRole(["admin"]);
   const w = s(form, "w");
   const reason = s(form, "reason");
   if (reason.length < 3) back(`/office/time?w=${w}`, "error", "Say why the punch is being corrected.");
@@ -103,8 +106,27 @@ export async function adminEditEntry(form: FormData) {
   back(`/office/time?w=${w}`, "ok", "Punch corrected. The original is kept and marked void, and a replacement punch was added.");
 }
 
+export async function excludePunch(form: FormData) {
+  const { supabase } = await requireRole(["admin"]);
+  const w = s(form, "w");
+  const { error } = await supabase.rpc("exclude_time_entry", { p_entry: s(form, "id"), p_reason: s(form, "reason") });
+  if (error) back(`/office/time?w=${w}`, "error", error.message);
+  revalidatePath("/office/time");
+  revalidatePath("/office/attendance");
+  back(`/office/time?w=${w}`, "ok", "Punch excluded from hours. The original record is preserved.");
+}
+
+export async function restorePunchHours(form: FormData) {
+  const { supabase } = await requireRole(["admin"]);
+  const w = s(form, "w");
+  const { error } = await supabase.rpc("restore_time_entry_hours", { p_entry: s(form, "id"), p_reason: s(form, "reason") });
+  if (error) back(`/office/time?w=${w}`, "error", error.message);
+  revalidatePath("/office/time");
+  back(`/office/time?w=${w}`, "ok", "Punch restored to hours. The exclusion remains in the audit trail.");
+}
+
 export async function addPunch(form: FormData) {
-  const { supabase } = await admin();
+  const { supabase } = await requireRole(["admin"]);
   const w = s(form, "w");
   const clockIn = pacificToIso(s(form, "clock_in")), clockOut = pacificToIso(s(form, "clock_out"));
   if (!s(form, "user_id") || !clockIn || !clockOut) back(`/office/time?w=${w}`, "error", "Pick the employee and enter both clock-in and clock-out.");
@@ -114,6 +136,10 @@ export async function addPunch(form: FormData) {
   const { error } = await supabase.from("time_entries").insert({
     user_id: s(form, "user_id"), job_id: jobId, job_name: job?.name ?? null, clock_in: clockIn, clock_out: clockOut,
     break_minutes: Number(s(form, "break_minutes")) || 0, note: s(form, "note") || "Added by office",
+    source: "Admin",
+    in_lat: coordOrNull(s(form, "in_lat")), in_lng: coordOrNull(s(form, "in_lng")),
+    out_lat: coordOrNull(s(form, "out_lat")), out_lng: coordOrNull(s(form, "out_lng")),
+    in_gps_status: s(form, "in_lat") ? "captured" : null, out_gps_status: s(form, "out_lat") ? "captured" : null,
   });
   if (error) back(`/office/time?w=${w}`, "error", error.message);
   revalidatePath("/office/time");

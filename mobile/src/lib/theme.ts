@@ -1,13 +1,19 @@
+export const fonts = {
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+};
+
 export const colors = {
-  navy: '#001233',
-  navySoft: '#1F3A5F',
-  amber: '#F59E0B',
-  amberDark: '#B45309',
-  bg: '#F5F7FA',
-  card: '#FFFFFF',
-  text: '#0F172A',
-  muted: '#64748B',
-  line: '#E2E8F0',
-  green: '#15803D',
-  red: '#B91C1C',
+  navy: '#1A1917',
+  navySoft: '#2B2926',
+  amber: '#96764E',
+  amberDark: '#7F623E',
+  bg: '#F6F3EC',
+  card: '#FFFDF9',
+  text: '#1A1917',
+  muted: '#6B675F',
+  line: '#E5E1D8',
+  green: '#214235',
+  red: '#7F623E',
 };

@@ -27,8 +27,9 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
   if (tab === "employees" && !aal2) {
     return (
       <div>
-        <h1 className="h-page">Payments</h1>
-        <p className="mt-1 text-mut">Employee payments are compensation records. QuickBooks Online Payroll remains the system of record. This page does not calculate pay.</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p>
+        <h1 className="h-page mt-1">Payments</h1>
+        <p className="mt-2 max-w-2xl text-mut">Employee payments are compensation records. QuickBooks Online Payroll remains the system of record. This page does not calculate pay.</p>
         <Flash sp={sp} />
         <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
           {TABS.map(([id, label]) => (
@@ -67,13 +68,14 @@ export default async function Payments({ searchParams }: PageProps<"/office/paym
 
   return (
     <div>
-      <h1 className="h-page">Payments</h1>
-      <p className="mt-1 text-mut">Vendor payments, employee payments, receipts, and the searchable history. Links to vendors, employees, and projects stay on each row. QuickBooks Online Payroll remains the payroll record.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p>
+      <h1 className="h-page mt-1">Payments</h1>
+      <p className="mt-2 max-w-2xl text-mut">Vendor payments, employee payments, receipts, and the searchable history. Links to vendors, employees, and projects stay on each row. QuickBooks Online Payroll remains the payroll record.</p>
       <Flash sp={sp} />
       <KpiRow>
         <Kpi label="Payments" value={String(payments.length)} />
-        <Kpi label="Money out" value={money(out, 0)} />
-        <Kpi label="Receipts in" value={money(inn, 0)} />
+        <Kpi label="Money out" value={payments.length ? money(out, 0) : "Not entered"} />
+        <Kpi label="Receipts in" value={payments.length ? money(inn, 0) : "Not entered"} />
         <Kpi label="Vendor payments" value={String(payments.filter((p) => p.payment_kind === "Vendor payment").length)} />
         <Kpi label="Employee payments" value={aal2 ? String(payments.filter((p) => p.payment_kind === "Employee payment").length) : "2FA"} />
       </KpiRow>

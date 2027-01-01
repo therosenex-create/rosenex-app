@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { safeGmailLink, type Callback, type Comm, type CommsLoad, type CommsPayload } from "@/lib/comms";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 const TYPE_LABEL: Record<string, string> = { missed_call: "Missed call", voicemail: "Voicemail", text: "Text", other: "Other" };
 const typeLabel = (t: string) => TYPE_LABEL[t] ?? (t || "Unknown");
@@ -37,19 +38,16 @@ function Src({ c }: { c: Comm }) {
 function CommTable({ rows, empty }: { rows: Comm[]; empty: string }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="overflow-x-auto"><table className="tbl min-w-[860px]">
-      <thead><tr><th>Received (PT)</th><th>Caller</th><th>Type</th><th>Department</th><th>Summary</th><th>Status</th><th>Record</th></tr></thead>
-      <tbody>{rows.map((c) => (
-        <tr key={c.record_id} id={`rec-${c.record_id}`}>
-          <td className="whitespace-nowrap">{fmtDateTime(c.received_at_pt)}</td>
-          <td><Who name={c.caller_name} number={c.from_number} match={c.contact_match} /></td>
-          <td><Pill tone={c.type === "missed_call" ? "bronze" : "ink"}>{typeLabel(c.type)}</Pill>{c.urgency === "urgent" && <> <Pill tone="bronze">Urgent</Pill></>}</td>
-          <td>{c.department || <span className="text-mut">—</span>}</td>
-          <td className="max-w-[360px]">{c.summary || <span className="text-mut">No summary</span>}{c.project && <div className="text-[13px] text-mut">Project: {c.project}</div>}</td>
-          <td><Pill>{c.status}</Pill>{c.callback_id && <div className="mt-1 text-[13px] text-mut">{c.callback_id}</div>}</td>
-          <td className="text-[13px]"><div className="font-mono">{c.record_id}</div><Src c={c} /></td>
-        </tr>))}</tbody>
-    </table></div>
+    <RecordBoard>
+      {rows.map((c) => (
+        <div key={c.record_id} id={`rec-${c.record_id}`}>
+          <RecordCard title={<Who name={c.caller_name} number={c.from_number} match={c.contact_match} />} meta={`${fmtDateTime(c.received_at_pt)} PT · ${c.department || "Department not routed"}`} aside={c.status}>
+            <p>{c.summary || "No summary"}{c.project ? ` · ${c.project}` : ""}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-2"><Pill tone={c.type === "missed_call" ? "bronze" : "ink"}>{typeLabel(c.type)}</Pill>{c.urgency === "urgent" ? <Pill tone="bronze">Urgent</Pill> : null}<span className="font-mono text-[13px] text-mut">{c.record_id}</span><Src c={c} /></p>
+          </RecordCard>
+        </div>
+      ))}
+    </RecordBoard>
   );
 }
 function MessageCards({ rows, empty, noText }: { rows: Comm[]; empty: string; noText: string }) {
@@ -74,22 +72,20 @@ function MessageCards({ rows, empty, noText }: { rows: Comm[]; empty: string; no
 function CallbackTable({ rows, byId, today, done, empty }: { rows: Callback[]; byId: Map<string, Comm>; today: string; done?: boolean; empty: string }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="overflow-x-auto"><table className="tbl min-w-[860px]">
-      <thead><tr><th>Callback</th><th>Who to call</th><th>Reason</th><th>Assigned to</th>{done ? <><th>Closed (PT)</th><th>Resolution</th></> : <><th>Due</th><th>Opened (PT)</th></>}<th>From record</th></tr></thead>
-      <tbody>{rows.map((cb) => {
+    <RecordBoard>
+      {rows.map((cb) => {
         const rec = byId.get(cb.record_id);
         return (
-          <tr key={cb.callback_id} id={`cb-${cb.callback_id}`}>
-            <td className="font-mono text-[13px]">{cb.callback_id}</td>
-            <td><Who name={cb.who || rec?.caller_name || ""} number={cb.number || rec?.from_number || ""} /></td>
-            <td className="max-w-[300px]">{cb.reason || <span className="text-mut">—</span>}</td>
-            <td className="font-semibold">{cb.assigned_to || <span className="text-bronze">Unassigned</span>}</td>
-            {done ? <><td className="whitespace-nowrap">{fmtDateTime(cb.closed_at)}</td><td className="max-w-[300px]">{cb.resolution || <span className="text-mut">—</span>}</td></> : <>
-              <td className="whitespace-nowrap">{cb.due ? fmtDate(cb.due) : <span className="text-mut">No due date</span>}{isOverdue(cb, today) && <> <Pill tone="bronze">Overdue</Pill></>}</td>
-              <td className="whitespace-nowrap">{fmtDateTime(cb.opened_at)}</td></>}
-            <td className="font-mono text-[13px]">{cb.record_id ? <a className="text-bronze-deep underline" href={`#rec-${cb.record_id}`}>{cb.record_id}</a> : "—"}</td>
-          </tr>);})}</tbody>
-    </table></div>
+          <div key={cb.callback_id} id={`cb-${cb.callback_id}`}>
+            <RecordCard title={<Who name={cb.who || rec?.caller_name || ""} number={cb.number || rec?.from_number || ""} />} meta={cb.assigned_to || "Unassigned"} aside={done ? fmtDateTime(cb.closed_at) : (cb.due ? fmtDate(cb.due) : "No due date")}>
+              <p>{cb.reason || "No reason recorded"}</p>
+              {done ? <p className="mt-1 text-mut">{cb.resolution || "No resolution recorded"}</p> : <p className="mt-1 text-mut">Opened {fmtDateTime(cb.opened_at)}{isOverdue(cb, today) ? " · Overdue" : ""}</p>}
+              <p className="mt-1 font-mono text-[13px]">{cb.callback_id}{cb.record_id ? <> · <a className="text-bronze-deep underline" href={`#rec-${cb.record_id}`}>{cb.record_id}</a></> : null}</p>
+            </RecordCard>
+          </div>
+        );
+      })}
+    </RecordBoard>
   );
 }
 
@@ -171,15 +167,13 @@ function Dashboard({ p, importedAt, now }: { p: CommsPayload; importedAt: string
       <Section id="texts" title="Texts" count={texts.length}><MessageCards rows={texts} empty="No text messages yet." noText="No message text." /></Section>
       <Section id="history" title="Caller history" count={p.caller_history.length}>
         {p.caller_history.length ? (
-          <div className="overflow-x-auto"><table className="tbl min-w-[700px]">
-            <thead><tr><th>Caller</th><th className="num">Contacts</th><th>First (PT)</th><th>Last (PT)</th><th>Records</th></tr></thead>
-            <tbody>{p.caller_history.map((h) => (
-              <tr key={h.number + h.first_at}>
-                <td><Who name={h.caller_name} number={h.number} /></td><td className="num font-semibold">{h.count}</td>
-                <td className="whitespace-nowrap">{fmtDateTime(h.first_at)}</td><td className="whitespace-nowrap">{fmtDateTime(h.last_at)}</td>
-                <td className="text-[13px]">{h.record_ids.map((id) => <a key={id} href={`#rec-${id}`} className="mr-2 font-mono text-bronze-deep underline">{id}</a>)}</td>
-              </tr>))}</tbody>
-          </table></div>) : <Empty>No callers on record yet.</Empty>}
+          <RecordBoard>
+            {p.caller_history.map((h) => (
+              <RecordCard key={h.number + h.first_at} title={<Who name={h.caller_name} number={h.number} />} meta={`First ${fmtDateTime(h.first_at)} · last ${fmtDateTime(h.last_at)}`} aside={`${h.count} contact${h.count === 1 ? "" : "s"}`}>
+                <p className="text-[13px]">{h.record_ids.map((id) => <a key={id} href={`#rec-${id}`} className="mr-2 font-mono text-bronze-deep underline">{id}</a>)}</p>
+              </RecordCard>
+            ))}
+          </RecordBoard>) : <Empty>No callers on record yet.</Empty>}
       </Section>
       <Section id="pending" title="Pending callbacks" count={pending.length} note={overdue ? `${overdue} overdue` : undefined}>
         <CallbackTable rows={pending} byId={byId} today={today} empty="No callbacks are waiting. Nothing needs a return call right now." />
@@ -189,16 +183,21 @@ function Dashboard({ p, importedAt, now }: { p: CommsPayload; importedAt: string
           <div>
             <h3 className="font-display text-xl font-bold text-ink">Callback owners</h3>
             {people.size ? (
-              <table className="tbl mt-2"><thead><tr><th>Person</th><th className="num">Open</th><th className="num">Overdue</th><th className="num">Completed</th></tr></thead>
-                <tbody>{[...people.entries()].sort((a, b) => b[1].open - a[1].open || a[0].localeCompare(b[0])).map(([n, e]) => (
-                  <tr key={n}><td className="font-semibold">{n}</td><td className="num">{e.open}</td><td className={`num ${e.overdue ? "font-semibold text-bronze" : ""}`}>{e.overdue}</td><td className="num">{e.done}</td></tr>))}</tbody></table>
+              <RecordBoard>
+                {[...people.entries()].sort((a, b) => b[1].open - a[1].open || a[0].localeCompare(b[0])).map(([n, e]) => (
+                  <RecordCard key={n} title={n} meta={`${e.open} open · ${e.done} completed`} aside={e.overdue ? `${e.overdue} overdue` : "None overdue"} />
+                ))}
+              </RecordBoard>
             ) : <div className="mt-2"><Empty>No callbacks are assigned to anyone yet.</Empty></div>}
           </div>
           <div>
             <h3 className="font-display text-xl font-bold text-ink">Routed to department</h3>
             {depts.size ? (
-              <table className="tbl mt-2"><thead><tr><th>Department</th><th className="num">Communications</th></tr></thead>
-                <tbody>{[...depts.entries()].sort((a, b) => b[1] - a[1]).map(([d, n]) => <tr key={d}><td className="font-semibold">{d}</td><td className="num">{n}</td></tr>)}</tbody></table>
+              <RecordBoard>
+                {[...depts.entries()].sort((a, b) => b[1] - a[1]).map(([d, n]) => (
+                  <RecordCard key={d} title={d} aside={String(n)} />
+                ))}
+              </RecordBoard>
             ) : <div className="mt-2"><Empty>No communications have been routed yet.</Empty></div>}
           </div>
         </div>

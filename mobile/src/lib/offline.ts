@@ -17,8 +17,12 @@ export type ShiftItem = {
   clockOut: string | null;
   inLat: number | null;
   inLng: number | null;
+  inAcc: number | null;
+  inStatus: string | null;
   outLat: number | null;
   outLng: number | null;
+  outAcc: number | null;
+  outStatus: string | null;
   meal: MealAnswer | null;
 };
 
@@ -28,6 +32,8 @@ export type CloseItem = {
   clockOut: string;
   outLat: number | null;
   outLng: number | null;
+  outAcc: number | null;
+  outStatus: string | null;
   meal: MealAnswer | null;
 };
 
@@ -44,6 +50,8 @@ export function upsertQueue(items: QueueItem[], item: QueueItem): QueueItem[] {
       clockIn: prev.clockIn,
       inLat: prev.inLat,
       inLng: prev.inLng,
+      inAcc: prev.inAcc,
+      inStatus: prev.inStatus,
     };
     return items.map((x, idx) => (idx === i ? merged : x));
   }

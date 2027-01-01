@@ -3,10 +3,8 @@ import { revalidatePath } from "next/cache";
 import { ADMIN, requireRole } from "@/lib/auth";
 import { back } from "@/lib/flash";
 
-const PAYROLL_ROLES = ["finance", "executive", "admin"] as const;
-
 export async function approvePayrollBatch(form: FormData) {
-  const { supabase } = await requireRole([...PAYROLL_ROLES]);
+  const { supabase } = await requireRole(["admin"]);
   const id = String(form.get("id") ?? "");
   const { error } = await supabase.rpc("finance_approve_batch", { p_batch: id });
   if (error) back("/office/payroll", "error", error.message);

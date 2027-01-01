@@ -140,6 +140,8 @@ export async function syncQueued(): Promise<string[]> {
       const { error } = await supabase.rpc('record_offline_shift', {
         p_client_id: item.clientId, p_job_id: item.jobId, p_clock_in: item.clockIn, p_clock_out: item.clockOut,
         p_in_lat: item.inLat, p_in_lng: item.inLng, p_out_lat: item.outLat, p_out_lng: item.outLng,
+        p_in_accuracy_m: item.inAcc, p_out_accuracy_m: item.outAcc,
+        p_in_gps_status: item.inStatus, p_out_gps_status: item.outStatus,
         p_job_name: item.jobName, p_meal_status: item.meal?.status ?? null,
         p_meal_start: item.meal?.mealStart ?? null, p_meal_end: item.meal?.mealEnd ?? null, p_note: item.meal?.note ?? null,
       });
@@ -151,11 +153,22 @@ export async function syncQueued(): Promise<string[]> {
         if (fallback.error) throw new Error(fallback.error.message);
         return;
       }
+      if (error && /p_in_accuracy|p_out_accuracy|p_in_gps_status|schema cache/i.test(error.message)) {
+        const retry = await supabase.rpc('record_offline_shift', {
+          p_client_id: item.clientId, p_job_id: item.jobId, p_clock_in: item.clockIn, p_clock_out: item.clockOut,
+          p_in_lat: item.inLat, p_in_lng: item.inLng, p_out_lat: item.outLat, p_out_lng: item.outLng,
+          p_job_name: item.jobName, p_meal_status: item.meal?.status ?? null,
+          p_meal_start: item.meal?.mealStart ?? null, p_meal_end: item.meal?.mealEnd ?? null, p_note: item.meal?.note ?? null,
+        });
+        if (retry.error) throw new Error(retry.error.message);
+        return;
+      }
       if (error) throw new Error(error.message);
     },
     async closeShift(item) {
       const { error } = await supabase.rpc('close_shift_offline', {
         p_entry: item.entryId, p_clock_out: item.clockOut, p_out_lat: item.outLat, p_out_lng: item.outLng,
+        p_out_accuracy_m: item.outAcc, p_out_gps_status: item.outStatus,
         p_meal_status: item.meal?.status ?? null, p_meal_start: item.meal?.mealStart ?? null,
         p_meal_end: item.meal?.mealEnd ?? null, p_note: item.meal?.note ?? null,
       });
@@ -206,8 +219,11 @@ export type MyDocument = {
 };
 
 export async function loadMyDocuments(): Promise<MyDocument[]> {
+  const { data: user } = await supabase.auth.getUser();
+  if (!user.user) throw new Error('Sign in required');
   const { data, error } = await supabase.from('employee_documents')
     .select('id, category, name, status, expires_on, review_note, storage_path, file_name')
+    .eq('owner_id', user.user.id)
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as MyDocument[];

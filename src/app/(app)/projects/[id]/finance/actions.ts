@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { OFFICE, requireRole } from "@/lib/auth";
+import { FINANCE, requireRole } from "@/lib/auth";
 import { COST_CATEGORIES, parseMoney } from "@/lib/finance";
 import { back } from "@/lib/flash";
 
@@ -8,7 +8,7 @@ const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const fin = (pid: string, section = "") => `/projects/${pid}/finance${section ? `#${section}` : ""}`;
 
 export async function saveContract(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id");
   const { error } = await supabase.from("jobs").update({ contract_value: parseMoney(s(form, "contract_value")), budget: parseMoney(s(form, "budget")) }).eq("id", pid);
   if (error) back(fin(pid), "error", error.message);
@@ -17,7 +17,7 @@ export async function saveContract(form: FormData) {
 }
 
 export async function addSovItem(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id");
   const value = parseMoney(s(form, "scheduled_value"));
   if (!s(form, "description") || value == null || value < 0) back(fin(pid), "error", "Enter a description and a scheduled value.");
@@ -29,7 +29,7 @@ export async function addSovItem(form: FormData) {
 }
 
 export async function saveSovItem(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id");
   if (s(form, "op") === "delete") {
     const { error } = await supabase.from("sov_items").delete().eq("id", s(form, "id"));
@@ -46,7 +46,7 @@ export async function saveSovItem(form: FormData) {
 }
 
 export async function addChangeOrder(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id");
   const amount = parseMoney(s(form, "amount"));
   if (!s(form, "title") || amount == null) back(fin(pid), "error", "Enter a title and an amount (use a minus sign for a deduct).");
@@ -61,7 +61,7 @@ export async function addChangeOrder(form: FormData) {
 }
 
 export async function changeOrderAction(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id");
   const id = s(form, "id");
   const op = s(form, "op");
@@ -81,7 +81,7 @@ export async function changeOrderAction(form: FormData) {
 }
 
 export async function createPayApp(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id");
   const [{ data: last }, { data: sov }, { data: cos }, { data: drafts }] = await Promise.all([
     supabase.from("pay_apps").select("app_no,retention_pct").eq("project_id", pid).order("app_no", { ascending: false }).limit(1).maybeSingle(),
@@ -103,7 +103,7 @@ export async function createPayApp(form: FormData) {
 }
 
 export async function addJobCost(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id");
   const amount = parseMoney(s(form, "amount"));
   if (amount == null || !COST_CATEGORIES.includes(s(form, "category"))) back(fin(pid, "costs"), "error", "Enter a category and an amount.");
@@ -117,7 +117,7 @@ export async function addJobCost(form: FormData) {
 }
 
 export async function deleteJobCost(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id");
   const { error } = await supabase.from("job_costs").delete().eq("id", s(form, "id"));
   if (error) back(fin(pid, "costs"), "error", error.message);
@@ -126,7 +126,7 @@ export async function deleteJobCost(form: FormData) {
 }
 
 export async function savePayAppLines(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id"), aid = s(form, "pay_app_id");
   const path = `/projects/${pid}/finance/pay-apps/${aid}`;
   const ids = form.getAll("line_id").map(String);
@@ -145,7 +145,7 @@ export async function savePayAppLines(form: FormData) {
 }
 
 export async function advancePayApp(form: FormData) {
-  const { supabase } = await requireRole(OFFICE);
+  const { supabase } = await requireRole(FINANCE);
   const pid = s(form, "project_id"), aid = s(form, "pay_app_id");
   const path = `/projects/${pid}/finance/pay-apps/${aid}`;
   const to = s(form, "to");

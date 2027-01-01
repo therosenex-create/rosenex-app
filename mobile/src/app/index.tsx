@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, Card, Choice, s } from '@/components/ui';
-import { clockIn, getJobs, getOpenShift, getRecentShifts, type Job, type Shift } from '@/lib/clock';
-import { loadProfile, loadSchedule, syncQueued, toggleRest, type CrewProfile } from '@/lib/field';
+import { clockIn, getJobs, getOpenShift, getRecentShifts, here, type Job, type Shift } from '@/lib/clock';
+import { loadMyTasks, loadProfile, loadSchedule, syncQueued, toggleRest, type Assignment, type CrewProfile, type FieldTask } from '@/lib/field';
 import { supabase } from '@/lib/supabase';
 import { isNetworkError, upsertQueue, type ShiftItem } from '@/lib/offline';
 import { loadQueue, saveQueue } from '@/lib/queueStore';
@@ -29,6 +29,8 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [todaySchedule, setTodaySchedule] = useState<Assignment[]>([]);
+  const [tasks, setTasks] = useState<FieldTask[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,12 +38,13 @@ export default function Home() {
     try {
       const { data: user } = await supabase.auth.getUser();
       const today = pacificDate(new Date());
-      const [p, o, w, j, q, sched] = await Promise.all([
+      const [p, o, w, j, q, sched, mine] = await Promise.all([
         user.user ? loadProfile(user.user.id) : Promise.resolve(null),
         getOpenShift(), getRecentShifts(pacificWeekStart(new Date())), getJobs(), loadQueue(),
         loadSchedule(today, today).catch(() => []),
+        loadMyTasks().catch(() => []),
       ]);
-      setProfile(p); setOpen(o); setWeek(w); setJobs(j);
+      setProfile(p); setOpen(o); setWeek(w); setJobs(j); setTodaySchedule(sched); setTasks(mine);
       setJob((current) => {
         if (current) return current;
         const scheduled = sched.find((s) => s.project_id && j.some((job) => job.id === s.project_id));
@@ -77,9 +80,10 @@ export default function Home() {
         if (!isNetworkError(e)) throw e;
         const { data: user } = await supabase.auth.getUser();
         if (!user.user) throw e;
+        const loc = await here();
         const item: ShiftItem = {
           kind: 'shift', clientId: crypto.randomUUID(), jobId: job?.id ?? null, jobName: job?.name ?? null,
-          clockIn: new Date().toISOString(), clockOut: null, inLat: null, inLng: null, outLat: null, outLng: null, meal: null,
+          clockIn: new Date().toISOString(), clockOut: null, inLat: loc.lat, inLng: loc.lng, inAcc: loc.acc, inStatus: loc.status, outLat: null, outLng: null, outAcc: null, outStatus: null, meal: null,
         };
         const q = await loadQueue();
         await saveQueue({ ...q, punches: upsertQueue(q.punches, item) });
@@ -118,14 +122,28 @@ export default function Home() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <Text style={s.h1}>Hi{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}</Text>
+      <View style={{ borderRadius: 24, padding: 18, backgroundColor: '#F4EDE3', gap: 6 }}>
+        <Text style={s.muted}>Field desk</Text>
+        <Text style={s.h1}>Hi{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}</Text>
+        <Text style={s.muted}>{open ? 'You are checked in. Check out when you leave the job.' : 'Check in when you arrive. Your time is set by the server.'}</Text>
+      </View>
       {error ? <Text style={s.error}>{error}</Text> : null}
+
+      <Card style={{ gap: 8 }}>
+        <Text style={s.h2}>Today’s schedule</Text>
+        {todaySchedule.length === 0 ? <Text style={s.muted}>No published shift today.</Text> : todaySchedule.map((row) => (
+          <View key={row.id} style={{ gap: 2 }}>
+            <Text style={s.body}>{row.project_name ?? 'Job'}{row.job_no ? ` · ${row.job_no}` : ''}</Text>
+            <Text style={s.muted}>Report by {String(row.report_time).slice(0, 5)} · {row.address ?? 'No address'}{row.contact_name ? ` · ${row.contact_name}` : ''}</Text>
+          </View>
+        ))}
+      </Card>
 
       <Card style={{ gap: 12 }}>
         {open ? (
           <>
             <Text style={s.muted}>On the clock{open.job_name ? ` · ${open.job_name}` : ''}</Text>
-            <Text style={[s.h1, { fontSize: 34 }]}>{fmtH(hoursBetween(new Date(open.clock_in), new Date(now)))}</Text>
+            <Text style={[s.h1, { fontSize: 42, letterSpacing: -1 }]}>{fmtH(hoursBetween(new Date(open.clock_in), new Date(now)))}</Text>
             <Text style={s.muted}>Since {formatTime(new Date(open.clock_in))}. Meal 12:00 to 12:30 is confirmed when you clock out.</Text>
             <Button title="CHECK OUT" kind="clock" onPress={() => router.push('/clock-out')} />
             <Button title="Rest break" kind="ghost" onPress={async () => {
@@ -158,7 +176,7 @@ export default function Home() {
               <Text onPress={() => setNoteOpen(true)} style={s.muted}>Add note</Text>
             )}
             <Button title="CHECK IN" kind="clock" onPress={doClockIn} busy={busy} />
-            <Text style={s.muted}>Your time is set by the server, and your location is saved only at check-in and check-out.</Text>
+            <Text style={s.muted}>Your time is set by the server. Location is captured only when you check in or check out, to confirm jobsite presence. Rosenex does not track your location in the background or while you are off duty.</Text>
           </>
         )}
       </Card>
@@ -186,12 +204,19 @@ export default function Home() {
         <Text style={s.muted}>Hours shown are a preview. Your approved timesheet is final.</Text>
       </Card>
 
+      <Card style={{ gap: 6 }}>
+        <Text style={s.h2}>Assigned tasks</Text>
+        {tasks.length === 0 ? <Text style={s.muted}>Nothing assigned to you.</Text> : tasks.slice(0, 6).map((t) => (
+          <Text key={t.id} style={s.body}>{t.title}{t.due_date ? ` · due ${t.due_date}` : ''}</Text>
+        ))}
+      </Card>
       {queued > 0 ? <Text style={s.muted}>{queued} item{queued === 1 ? '' : 's'} saved on this phone, waiting for signal.</Text> : null}
       <Card style={{ gap: 0, paddingVertical: 4 }}>
         {([
           ['/schedule', 'Schedule', 'Where to be, and who to call'],
           ['/timesheet', 'Timesheet', 'Week hours and submit'],
-          ['/reports', 'Daily reports', 'Work, delays, materials'],
+          ['/reports', 'Daily reports', 'Work, delays, materials, photos'],
+          ['/safety', 'Safety', 'Tailgate, inspections, training'],
           ['/correction', 'Fix a punch', 'Ask for a missing or wrong punch'],
           ['/pay', 'Pay and tax documents', 'Your files only'],
           ['/my-docs', 'My documents', 'Certifications, ID, and forms'],

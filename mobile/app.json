@@ -17,7 +17,7 @@
     "android": {
       "package": "co.rosenex.crew",
       "adaptiveIcon": {
-        "backgroundColor": "#001233",
+        "backgroundColor": "#1A1917",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -55,8 +55,8 @@
       "bundler": "metro",
       "name": "Rosenex Crew",
       "shortName": "Crew",
-      "themeColor": "#001233",
-      "backgroundColor": "#001233"
+      "themeColor": "#1A1917",
+      "backgroundColor": "#FAF9F6"
     }
   }
 }

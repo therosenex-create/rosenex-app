@@ -6,8 +6,8 @@ import { sha256Hex } from "@/lib/xlsx";
 
 export async function GET(request: Request) {
   const { supabase, user, profile } = await getSession();
-  if (!supabase || !user || !profile || !["finance", "executive", "admin"].includes(profile.role)) {
-    return NextResponse.json({ error: "Payroll officers only" }, { status: 403 });
+  if (!supabase || !user || !profile || profile.role !== "admin") {
+    return NextResponse.json({ error: "Attendance data is restricted to the CEO." }, { status: 403 });
   }
   const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (assurance.data?.currentLevel !== "aal2") {

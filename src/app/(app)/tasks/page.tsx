@@ -4,6 +4,8 @@ import { fmtDate } from "@/lib/format";
 import { TASK_STATUSES, type Task } from "@/lib/projects";
 import StatusPill from "@/components/StatusPill";
 import { createTask, setTaskStatus } from "../projects/actions";
+import { loadDirectory } from "@/lib/directory";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   const sp = await searchParams;
@@ -14,7 +16,7 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   const [{ data }, { data: projects }, { data: staff }] = await Promise.all([
     supabase.from("tasks").select("*").order("due_date", { ascending: true, nullsFirst: false }).limit(1000),
     supabase.from("jobs").select("id,name,active").order("name"),
-    supabase.from("profiles").select("id,full_name,email,active,access_state,employment_status").neq("role", "customer").order("full_name"),
+    loadDirectory(supabase).then((data) => ({ data })),
   ]);
   let rows = (data ?? []) as Task[];
   if (view === "mine") rows = rows.filter((t) => t.assignee_id === profile.id);
@@ -28,7 +30,8 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
   const tabs: [string, string][] = [["mine", "Assigned to me"], ["created", "Created by me"], ...(office ? [["all", "All tasks"] as [string, string]] : [])];
   return (
     <div>
-      <h1 className="h-page">Tasks</h1>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Work</p>
+      <h1 className="h-page mt-1">Tasks</h1>
       <div className="mt-4 flex flex-wrap items-end gap-2 border-b border-line">{tabs.map(([k, l]) => <Link key={k} href={`/tasks?view=${k}&status=${status}`} className={`tab ${view === k ? "tab-on" : ""}`}>{l}</Link>)}
         <form className="flex gap-2"><input type="hidden" name="view" value={view} /><select name="status" defaultValue={status} className="input w-auto"><option value="open">Open</option>{TASK_STATUSES.map((x) => <option key={x}>{x}</option>)}<option value="all">All</option></select><button className="btn">Show</button></form>
       </div>
@@ -44,19 +47,22 @@ export default async function Tasks({ searchParams }: PageProps<"/tasks">) {
         </form>
         {!office && <p className="mt-2 text-[13px] text-mut">To assign a task to someone else, open the project and add it on its Tasks tab.</p>}
       </details>
-      <div className="mt-5 overflow-x-auto"><table className="tbl min-w-[860px]">
-        <thead><tr><th>Task</th><th>Project</th><th>Assigned to</th><th>Due</th><th>Priority</th><th>Status</th></tr></thead>
-        <tbody>{rows.map((t) => (
-          <tr key={t.id} className={t.status === "Done" ? "opacity-60" : ""}>
-            <td><Link href={`/tasks/${t.id}`} className="font-semibold text-bronze-deep underline">{t.title}</Link></td>
-            <td>{t.project_id ? <Link href={`/projects/${t.project_id}?tab=tasks`} className="underline">{pname(t.project_id)}</Link> : "General"}</td>
-            <td>{name(t.assignee_id)}</td>
-            <td className={`whitespace-nowrap ${t.due_date && t.due_date < today && t.status !== "Done" ? "font-semibold text-bronze" : ""}`}>{fmtDate(t.due_date)}</td>
-            <td><StatusPill status={t.priority} /></td>
-            <td><form action={setTaskStatus} className="flex gap-2"><input type="hidden" name="id" value={t.id} /><select name="status" defaultValue={t.status} className="input min-h-9 w-auto py-1">{TASK_STATUSES.map((x) => <option key={x}>{x}</option>)}</select><button className="btn min-h-9">Set</button></form></td>
-          </tr>))}
-          {!rows.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No tasks here.</td></tr>}</tbody>
-      </table></div>
+      <RecordBoard empty="No tasks here.">
+        {rows.map((t) => (
+          <RecordCard
+            key={t.id}
+            title={<Link href={`/tasks/${t.id}`} className="text-bronze-deep underline">{t.title}</Link>}
+            meta={`${t.project_id ? pname(t.project_id) : "General"} · ${name(t.assignee_id)}`}
+            aside={<span className={t.due_date && t.due_date < today && t.status !== "Done" ? "font-semibold text-bronze-deep" : ""}>{fmtDate(t.due_date)}</span>}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill status={t.priority} />
+              <StatusPill status={t.status} />
+              <form action={setTaskStatus} className="flex gap-2"><input type="hidden" name="id" value={t.id} /><select name="status" defaultValue={t.status} className="input min-h-9 w-auto py-1">{TASK_STATUSES.map((x) => <option key={x}>{x}</option>)}</select><button className="btn min-h-9">Set</button></form>
+            </div>
+          </RecordCard>
+        ))}
+      </RecordBoard>
     </div>
   );
 }

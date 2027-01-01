@@ -56,6 +56,7 @@ export type Payment = {
 export type DirRegistration = {
   id: string; registration_no: string; legal_name: string | null; issued_on: string | null; expires_on: string | null;
   status: string; notes: string | null; storage_path: string | null; file_name: string | null;
+  confirmed_renewal_on?: string | null; confirmation_source?: string | null;
 };
 export type EcprSubmission = {
   id: string; project_id: string; week_ending: string; status: string; confirmation_ref: string | null;

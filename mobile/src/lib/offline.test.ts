@@ -4,7 +4,7 @@ import { permanentPunchError, syncPunches, upsertQueue, type QueueItem, type Shi
 
 const shift = (id: string, clockOut: string | null = null): ShiftItem => ({
   kind: 'shift', clientId: id, jobId: 'job', jobName: 'Lot', clockIn: '2026-12-11T15:00:00.000Z', clockOut,
-  inLat: 1, inLng: 2, outLat: null, outLng: null, meal: null,
+  inLat: 1, inLng: 2, inAcc: 12, inStatus: 'captured', outLat: null, outLng: null, outAcc: null, outStatus: null, meal: null,
 });
 
 test('clocking out updates the queued clock-in instead of adding a second punch', () => {

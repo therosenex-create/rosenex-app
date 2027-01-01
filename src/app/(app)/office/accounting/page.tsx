@@ -11,6 +11,7 @@ import OfficeFileAttach from "@/components/OfficeFileAttach";
 import { ModuleFileLink } from "@/components/CatalogFileLink";
 import { isStoredObjectPath } from "@/lib/driveLinks";
 import { saveAccount, saveBill, saveReport, saveTransaction, saveVendor } from "./actions";
+import { RecordBoard, RecordCard } from "@/components/RecordBoard";
 
 const TABS = [
   ["accounts", "Chart of accounts"],
@@ -62,13 +63,14 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
 
   return (
     <div>
-      <h1 className="h-page">Accounting</h1>
-      <p className="mt-1 text-mut">Chart of accounts, general ledger, vendor bills, and report snapshots. QuickBooks Online stays the payroll system of record. This page does not calculate pay.</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-bronze-deep">Books</p>
+      <h1 className="h-page mt-1">Accounting</h1>
+      <p className="mt-2 max-w-2xl text-mut">Chart of accounts, general ledger, vendor bills, and report snapshots. QuickBooks Online stays the payroll system of record. This page does not calculate pay.</p>
       <Flash sp={sp} />
       <KpiRow>
         <Kpi label="Accounts" value={String(acct.length)} />
         <Kpi label="Ledger rows" value={String(ledger.length)} />
-        <Kpi label="Open bills" value={money(openBills, 0)} tone={openBills ? "bronze" : undefined} />
+        <Kpi label="Open bills" value={billRows.length ? money(openBills, 0) : "Not entered"} tone={openBills ? "bronze" : undefined} />
         <Kpi label="Vendors" value={String(vendorRows.length)} />
         <Kpi label="Report snapshots" value={String(reportRows.length)} />
       </KpiRow>
@@ -100,12 +102,11 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
             <label className="label">Source id<input name="source_id" className="input" placeholder="QuickBooks account id" /></label>
             <div className="flex items-end"><button className="btn-ink">Save account</button></div>
           </form>
-          <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[720px]">
-            <thead><tr><th>Number</th><th>Name</th><th>Type</th><th>Detail</th><th>Status</th></tr></thead>
-            <tbody>{shownAccounts.map((a) => (
-              <tr key={a.id}><td>{a.account_number ?? "—"}</td><td className="font-semibold">{a.name}</td><td>{a.account_type}</td><td>{a.detail_type ?? "—"}</td><td>{a.active ? "Active" : "Inactive"}</td></tr>
-            ))}{!shownAccounts.length && <tr><td colSpan={5} className="py-6 text-center text-mut">No accounts match.</td></tr>}</tbody>
-          </table></div>
+          <RecordBoard empty="No accounts match.">
+            {shownAccounts.map((a) => (
+              <RecordCard key={a.id} title={a.name} meta={`${a.account_number ?? "No number"} · ${a.account_type}${a.detail_type ? ` · ${a.detail_type}` : ""}`} aside={a.active ? "Active" : "Inactive"} />
+            ))}
+          </RecordBoard>
         </>
       )}
 
@@ -127,13 +128,13 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
             <label className="label">Source id<input name="source_id" className="input" /></label>
             <div className="flex items-end"><button className="btn-ink">Save transaction</button></div>
           </form>
-          <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[900px]">
-            <thead><tr><th>Date</th><th>Type</th><th>Account</th><th>Vendor / project</th><th className="num">Amount</th><th>Memo</th></tr></thead>
-            <tbody>{shownLedger.map((t) => (
-              <tr key={t.id}><td className="whitespace-nowrap">{fmtDate(t.txn_date)}</td><td>{t.txn_type}</td><td>{accountName(t.account_id)}</td>
-                <td>{vendorName(t.vendor_id)} · {jobName(t.project_id)}</td><td className="num">{money(moneyValue(t.amount))}</td><td>{t.memo ?? "—"}</td></tr>
-            ))}{!shownLedger.length && <tr><td colSpan={6} className="py-6 text-center text-mut">No transactions match. Payroll checks stay hidden until two-factor sign-in.</td></tr>}</tbody>
-          </table></div>
+          <RecordBoard empty="No transactions match. Payroll checks stay hidden until two-factor sign-in.">
+            {shownLedger.map((t) => (
+              <RecordCard key={t.id} title={t.txn_type} meta={`${fmtDate(t.txn_date)} · ${accountName(t.account_id)} · ${vendorName(t.vendor_id)} · ${jobName(t.project_id)}`} aside={money(moneyValue(t.amount))}>
+                {t.memo || "No memo"}
+              </RecordCard>
+            ))}
+          </RecordBoard>
         </>
       )}
 
@@ -207,12 +208,11 @@ export default async function Accounting({ searchParams }: PageProps<"/office/ac
             <label className="label">Source id<input name="source_id" className="input" /></label>
             <div className="flex items-end"><button className="btn-ink">Save vendor</button></div>
           </form>
-          <div className="mt-4 overflow-x-auto"><table className="tbl min-w-[640px]">
-            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead>
-            <tbody>{shownVendors.map((v) => (
-              <tr key={v.id}><td className="font-semibold">{v.name}</td><td>{v.email ?? "—"}</td><td>{v.phone ?? "—"}</td><td>{v.active ? "Active" : "Inactive"}</td></tr>
-            ))}{!shownVendors.length && <tr><td colSpan={4} className="py-6 text-center text-mut">No vendors match.</td></tr>}</tbody>
-          </table></div>
+          <RecordBoard empty="No vendors match.">
+            {shownVendors.map((v) => (
+              <RecordCard key={v.id} title={v.name} meta={`${v.email ?? "No email"} · ${v.phone ?? "No phone"}`} aside={v.active ? "Active" : "Inactive"} />
+            ))}
+          </RecordBoard>
         </>
       )}
     </div>

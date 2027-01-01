@@ -28,7 +28,7 @@ export function approverRoles(kind: string, amount: number | null): Role[] {
   return ["executive", "admin"];
 }
 export const TIME_APPROVERS: Role[] = ["project_manager", "executive", "admin"];
-export const PAYROLL_ROLES: Role[] = ["finance", "executive", "admin"];
+export const PAYROLL_ROLES: Role[] = ["admin"];
 
 /** Monday (YYYY-MM-DD, Pacific) of the week `back` weeks ago. */
 export const mondayKey = (back = 0) => weekDays(weekStart(back))[0];
