@@ -11,9 +11,10 @@ import { defaultPeriod, isIsoDate, type PayPeriodChoice } from "@/lib/payPeriods
 import HoursDownload from "@/components/HoursDownload";
 import { Kpi, KpiRow } from "@/components/ui";
 import { loadDirectory, loadExcludedPunchIds, markExcluded } from "@/lib/directory";
+import { ADMIN_CLOSED_LABEL, administratorClosed } from "@/lib/adminClose";
 
 type Person = { id: string; full_name: string | null; email: string | null; role: string; active: boolean; access_state?: string | null; employment_status?: string | null; employee_no?: string | null };
-type Punch = Entry & { meal_status?: string | null; meal_premium?: boolean | null; source?: string | null; out_lat?: number | null; out_lng?: number | null; admin_closed_at?: string | null };
+type Punch = Entry & { meal_status?: string | null; meal_premium?: boolean | null; source?: string | null; out_lat?: number | null; out_lng?: number | null; admin_closed_at?: string | null; admin_closed?: boolean };
 type Job = { id: string; name: string; job_no: string | null; geofence_lat?: number | null; geofence_lng?: number | null; geofence_radius_m?: number | null; geofence_label?: string | null };
 type PresenceEvent = {
   id: string; entry_id: string; user_id: string; job_id: string | null; job_name: string | null;
@@ -55,7 +56,12 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
 
   const staff = ((people ?? []) as Person[]).filter(isAssignableStaff).filter((p) => p.role !== "customer");
   const excluded = await loadExcludedPunchIds(supabase);
-  const list = markExcluded((punches ?? []) as Punch[], excluded);
+  const punchIds = ((punches ?? []) as Punch[]).map((e) => e.id);
+  const audit = punchIds.length && profile.role === "admin"
+    ? await supabase.from("audit_log").select("row_id, actor_id, action, changes").eq("table_name", "time_entries").eq("action", "update").in("row_id", punchIds)
+    : { data: [] };
+  const closes = (audit.data ?? []) as { row_id: string | null; actor_id: string | null; action: string; changes: Record<string, unknown> | null }[];
+  const list = markExcluded((punches ?? []) as Punch[], excluded).map((e) => ({ ...e, admin_closed: administratorClosed(e, closes) }));
   const openList = (open ?? []) as Punch[];
   const jobMap = new Map(((jobs ?? []) as Job[]).map((j) => [j.id, j]));
   const now = serverNow();
@@ -238,7 +244,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
             <b>{name(e.user_id)}</b>
             <p className="text-[15px]">{fmtTime(e.clock_in)} – {e.clock_out ? fmtTime(e.clock_out) : "open"} · {(workedMs(e, now) / 36e5).toFixed(2)} h</p>
             <p className="text-[13px] text-mut">{e.job_name ?? "No job"}{e.source ? ` · ${e.source}` : ""}</p>
-            {e.admin_closed_at ? <p className="text-[13px] font-semibold text-bronze-deep">Closed by an administrator. The original source label stays on the punch.</p> : null}
+            {e.admin_closed ? <p className="text-[13px] font-semibold text-bronze-deep">{ADMIN_CLOSED_LABEL}</p> : null}
           </article>
         ))}
         {!todayPunches.length && <p className="text-mut">No punches today.</p>}

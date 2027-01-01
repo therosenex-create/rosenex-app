@@ -9,6 +9,8 @@ export type Shift = {
   job_name: string | null;
   clock_in: string;
   clock_out: string | null;
+  in_accuracy_m?: number | null;
+  out_accuracy_m?: number | null;
   break_minutes: number;
   meal_status?: string;
   meal_minutes?: number;

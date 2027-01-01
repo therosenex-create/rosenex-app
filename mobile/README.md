@@ -1,33 +1,33 @@
 # Rosenex Crew (iPhone app)
 
-Employee app for Rosenex: sign in, Face ID unlock, clock in and out, and the
-default 12:00 to 12:30 meal confirmed at clock-out. Built with Expo SDK 58,
-React Native and TypeScript on the same Supabase project as app.rosenex.co.
+Employee app for Rosenex: sign in, Face ID unlock, check in and check out, and the default 12:00 to 12:30 meal confirmed at check-out. Built with Expo SDK 58, React Native, and TypeScript.
+
+Location is captured only at check-in and check-out. The app does not track location in the background or while the employee is off duty. Each reading stores accuracy in meters when the phone provides it.
+
+The app does not calculate pay. Hours on the phone are a preview.
 
 ## Commands
 
 ```bash
 npm install
-npm test           # meal and time rules (node --test)
+npm test
 npm run typecheck
-npx eslint .
-npx expo start     # dev server (needs a development build for Face ID)
+npx expo lint
+npx expo start
 ```
 
-## Database
-
-Uses migration `supabase/migrations/0007_crew_foundation.sql` (live since
-Dec 11 2026). If `clock_out_shift` is ever missing, the app still saves the
-punch, pays the full shift, and tells the employee the meal answer was not saved.
+Copy `.env.example` to `.env.local` and fill in the staging public URL and publishable key. The app refuses to start if those public values are missing. It does not fall back to a production project.
 
 ## Builds (EAS)
 
-Profiles are in `eas.json`: `development` (dev client on registered phones),
-`preview` (internal), `production` (TestFlight / App Store, Unlisted).
-Before the first build Rosenex must:
+Profiles are in `eas.json`:
 
-1. Enroll in the Apple Developer Program as an organization (needs a D-U-N-S number).
-2. Create a free Expo account and run `npx eas-cli@latest init` once to link the project.
-3. Run `npx eas-cli@latest build --profile development --platform ios` and sign in to Apple when asked.
+- `development` reads the EAS `development` environment.
+- `preview` is the staging build and reads the EAS `preview` environment.
+- `production` reads the EAS `production` environment.
+
+Each environment needs the public values `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`. Preview must use the staging project. Do not put a service-role key in EAS client variables.
 
 Bundle ID: `co.rosenex.crew`.
+
+Apple Developer enrollment and the Expo account are still owner steps. See `docs/app-store/POST_APPROVAL.md`.
